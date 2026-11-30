@@ -15,7 +15,7 @@ import (
 
 type ctxKey struct{}
 
-// Handler serves /v1/friend-requests*.
+// Handler serves /v1/friend-requests*, /v1/friends*, and /v1/blocks*.
 type Handler struct {
 	svc       *Service
 	sessions  *session.Store
@@ -46,6 +46,13 @@ func (h *Handler) Mount(r chi.Router) {
 	})
 	r.With(httpx.RequireOrigin(h.webOrigin), h.requireSession).Get("/v1/users/{username}/friends", h.listUserFriends)
 	r.With(httpx.RequireOrigin(h.webOrigin), h.requireSession).Get("/v1/users/{username}/relationship", h.relationship)
+	r.Route("/v1/blocks", func(r chi.Router) {
+		r.Use(httpx.RequireOrigin(h.webOrigin))
+		r.Use(h.requireSession)
+		r.Get("/", h.listBlocks)
+		r.Post("/", h.block)
+		r.Delete("/{userId}", h.unblock)
+	})
 }
 
 type createBody struct {
@@ -170,6 +177,54 @@ func (h *Handler) unfriend(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+func (h *Handler) listBlocks(w http.ResponseWriter, r *http.Request) {
+	limit, err := parseLimit(r.URL.Query().Get("limit"))
+	if err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	page, err := h.svc.ListBlocks(r.Context(), sessionUserID(r), r.URL.Query().Get("cursor"), limit)
+	if err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	items := make([]blockItemJSON, 0, len(page.Items))
+	for _, item := range page.Items {
+		items = append(items, blockItemJSONFrom(item))
+	}
+	httpx.WriteJSON(w, http.StatusOK, blockListJSON{
+		Items:      items,
+		NextCursor: strPtr(page.NextCursor),
+	})
+}
+
+func (h *Handler) block(w http.ResponseWriter, r *http.Request) {
+	var body createBody
+	if err := httpx.DecodeJSON(w, r, &body); err != nil {
+		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "Request is invalid")
+		return
+	}
+	item, err := h.svc.Block(r.Context(), sessionUserID(r), body.Username)
+	if err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, blockItemJSONFrom(item))
+}
+
+func (h *Handler) unblock(w http.ResponseWriter, r *http.Request) {
+	peerID, err := parseSnowflake(chi.URLParam(r, "userId"))
+	if err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	if err := h.svc.Unblock(r.Context(), sessionUserID(r), peerID); err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (h *Handler) relationship(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.Relationship(r.Context(), sessionUserID(r), chi.URLParam(r, "username"))
 	if err != nil {
@@ -270,6 +325,30 @@ type relationshipJSON struct {
 	Status      string  `json:"status"`
 	FriendCount int     `json:"friendCount"`
 	RequestID   *string `json:"requestId"`
+}
+
+type blockItemJSON struct {
+	ID          string  `json:"id"`
+	Username    string  `json:"username"`
+	DisplayName string  `json:"displayName"`
+	AvatarURL   *string `json:"avatarUrl"`
+	BlockedAt   string  `json:"blockedAt"`
+}
+
+type blockListJSON struct {
+	Items      []blockItemJSON `json:"items"`
+	NextCursor *string         `json:"nextCursor"`
+}
+
+func blockItemJSONFrom(item BlockItem) blockItemJSON {
+	p := personJSONFrom(item.Person)
+	return blockItemJSON{
+		ID:          p.ID,
+		Username:    p.Username,
+		DisplayName: p.DisplayName,
+		AvatarURL:   p.AvatarURL,
+		BlockedAt:   item.BlockedAt.UTC().Format(time.RFC3339),
+	}
 }
 
 func friendItemJSONFrom(item FriendItem) friendItemJSON {

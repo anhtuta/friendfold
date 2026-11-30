@@ -32,6 +32,10 @@ type repo interface {
 	ListFriendsAfter(ctx context.Context, userID int64, at time.Time, friendID int64, limit int32) ([]Edge, error)
 	DeleteFriendshipPair(ctx context.Context, a, b int64) error
 	Blocked(ctx context.Context, blockerID, blockedID int64) (bool, error)
+	InsertBlock(ctx context.Context, blockerID, blockedID int64, at time.Time) (Block, error)
+	DeleteBlock(ctx context.Context, blockerID, blockedID int64) error
+	ListBlocks(ctx context.Context, blockerID int64, limit int32) ([]Block, error)
+	ListBlocksAfter(ctx context.Context, blockerID int64, at time.Time, blockedID int64, limit int32) ([]Block, error)
 }
 
 // Store is the Postgres implementation of repo.
@@ -264,6 +268,62 @@ func (s *Store) Blocked(ctx context.Context, blockerID, blockedID int64) (bool, 
 		return false, fmt.Errorf("friend get block: %w", err)
 	}
 	return true, nil
+}
+
+func (s *Store) InsertBlock(ctx context.Context, blockerID, blockedID int64, at time.Time) (Block, error) {
+	row, err := s.q.InsertBlock(ctx, sqlc.InsertBlockParams{
+		BlockerID: blockerID,
+		BlockedID: blockedID,
+		CreatedAt: pgTime(at),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			existing, getErr := s.q.GetBlock(ctx, sqlc.GetBlockParams{BlockerID: blockerID, BlockedID: blockedID})
+			if getErr != nil {
+				return Block{}, fmt.Errorf("friend get block after conflict: %w", getErr)
+			}
+			return Block{BlockerID: existing.BlockerID, BlockedID: existing.BlockedID, CreatedAt: existing.CreatedAt.Time}, nil
+		}
+		return Block{}, fmt.Errorf("friend insert block: %w", err)
+	}
+	return Block{BlockerID: row.BlockerID, BlockedID: row.BlockedID, CreatedAt: row.CreatedAt.Time}, nil
+}
+
+func (s *Store) DeleteBlock(ctx context.Context, blockerID, blockedID int64) error {
+	_, err := s.q.DeleteBlock(ctx, sqlc.DeleteBlockParams{BlockerID: blockerID, BlockedID: blockedID})
+	if err != nil {
+		return mapNotFound(err, "friend delete block")
+	}
+	return nil
+}
+
+func (s *Store) ListBlocks(ctx context.Context, blockerID int64, limit int32) ([]Block, error) {
+	rows, err := s.q.ListBlocks(ctx, sqlc.ListBlocksParams{BlockerID: blockerID, Limit: limit})
+	if err != nil {
+		return nil, fmt.Errorf("friend list blocks: %w", err)
+	}
+	return blocksFromRows(rows), nil
+}
+
+func (s *Store) ListBlocksAfter(ctx context.Context, blockerID int64, at time.Time, blockedID int64, limit int32) ([]Block, error) {
+	rows, err := s.q.ListBlocksAfter(ctx, sqlc.ListBlocksAfterParams{
+		BlockerID:  blockerID,
+		CreatedAt:  pgTime(at),
+		BlockedID:  blockedID,
+		FetchLimit: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("friend list blocks after: %w", err)
+	}
+	return blocksFromRows(rows), nil
+}
+
+func blocksFromRows(rows []sqlc.Block) []Block {
+	out := make([]Block, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Block{BlockerID: row.BlockerID, BlockedID: row.BlockedID, CreatedAt: row.CreatedAt.Time})
+	}
+	return out
 }
 
 func mapNotFound(err error, op string) error {
