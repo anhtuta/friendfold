@@ -411,7 +411,7 @@ Acceptance:
 ### Phase 6 — Profile relationship button
 
 **Status:** In progress  
-**PR:** — (this PR; stacked after https://github.com/anhtuta/friendfold/pull/59)
+**PR:** https://github.com/anhtuta/friendfold/pull/60 (after https://github.com/anhtuta/friendfold/pull/59)
 
 Work:
 
