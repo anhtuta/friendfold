@@ -28,6 +28,9 @@ type repo interface {
 	InsertFriendship(ctx context.Context, userID, friendID int64, at time.Time) error
 	AreFriends(ctx context.Context, userID, friendID int64) (bool, error)
 	CountFriends(ctx context.Context, userID int64) (int, error)
+	ListFriends(ctx context.Context, userID int64, limit int32) ([]Edge, error)
+	ListFriendsAfter(ctx context.Context, userID int64, at time.Time, friendID int64, limit int32) ([]Edge, error)
+	DeleteFriendshipPair(ctx context.Context, a, b int64) error
 	Blocked(ctx context.Context, blockerID, blockedID int64) (bool, error)
 }
 
@@ -221,6 +224,34 @@ func (s *Store) CountFriends(ctx context.Context, userID int64) (int, error) {
 	return int(n), nil
 }
 
+func (s *Store) ListFriends(ctx context.Context, userID int64, limit int32) ([]Edge, error) {
+	rows, err := s.q.ListFriends(ctx, sqlc.ListFriendsParams{UserID: userID, Limit: limit})
+	if err != nil {
+		return nil, fmt.Errorf("friend list: %w", err)
+	}
+	return edgesFromRows(rows), nil
+}
+
+func (s *Store) ListFriendsAfter(ctx context.Context, userID int64, at time.Time, friendID int64, limit int32) ([]Edge, error) {
+	rows, err := s.q.ListFriendsAfter(ctx, sqlc.ListFriendsAfterParams{
+		UserID:     userID,
+		CreatedAt:  pgTime(at),
+		FriendID:   friendID,
+		FetchLimit: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("friend list after: %w", err)
+	}
+	return edgesFromRows(rows), nil
+}
+
+func (s *Store) DeleteFriendshipPair(ctx context.Context, a, b int64) error {
+	if err := s.q.DeleteFriendshipPair(ctx, sqlc.DeleteFriendshipPairParams{UserID: a, FriendID: b}); err != nil {
+		return fmt.Errorf("friend delete pair: %w", err)
+	}
+	return nil
+}
+
 func (s *Store) Blocked(ctx context.Context, blockerID, blockedID int64) (bool, error) {
 	_, err := s.q.GetBlock(ctx, sqlc.GetBlockParams{
 		BlockerID: blockerID,
@@ -261,6 +292,14 @@ func requestsFromRows(rows []sqlc.FriendRequest) []Request {
 	out := make([]Request, 0, len(rows))
 	for _, row := range rows {
 		out = append(out, requestFromRow(row))
+	}
+	return out
+}
+
+func edgesFromRows(rows []sqlc.Friendship) []Edge {
+	out := make([]Edge, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, Edge{UserID: row.UserID, FriendID: row.FriendID, CreatedAt: row.CreatedAt.Time})
 	}
 	return out
 }

@@ -211,6 +211,123 @@ func TestPendingLimit(t *testing.T) {
 	}
 }
 
+func TestUnfriendIsSymmetric(t *testing.T) {
+	t.Parallel()
+	svc, repo, people, _ := testFriendService(t)
+	ctx := context.Background()
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
+	sent, err := svc.Send(ctx, 1, "lan", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Accept(ctx, 2, sent.Request.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Unfriend(ctx, 1, 2); err != nil {
+		t.Fatal(err)
+	}
+	ok, _ := repo.AreFriends(ctx, 1, 2)
+	if ok {
+		t.Fatal("1→2 still friends")
+	}
+	ok, _ = repo.AreFriends(ctx, 2, 1)
+	if ok {
+		t.Fatal("2→1 still friends")
+	}
+	if err := svc.Unfriend(ctx, 1, 2); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("second unfriend: %v", err)
+	}
+}
+
+func TestRelationshipStates(t *testing.T) {
+	t.Parallel()
+	svc, _, people, _ := testFriendService(t)
+	ctx := context.Background()
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
+	self, err := svc.Relationship(ctx, 1, "minh")
+	if err != nil || self.Status != RelSelf {
+		t.Fatalf("%+v %v", self, err)
+	}
+	none, err := svc.Relationship(ctx, 1, "lan")
+	if err != nil || none.Status != RelNone {
+		t.Fatalf("%+v %v", none, err)
+	}
+	sent, err := svc.Send(ctx, 1, "lan", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := svc.Relationship(ctx, 1, "lan")
+	if err != nil || out.Status != RelOutgoing || !out.HasRequest {
+		t.Fatalf("%+v %v", out, err)
+	}
+	in, err := svc.Relationship(ctx, 2, "minh")
+	if err != nil || in.Status != RelIncoming {
+		t.Fatalf("%+v %v", in, err)
+	}
+	if _, err := svc.Accept(ctx, 2, sent.Request.ID); err != nil {
+		t.Fatal(err)
+	}
+	fr, err := svc.Relationship(ctx, 1, "lan")
+	if err != nil || fr.Status != RelFriends || fr.FriendCount != 1 {
+		t.Fatalf("%+v %v", fr, err)
+	}
+}
+
+func TestFriendsCursorStableWhenNewerAdded(t *testing.T) {
+	t.Parallel()
+	svc, _, people, _ := testFriendService(t)
+	ctx := context.Background()
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	now := time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)
+	for i := 0; i < 3; i++ {
+		id := int64(10 + i)
+		name := "user" + itoa(i)
+		people.put(Person{ID: id, Username: name, DisplayName: name})
+		svc.now = func() time.Time { return now.Add(time.Duration(i) * time.Minute) }
+		sent, err := svc.Send(ctx, 1, name, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := svc.Accept(ctx, id, sent.Request.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	page1, err := svc.ListMine(ctx, 1, "", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page1.Items) != 2 || page1.NextCursor == "" || page1.FriendCount != 3 {
+		t.Fatalf("%+v", page1)
+	}
+	people.put(Person{ID: 99, Username: "newer", DisplayName: "Newer"})
+	svc.now = func() time.Time { return now.Add(10 * time.Minute) }
+	sent, err := svc.Send(ctx, 1, "newer", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Accept(ctx, 99, sent.Request.ID); err != nil {
+		t.Fatal(err)
+	}
+	page2, err := svc.ListMine(ctx, 1, page1.NextCursor, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := map[int64]bool{}
+	for _, item := range page1.Items {
+		seen[item.ID] = true
+	}
+	for _, item := range page2.Items {
+		if seen[item.ID] {
+			t.Fatalf("duplicate %d", item.ID)
+		}
+	}
+	if len(page2.Items) != 1 {
+		t.Fatalf("page2=%+v", page2)
+	}
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"
