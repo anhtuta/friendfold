@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import {
   changePasswordLink,
+  friendsNavLabel,
   profileNavLabel,
   settingsNavLabel,
   signInLabel,
@@ -43,6 +44,9 @@ describe("SiteHeader", () => {
     );
     expect(
       screen.queryByRole("link", { name: changePasswordLink }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: friendsNavLabel }),
     ).not.toBeInTheDocument();
   });
 
@@ -91,6 +95,10 @@ describe("SiteHeader", () => {
     expect(screen.getByRole("link", { name: profileNavLabel })).toHaveAttribute(
       "href",
       "/u/minh",
+    );
+    expect(screen.getByRole("link", { name: friendsNavLabel })).toHaveAttribute(
+      "href",
+      "/friends",
     );
     expect(screen.getByRole("link", { name: settingsNavLabel })).toHaveAttribute(
       "href",

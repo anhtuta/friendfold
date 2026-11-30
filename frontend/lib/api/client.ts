@@ -15,6 +15,9 @@ export type ChangePasswordRequest = components["schemas"]["ChangePasswordRequest
 export type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
 export type Relationship = components["schemas"]["Relationship"];
 export type FriendRequest = components["schemas"]["FriendRequest"];
+export type FriendList = components["schemas"]["FriendList"];
+export type FriendListItem = components["schemas"]["FriendListItem"];
+export type FriendRequestList = components["schemas"]["FriendRequestList"];
 
 export async function apiFetch(
   path: string,
@@ -183,4 +186,32 @@ export async function unfriendUser(userId: string): Promise<void> {
   if (!res.ok) {
     throw new Error(await readErrorMessage(res));
   }
+}
+
+export async function fetchMyFriends(cursor?: string): Promise<FriendList> {
+  const query = new URLSearchParams();
+  if (cursor) {
+    query.set("cursor", cursor);
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  const res = await apiFetch(`/v1/friends${suffix}`);
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as FriendList;
+}
+
+export async function fetchFriendRequests(
+  box: "incoming" | "outgoing",
+  cursor?: string,
+): Promise<FriendRequestList> {
+  const query = new URLSearchParams({ box });
+  if (cursor) {
+    query.set("cursor", cursor);
+  }
+  const res = await apiFetch(`/v1/friend-requests?${query.toString()}`);
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as FriendRequestList;
 }
