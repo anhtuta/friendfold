@@ -10,9 +10,11 @@ describe("usernameGateAllowed", () => {
     expect(usernameGateAllowed("/health")).toBe(true);
   });
 
-  it("blocks home, settings, and change-password", () => {
+  it("blocks home, settings, friends, and change-password", () => {
     expect(usernameGateAllowed("/")).toBe(false);
     expect(usernameGateAllowed("/settings/profile")).toBe(false);
+    expect(usernameGateAllowed("/settings/blocks")).toBe(false);
+    expect(usernameGateAllowed("/friends")).toBe(false);
     expect(usernameGateAllowed("/change-password")).toBe(false);
   });
 });

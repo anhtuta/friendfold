@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -7,6 +8,7 @@ import { patchMyProfile, type MeProfile } from "@/lib/api/client";
 import {
   authLoadingLabel,
   bioLabel,
+  blocksSettingsLink,
   displayNameLabel,
   genericAuthError,
   settingsProfileHeading,
@@ -93,6 +95,14 @@ function SettingsProfileFields({
       <h1 className="text-3xl font-semibold tracking-tight text-foreground">
         {settingsProfileHeading}
       </h1>
+      <p>
+        <Link
+          href="/settings/blocks"
+          className="text-sm text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          {blocksSettingsLink}
+        </Link>
+      </p>
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         {error ? (
           <p role="alert" className="text-sm text-danger">
