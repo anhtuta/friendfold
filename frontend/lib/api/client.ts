@@ -18,6 +18,8 @@ export type FriendRequest = components["schemas"]["FriendRequest"];
 export type FriendList = components["schemas"]["FriendList"];
 export type FriendListItem = components["schemas"]["FriendListItem"];
 export type FriendRequestList = components["schemas"]["FriendRequestList"];
+export type BlockedList = components["schemas"]["BlockedList"];
+export type BlockedUser = components["schemas"]["BlockedUser"];
 
 export async function apiFetch(
   path: string,
@@ -214,4 +216,54 @@ export async function fetchFriendRequests(
     throw new Error(await readErrorMessage(res));
   }
   return (await res.json()) as FriendRequestList;
+}
+
+export async function fetchUserFriends(
+  username: string,
+  cursor?: string,
+): Promise<FriendList> {
+  const query = new URLSearchParams();
+  if (cursor) {
+    query.set("cursor", cursor);
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  const res = await apiFetch(
+    `/v1/users/${encodeURIComponent(username)}/friends${suffix}`,
+  );
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as FriendList;
+}
+
+export async function fetchBlocks(cursor?: string): Promise<BlockedList> {
+  const query = new URLSearchParams();
+  if (cursor) {
+    query.set("cursor", cursor);
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  const res = await apiFetch(`/v1/blocks${suffix}`);
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as BlockedList;
+}
+
+export async function blockUser(username: string): Promise<void> {
+  const res = await apiFetch("/v1/blocks", {
+    method: "POST",
+    body: JSON.stringify({ username }),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+}
+
+export async function unblockUser(userId: string): Promise<void> {
+  const res = await apiFetch(`/v1/blocks/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
 }
