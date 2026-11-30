@@ -390,8 +390,8 @@ Acceptance:
 
 ### Phase 5 — Blocks backend + profile wiring
 
-**Status:** Not started  
-**PR:** —
+**Status:** In progress  
+**PR:** — (this PR; stacked after https://github.com/anhtuta/friendfold/pull/58)
 
 Work:
 

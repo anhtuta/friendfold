@@ -328,6 +328,146 @@ func TestFriendsCursorStableWhenNewerAdded(t *testing.T) {
 	}
 }
 
+func TestBlockRemovesGraphAndHides(t *testing.T) {
+	t.Parallel()
+	svc, repo, people, _ := testFriendService(t)
+	ctx := context.Background()
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
+	sent, err := svc.Send(ctx, 1, "lan", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Accept(ctx, 2, sent.Request.ID); err != nil {
+		t.Fatal(err)
+	}
+	item, err := svc.Block(ctx, 1, "lan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if item.Username != "lan" {
+		t.Fatalf("%+v", item)
+	}
+	ok, _ := repo.AreFriends(ctx, 1, 2)
+	if ok {
+		t.Fatal("still friends")
+	}
+	ok, _ = repo.AreFriends(ctx, 2, 1)
+	if ok {
+		t.Fatal("reverse still friends")
+	}
+	rel, err := svc.Relationship(ctx, 1, "lan")
+	if err != nil || rel.Status != RelBlocked {
+		t.Fatalf("%+v %v", rel, err)
+	}
+	if _, err := svc.Relationship(ctx, 2, "minh"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("blocked-by-them relationship: %v", err)
+	}
+	if _, err := svc.ListOfUser(ctx, 2, "minh", "", 20); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("blocked list: %v", err)
+	}
+	if _, err := svc.Send(ctx, 2, "minh", ""); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("send after block: %v", err)
+	}
+	again, err := svc.Block(ctx, 1, "lan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !again.BlockedAt.Equal(item.BlockedAt) {
+		t.Fatalf("idempotent %v vs %v", again.BlockedAt, item.BlockedAt)
+	}
+	if err := svc.Unblock(ctx, 1, 2); err != nil {
+		t.Fatal(err)
+	}
+	ok, _ = repo.AreFriends(ctx, 1, 2)
+	if ok {
+		t.Fatal("unblocked restored friendship")
+	}
+	none, err := svc.Relationship(ctx, 1, "lan")
+	if err != nil || none.Status != RelNone {
+		t.Fatalf("after unblock %+v %v", none, err)
+	}
+	if _, err := svc.Send(ctx, 1, "lan", ""); err != nil {
+		t.Fatalf("send after unblock: %v", err)
+	}
+}
+
+func TestBlockCancelsPending(t *testing.T) {
+	t.Parallel()
+	svc, _, people, _ := testFriendService(t)
+	ctx := context.Background()
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
+	if _, err := svc.Send(ctx, 1, "lan", ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Block(ctx, 2, "minh"); err != nil {
+		t.Fatal(err)
+	}
+	out, err := svc.ListRequests(ctx, 1, BoxOutgoing, "", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Items) != 0 {
+		t.Fatalf("outgoing %+v", out)
+	}
+	in, err := svc.ListRequests(ctx, 2, BoxIncoming, "", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(in.Items) != 0 {
+		t.Fatalf("incoming %+v", in)
+	}
+}
+
+func TestBlockSelf(t *testing.T) {
+	t.Parallel()
+	svc, _, people, _ := testFriendService(t)
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	if _, err := svc.Block(context.Background(), 1, "minh"); !errors.Is(err, ErrValidation) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestBlockWhenTheyBlockedMe(t *testing.T) {
+	t.Parallel()
+	svc, _, people, _ := testFriendService(t)
+	ctx := context.Background()
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
+	if _, err := svc.Block(ctx, 2, "minh"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Block(ctx, 1, "lan"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("got %v", err)
+	}
+}
+
+func TestListBlocks(t *testing.T) {
+	t.Parallel()
+	svc, _, people, _ := testFriendService(t)
+	ctx := context.Background()
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
+	people.put(Person{ID: 3, Username: "tuan", DisplayName: "Tuan"})
+	if _, err := svc.Block(ctx, 1, "lan"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Block(ctx, 1, "tuan"); err != nil {
+		t.Fatal(err)
+	}
+	page, err := svc.ListBlocks(ctx, 1, "", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(page.Items) != 2 {
+		t.Fatalf("%+v", page)
+	}
+	if err := svc.Unblock(ctx, 1, 99); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("unblock missing: %v", err)
+	}
+}
+
 func itoa(n int) string {
 	if n == 0 {
 		return "0"
