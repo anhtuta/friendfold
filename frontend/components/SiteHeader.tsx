@@ -11,6 +11,7 @@ import {
   signInLabel,
   signOutLabel,
   signUpLabel,
+  friendsNavLabel,
   signedInPrefix,
 } from "@/lib/copy";
 
@@ -43,6 +44,12 @@ export function SiteHeader() {
                     className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
                   >
                     {profileNavLabel}
+                  </Link>
+                  <Link
+                    href="/friends"
+                    className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                  >
+                    {friendsNavLabel}
                   </Link>
                   <Link
                     href="/settings/profile"
