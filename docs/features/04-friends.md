@@ -311,8 +311,8 @@ Each phase is **one PR**, one concern. Stack on the previous branch; merge **in 
 
 ### Phase 1 — OpenAPI contract
 
-**Status:** Not started  
-**PR:** —
+**Status:** In progress  
+**PR:** https://github.com/anhtuta/friendfold/pull/54 (after https://github.com/anhtuta/friendfold/pull/53)
 
 Work:
 
@@ -330,8 +330,8 @@ Acceptance:
 
 ### Phase 2 — Migration + sqlc
 
-**Status:** Not started  
-**PR:** —
+**Status:** In progress  
+**PR:** https://github.com/anhtuta/friendfold/pull/55 (after https://github.com/anhtuta/friendfold/pull/54)
 
 Work:
 

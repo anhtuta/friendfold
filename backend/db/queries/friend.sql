@@ -1,0 +1,149 @@
+-- name: InsertFriendRequest :one
+INSERT INTO friend_requests (
+    id,
+    from_user_id,
+    to_user_id,
+    status,
+    created_at,
+    responded_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6
+)
+RETURNING id, from_user_id, to_user_id, status, created_at, responded_at;
+
+-- name: GetFriendRequestByID :one
+SELECT id, from_user_id, to_user_id, status, created_at, responded_at
+FROM friend_requests
+WHERE id = $1;
+
+-- name: GetPendingByPair :one
+SELECT id, from_user_id, to_user_id, status, created_at, responded_at
+FROM friend_requests
+WHERE from_user_id = $1
+  AND to_user_id = $2
+  AND status = 'pending';
+
+-- name: UpdateFriendRequestStatus :one
+UPDATE friend_requests
+SET status = $2, responded_at = $3
+WHERE id = $1
+RETURNING id, from_user_id, to_user_id, status, created_at, responded_at;
+
+-- name: CancelPendingBetween :exec
+UPDATE friend_requests
+SET status = 'cancelled', responded_at = $3
+WHERE status = 'pending'
+  AND (
+    (from_user_id = $1 AND to_user_id = $2)
+    OR (from_user_id = $2 AND to_user_id = $1)
+  );
+
+-- name: CountPendingOutgoing :one
+SELECT COUNT(*)::bigint
+FROM friend_requests
+WHERE from_user_id = $1
+  AND status = 'pending';
+
+-- name: ListIncomingPending :many
+SELECT id, from_user_id, to_user_id, status, created_at, responded_at
+FROM friend_requests
+WHERE to_user_id = $1
+  AND status = 'pending'
+ORDER BY created_at DESC, id DESC
+LIMIT $2;
+
+-- name: ListIncomingPendingAfter :many
+SELECT id, from_user_id, to_user_id, status, created_at, responded_at
+FROM friend_requests
+WHERE to_user_id = $1
+  AND status = 'pending'
+  AND (created_at, id) < ($2, $3)
+ORDER BY created_at DESC, id DESC
+LIMIT $4;
+
+-- name: ListOutgoingPending :many
+SELECT id, from_user_id, to_user_id, status, created_at, responded_at
+FROM friend_requests
+WHERE from_user_id = $1
+  AND status = 'pending'
+ORDER BY created_at DESC, id DESC
+LIMIT $2;
+
+-- name: ListOutgoingPendingAfter :many
+SELECT id, from_user_id, to_user_id, status, created_at, responded_at
+FROM friend_requests
+WHERE from_user_id = $1
+  AND status = 'pending'
+  AND (created_at, id) < ($2, $3)
+ORDER BY created_at DESC, id DESC
+LIMIT $4;
+
+-- name: InsertFriendship :one
+INSERT INTO friendships (user_id, friend_id, created_at)
+VALUES ($1, $2, $3)
+ON CONFLICT (user_id, friend_id) DO NOTHING
+RETURNING user_id, friend_id, created_at;
+
+-- name: GetFriendship :one
+SELECT user_id, friend_id, created_at
+FROM friendships
+WHERE user_id = $1
+  AND friend_id = $2;
+
+-- name: DeleteFriendshipPair :exec
+DELETE FROM friendships
+WHERE (user_id = $1 AND friend_id = $2)
+   OR (user_id = $2 AND friend_id = $1);
+
+-- name: CountFriends :one
+SELECT COUNT(*)::bigint
+FROM friendships
+WHERE user_id = $1;
+
+-- name: ListFriends :many
+SELECT user_id, friend_id, created_at
+FROM friendships
+WHERE user_id = $1
+ORDER BY created_at DESC, friend_id DESC
+LIMIT $2;
+
+-- name: ListFriendsAfter :many
+SELECT user_id, friend_id, created_at
+FROM friendships
+WHERE user_id = $1
+  AND (created_at, friend_id) < ($2, $3)
+ORDER BY created_at DESC, friend_id DESC
+LIMIT $4;
+
+-- name: InsertBlock :one
+INSERT INTO blocks (blocker_id, blocked_id, created_at)
+VALUES ($1, $2, $3)
+ON CONFLICT (blocker_id, blocked_id) DO NOTHING
+RETURNING blocker_id, blocked_id, created_at;
+
+-- name: GetBlock :one
+SELECT blocker_id, blocked_id, created_at
+FROM blocks
+WHERE blocker_id = $1
+  AND blocked_id = $2;
+
+-- name: DeleteBlock :one
+DELETE FROM blocks
+WHERE blocker_id = $1
+  AND blocked_id = $2
+RETURNING blocker_id, blocked_id, created_at;
+
+-- name: ListBlocks :many
+SELECT blocker_id, blocked_id, created_at
+FROM blocks
+WHERE blocker_id = $1
+ORDER BY created_at DESC, blocked_id DESC
+LIMIT $2;
+
+-- name: ListBlocksAfter :many
+SELECT blocker_id, blocked_id, created_at
+FROM blocks
+WHERE blocker_id = $1
+  AND (created_at, blocked_id) < ($2, $3)
+ORDER BY created_at DESC, blocked_id DESC
+LIMIT $4;
