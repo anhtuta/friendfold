@@ -135,6 +135,59 @@ func TestHandlerSelfSend(t *testing.T) {
 	}
 }
 
+func TestHandlerFriendsAndRelationship(t *testing.T) {
+	t.Parallel()
+	h, sess, people := testFriendHandler(t)
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
+	minh := sessionCookie(t, sess, 1)
+	lan := sessionCookie(t, sess, 2)
+
+	anon := doFriendJSON(t, h, http.MethodGet, "/v1/friends", "", nil)
+	if anon.Code != http.StatusUnauthorized {
+		t.Fatalf("anon friends %d", anon.Code)
+	}
+	anonRel := doFriendJSON(t, h, http.MethodGet, "/v1/users/lan/relationship", "", nil)
+	if anonRel.Code != http.StatusUnauthorized {
+		t.Fatalf("anon rel %d", anonRel.Code)
+	}
+
+	rec := doFriendJSON(t, h, http.MethodPost, "/v1/friend-requests", `{"username":"lan"}`, minh)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("send %d %s", rec.Code, rec.Body.String())
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &created); err != nil {
+		t.Fatal(err)
+	}
+	if acc := doFriendJSON(t, h, http.MethodPost, "/v1/friend-requests/"+created.ID+"/accept", "", lan); acc.Code != http.StatusOK {
+		t.Fatalf("accept %d %s", acc.Code, acc.Body.String())
+	}
+
+	rel := doFriendJSON(t, h, http.MethodGet, "/v1/users/lan/relationship", "", minh)
+	if rel.Code != http.StatusOK || !strings.Contains(rel.Body.String(), `"status":"friends"`) {
+		t.Fatalf("rel %d %s", rel.Code, rel.Body.String())
+	}
+	list := doFriendJSON(t, h, http.MethodGet, "/v1/friends", "", minh)
+	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `"username":"lan"`) {
+		t.Fatalf("list %d %s", list.Code, list.Body.String())
+	}
+	other := doFriendJSON(t, h, http.MethodGet, "/v1/users/minh/friends", "", lan)
+	if other.Code != http.StatusOK || !strings.Contains(other.Body.String(), `"username":"lan"`) {
+		t.Fatalf("other list %d %s", other.Code, other.Body.String())
+	}
+	un := doFriendJSON(t, h, http.MethodDelete, "/v1/friends/2", "", minh)
+	if un.Code != http.StatusNoContent {
+		t.Fatalf("unfriend %d %s", un.Code, un.Body.String())
+	}
+	empty := doFriendJSON(t, h, http.MethodGet, "/v1/friends", "", minh)
+	if empty.Code != http.StatusOK || !strings.Contains(empty.Body.String(), `"friendCount":0`) {
+		t.Fatalf("empty %d %s", empty.Code, empty.Body.String())
+	}
+}
+
 func TestHandlerUnknownField(t *testing.T) {
 	t.Parallel()
 	h, sess, people := testFriendHandler(t)
