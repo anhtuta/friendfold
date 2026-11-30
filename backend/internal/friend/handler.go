@@ -27,7 +27,7 @@ func NewHandler(svc *Service, sessions *session.Store, webOrigin string) *Handle
 	return &Handler{svc: svc, sessions: sessions, webOrigin: webOrigin}
 }
 
-// Mount registers friend-request routes on r.
+// Mount registers friend-request and friendship routes on r.
 func (h *Handler) Mount(r chi.Router) {
 	r.Route("/v1/friend-requests", func(r chi.Router) {
 		r.Use(httpx.RequireOrigin(h.webOrigin))
@@ -38,6 +38,14 @@ func (h *Handler) Mount(r chi.Router) {
 		r.Post("/{id}/decline", h.decline)
 		r.Post("/{id}/cancel", h.cancel)
 	})
+	r.Route("/v1/friends", func(r chi.Router) {
+		r.Use(httpx.RequireOrigin(h.webOrigin))
+		r.Use(h.requireSession)
+		r.Get("/", h.listMine)
+		r.Delete("/{userId}", h.unfriend)
+	})
+	r.With(httpx.RequireOrigin(h.webOrigin), h.requireSession).Get("/v1/users/{username}/friends", h.listUserFriends)
+	r.With(httpx.RequireOrigin(h.webOrigin), h.requireSession).Get("/v1/users/{username}/relationship", h.relationship)
 }
 
 type createBody struct {
@@ -115,6 +123,67 @@ func (h *Handler) respond(w http.ResponseWriter, r *http.Request, fn func(contex
 	writeRequest(w, http.StatusOK, out)
 }
 
+func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
+	h.writeFriendPage(w, r, func(limit int32) (FriendPage, error) {
+		return h.svc.ListMine(r.Context(), sessionUserID(r), r.URL.Query().Get("cursor"), limit)
+	})
+}
+
+func (h *Handler) listUserFriends(w http.ResponseWriter, r *http.Request) {
+	h.writeFriendPage(w, r, func(limit int32) (FriendPage, error) {
+		return h.svc.ListOfUser(r.Context(), sessionUserID(r), chi.URLParam(r, "username"), r.URL.Query().Get("cursor"), limit)
+	})
+}
+
+func (h *Handler) writeFriendPage(w http.ResponseWriter, r *http.Request, load func(int32) (FriendPage, error)) {
+	limit, err := parseLimit(r.URL.Query().Get("limit"))
+	if err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	page, err := load(limit)
+	if err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	items := make([]friendItemJSON, 0, len(page.Items))
+	for _, item := range page.Items {
+		items = append(items, friendItemJSONFrom(item))
+	}
+	httpx.WriteJSON(w, http.StatusOK, friendListJSON{
+		Items:       items,
+		NextCursor:  strPtr(page.NextCursor),
+		FriendCount: page.FriendCount,
+	})
+}
+
+func (h *Handler) unfriend(w http.ResponseWriter, r *http.Request) {
+	peerID, err := parseSnowflake(chi.URLParam(r, "userId"))
+	if err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	if err := h.svc.Unfriend(r.Context(), sessionUserID(r), peerID); err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) relationship(w http.ResponseWriter, r *http.Request) {
+	out, err := h.svc.Relationship(r.Context(), sessionUserID(r), chi.URLParam(r, "username"))
+	if err != nil {
+		h.writeErr(w, err)
+		return
+	}
+	body := relationshipJSON{Status: out.Status, FriendCount: out.FriendCount}
+	if out.HasRequest {
+		id := strconv.FormatInt(out.RequestID, 10)
+		body.RequestID = &id
+	}
+	httpx.WriteJSON(w, http.StatusOK, body)
+}
+
 func (h *Handler) requireSession(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		c, err := r.Cookie(httpx.SessionCookieName)
@@ -181,6 +250,37 @@ type requestJSON struct {
 type requestListJSON struct {
 	Items      []requestJSON `json:"items"`
 	NextCursor *string       `json:"nextCursor"`
+}
+
+type friendItemJSON struct {
+	ID           string  `json:"id"`
+	Username     string  `json:"username"`
+	DisplayName  string  `json:"displayName"`
+	AvatarURL    *string `json:"avatarUrl"`
+	FriendsSince string  `json:"friendsSince"`
+}
+
+type friendListJSON struct {
+	Items       []friendItemJSON `json:"items"`
+	NextCursor  *string          `json:"nextCursor"`
+	FriendCount int              `json:"friendCount"`
+}
+
+type relationshipJSON struct {
+	Status      string  `json:"status"`
+	FriendCount int     `json:"friendCount"`
+	RequestID   *string `json:"requestId"`
+}
+
+func friendItemJSONFrom(item FriendItem) friendItemJSON {
+	p := personJSONFrom(item.Person)
+	return friendItemJSON{
+		ID:           p.ID,
+		Username:     p.Username,
+		DisplayName:  p.DisplayName,
+		AvatarURL:    p.AvatarURL,
+		FriendsSince: item.FriendsSince.UTC().Format(time.RFC3339),
+	}
 }
 
 func writeRequest(w http.ResponseWriter, status int, r Request) {
