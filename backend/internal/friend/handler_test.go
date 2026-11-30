@@ -188,6 +188,77 @@ func TestHandlerFriendsAndRelationship(t *testing.T) {
 	}
 }
 
+func TestHandlerBlocks(t *testing.T) {
+	t.Parallel()
+	h, sess, people := testFriendHandler(t)
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
+	minh := sessionCookie(t, sess, 1)
+
+	anon := doFriendJSON(t, h, http.MethodGet, "/v1/blocks", "", nil)
+	if anon.Code != http.StatusUnauthorized {
+		t.Fatalf("anon blocks %d", anon.Code)
+	}
+
+	self := doFriendJSON(t, h, http.MethodPost, "/v1/blocks", `{"username":"minh"}`, minh)
+	if self.Code != http.StatusBadRequest {
+		t.Fatalf("self-block %d %s", self.Code, self.Body.String())
+	}
+
+	rec := doFriendJSON(t, h, http.MethodPost, "/v1/blocks", `{"username":"lan"}`, minh)
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"username":"lan"`) {
+		t.Fatalf("block %d %s", rec.Code, rec.Body.String())
+	}
+	again := doFriendJSON(t, h, http.MethodPost, "/v1/blocks", `{"username":"lan"}`, minh)
+	if again.Code != http.StatusOK {
+		t.Fatalf("idempotent %d %s", again.Code, again.Body.String())
+	}
+
+	list := doFriendJSON(t, h, http.MethodGet, "/v1/blocks", "", minh)
+	if list.Code != http.StatusOK || !strings.Contains(list.Body.String(), `"username":"lan"`) {
+		t.Fatalf("list %d %s", list.Code, list.Body.String())
+	}
+
+	rel := doFriendJSON(t, h, http.MethodGet, "/v1/users/lan/relationship", "", minh)
+	if rel.Code != http.StatusOK || !strings.Contains(rel.Body.String(), `"status":"blocked"`) {
+		t.Fatalf("rel %d %s", rel.Code, rel.Body.String())
+	}
+
+	lan := sessionCookie(t, sess, 2)
+	hidden := doFriendJSON(t, h, http.MethodGet, "/v1/users/minh/relationship", "", lan)
+	if hidden.Code != http.StatusNotFound {
+		t.Fatalf("hidden rel %d %s", hidden.Code, hidden.Body.String())
+	}
+
+	un := doFriendJSON(t, h, http.MethodDelete, "/v1/blocks/2", "", minh)
+	if un.Code != http.StatusNoContent {
+		t.Fatalf("unblock %d %s", un.Code, un.Body.String())
+	}
+	missing := doFriendJSON(t, h, http.MethodDelete, "/v1/blocks/2", "", minh)
+	if missing.Code != http.StatusNotFound {
+		t.Fatalf("second unblock %d %s", missing.Code, missing.Body.String())
+	}
+}
+
+func TestHandlerBlockOrigin(t *testing.T) {
+	t.Parallel()
+	h, sess, people := testFriendHandler(t)
+	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
+	cookies := sessionCookie(t, sess, 1)
+	req := httptest.NewRequest(http.MethodPost, "/v1/blocks", strings.NewReader(`{"username":"lan"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Origin", "http://evil.example")
+	for _, c := range cookies {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, req)
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
+	}
+}
+
 func TestHandlerUnknownField(t *testing.T) {
 	t.Parallel()
 	h, sess, people := testFriendHandler(t)

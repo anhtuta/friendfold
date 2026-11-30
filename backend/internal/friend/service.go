@@ -17,6 +17,7 @@ const (
 	sendLimit     = 50
 	respondLimit  = 60
 	unfriendLimit = 30
+	blockLimit    = 30
 	listLimit     = 120
 	limitWindow   = 15 * time.Minute
 )
@@ -437,6 +438,102 @@ func (s *Service) Relationship(ctx context.Context, viewerID int64, username str
 		return Relationship{}, err
 	}
 	return Relationship{Status: RelNone, FriendCount: count}, nil
+}
+
+// Block inserts a one-way block, removes friendship, and cancels pending requests.
+func (s *Service) Block(ctx context.Context, viewerID int64, username string) (BlockItem, error) {
+	if err := s.hit(ctx, "block", viewerID, blockLimit); err != nil {
+		return BlockItem{}, err
+	}
+	target, err := s.lookupUser(ctx, username)
+	if err != nil {
+		return BlockItem{}, err
+	}
+	if target.ID == viewerID {
+		return BlockItem{}, ValidationError{Msg: "cannot block yourself"}
+	}
+	theyBlocked, err := s.repo.Blocked(ctx, target.ID, viewerID)
+	if err != nil {
+		return BlockItem{}, err
+	}
+	if theyBlocked {
+		return BlockItem{}, ErrNotFound
+	}
+	now := s.now().UTC()
+	var row Block
+	err = s.repo.InTx(ctx, func(tx repo) error {
+		var txErr error
+		row, txErr = tx.InsertBlock(ctx, viewerID, target.ID, now)
+		if txErr != nil {
+			return txErr
+		}
+		if txErr = tx.DeleteFriendshipPair(ctx, viewerID, target.ID); txErr != nil {
+			return txErr
+		}
+		return tx.CancelPendingBetween(ctx, viewerID, target.ID, now)
+	})
+	if err != nil {
+		return BlockItem{}, err
+	}
+	return BlockItem{Person: target, BlockedAt: row.CreatedAt}, nil
+}
+
+// Unblock deletes the block row. Friendship is not restored.
+func (s *Service) Unblock(ctx context.Context, viewerID, peerID int64) error {
+	if err := s.hit(ctx, "block", viewerID, blockLimit); err != nil {
+		return err
+	}
+	if peerID == 0 || peerID == viewerID {
+		return ErrNotFound
+	}
+	return s.repo.DeleteBlock(ctx, viewerID, peerID)
+}
+
+// ListBlocks is GET /v1/blocks.
+func (s *Service) ListBlocks(ctx context.Context, viewerID int64, cursor string, limit int32) (BlockPage, error) {
+	if err := s.hit(ctx, "list", viewerID, listLimit); err != nil {
+		return BlockPage{}, err
+	}
+	fetch := limit + 1
+	var (
+		rows []Block
+		err  error
+	)
+	if cursor == "" {
+		rows, err = s.repo.ListBlocks(ctx, viewerID, fetch)
+	} else {
+		at, id, decErr := decodeCursor(cursor)
+		if decErr != nil {
+			return BlockPage{}, decErr
+		}
+		rows, err = s.repo.ListBlocksAfter(ctx, viewerID, at, id, fetch)
+	}
+	if err != nil {
+		return BlockPage{}, err
+	}
+	var next string
+	if int32(len(rows)) > limit {
+		last := rows[limit-1]
+		next = encodeCursor(last.CreatedAt, last.BlockedID)
+		rows = rows[:limit]
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, b := range rows {
+		ids = append(ids, b.BlockedID)
+	}
+	people, err := s.people.ByIDs(ctx, ids)
+	if err != nil {
+		return BlockPage{}, err
+	}
+	items := make([]BlockItem, 0, len(rows))
+	for _, b := range rows {
+		person, ok := people[b.BlockedID]
+		if !ok {
+			continue
+		}
+		items = append(items, BlockItem{Person: person, BlockedAt: b.CreatedAt})
+	}
+	return BlockPage{Items: items, NextCursor: next}, nil
 }
 
 func (s *Service) lookupUser(ctx context.Context, username string) (Person, error) {
