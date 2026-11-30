@@ -300,24 +300,27 @@ const listBlocksAfter = `-- name: ListBlocksAfter :many
 SELECT blocker_id, blocked_id, created_at
 FROM blocks
 WHERE blocker_id = $1
-  AND (created_at, blocked_id) < ($2, $3)
+  AND (
+    created_at < $2
+    OR (created_at = $2 AND blocked_id < $3)
+  )
 ORDER BY created_at DESC, blocked_id DESC
 LIMIT $4
 `
 
 type ListBlocksAfterParams struct {
-	BlockerID   int64
-	CreatedAt   pgtype.Timestamptz
-	CreatedAt_2 pgtype.Timestamptz
-	Limit       int32
+	BlockerID  int64
+	CreatedAt  pgtype.Timestamptz
+	BlockedID  int64
+	FetchLimit int32
 }
 
 func (q *Queries) ListBlocksAfter(ctx context.Context, arg ListBlocksAfterParams) ([]Block, error) {
 	rows, err := q.db.Query(ctx, listBlocksAfter,
 		arg.BlockerID,
 		arg.CreatedAt,
-		arg.CreatedAt_2,
-		arg.Limit,
+		arg.BlockedID,
+		arg.FetchLimit,
 	)
 	if err != nil {
 		return nil, err
@@ -374,24 +377,27 @@ const listFriendsAfter = `-- name: ListFriendsAfter :many
 SELECT user_id, friend_id, created_at
 FROM friendships
 WHERE user_id = $1
-  AND (created_at, friend_id) < ($2, $3)
+  AND (
+    created_at < $2
+    OR (created_at = $2 AND friend_id < $3)
+  )
 ORDER BY created_at DESC, friend_id DESC
 LIMIT $4
 `
 
 type ListFriendsAfterParams struct {
-	UserID      int64
-	CreatedAt   pgtype.Timestamptz
-	CreatedAt_2 pgtype.Timestamptz
-	Limit       int32
+	UserID     int64
+	CreatedAt  pgtype.Timestamptz
+	FriendID   int64
+	FetchLimit int32
 }
 
 func (q *Queries) ListFriendsAfter(ctx context.Context, arg ListFriendsAfterParams) ([]Friendship, error) {
 	rows, err := q.db.Query(ctx, listFriendsAfter,
 		arg.UserID,
 		arg.CreatedAt,
-		arg.CreatedAt_2,
-		arg.Limit,
+		arg.FriendID,
+		arg.FetchLimit,
 	)
 	if err != nil {
 		return nil, err
@@ -457,24 +463,27 @@ SELECT id, from_user_id, to_user_id, status, created_at, responded_at
 FROM friend_requests
 WHERE to_user_id = $1
   AND status = 'pending'
-  AND (created_at, id) < ($2, $3)
+  AND (
+    created_at < $2
+    OR (created_at = $2 AND id < $3)
+  )
 ORDER BY created_at DESC, id DESC
 LIMIT $4
 `
 
 type ListIncomingPendingAfterParams struct {
-	ToUserID    int64
-	CreatedAt   pgtype.Timestamptz
-	CreatedAt_2 pgtype.Timestamptz
-	Limit       int32
+	ToUserID   int64
+	CreatedAt  pgtype.Timestamptz
+	ID         int64
+	FetchLimit int32
 }
 
 func (q *Queries) ListIncomingPendingAfter(ctx context.Context, arg ListIncomingPendingAfterParams) ([]FriendRequest, error) {
 	rows, err := q.db.Query(ctx, listIncomingPendingAfter,
 		arg.ToUserID,
 		arg.CreatedAt,
-		arg.CreatedAt_2,
-		arg.Limit,
+		arg.ID,
+		arg.FetchLimit,
 	)
 	if err != nil {
 		return nil, err
@@ -547,24 +556,27 @@ SELECT id, from_user_id, to_user_id, status, created_at, responded_at
 FROM friend_requests
 WHERE from_user_id = $1
   AND status = 'pending'
-  AND (created_at, id) < ($2, $3)
+  AND (
+    created_at < $2
+    OR (created_at = $2 AND id < $3)
+  )
 ORDER BY created_at DESC, id DESC
 LIMIT $4
 `
 
 type ListOutgoingPendingAfterParams struct {
-	FromUserID  int64
-	CreatedAt   pgtype.Timestamptz
-	CreatedAt_2 pgtype.Timestamptz
-	Limit       int32
+	FromUserID int64
+	CreatedAt  pgtype.Timestamptz
+	ID         int64
+	FetchLimit int32
 }
 
 func (q *Queries) ListOutgoingPendingAfter(ctx context.Context, arg ListOutgoingPendingAfterParams) ([]FriendRequest, error) {
 	rows, err := q.db.Query(ctx, listOutgoingPendingAfter,
 		arg.FromUserID,
 		arg.CreatedAt,
-		arg.CreatedAt_2,
-		arg.Limit,
+		arg.ID,
+		arg.FetchLimit,
 	)
 	if err != nil {
 		return nil, err
