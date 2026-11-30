@@ -446,8 +446,8 @@ Acceptance:
 
 ### Phase 8 — Profile friends list + `/settings/blocks`
 
-**Status:** Not started  
-**PR:** —
+**Status:** In progress  
+**PR:** https://github.com/anhtuta/friendfold/pull/62 (after https://github.com/anhtuta/friendfold/pull/61)
 
 Work:
 
