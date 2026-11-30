@@ -8,6 +8,7 @@ import {
 
 import { Avatar } from "./Avatar";
 import { CoverPhoto } from "./CoverPhoto";
+import { FriendButton } from "./FriendButton";
 
 type ProfilePageProps = {
   profile: PublicProfile | null;
@@ -42,6 +43,7 @@ export function ProfilePage({ profile }: ProfilePageProps) {
         {profile.bio !== "" ? (
           <p className="mt-4 text-muted">{profile.bio}</p>
         ) : null}
+        <FriendButton username={profile.username} userId={profile.id} />
         <section className="mt-10 border-t border-border pt-6">
           <p className="text-sm text-subtle">{profilePostsEmpty}</p>
         </section>
