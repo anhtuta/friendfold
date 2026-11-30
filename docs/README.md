@@ -1,6 +1,8 @@
 # Friendfold docs
 
-Index of product, architecture, and build plans. Coding agents: start at [AGENTS.md](../AGENTS.md), then this folder. Implement from the feature plans; do not invent extra product surface.
+Index of product, architecture, and build plans. Coding agents: start at [AGENTS.md](../AGENTS.md), then this folder.
+
+A new feature starts with a **plan-only PR**. Stop after opening it and ask the owner to confirm every decision (options, pros/cons, and a recommendation in the plan; ADRs start as **Proposed**). Do not open implementation PRs until then. Implement from the feature plans; do not invent extra product surface. Agents never make product or design decisions on their own.
 
 Root [README.md](../README.md) is a short public intro and is owned by a separate change — do not edit it from docs work.
 
@@ -12,7 +14,7 @@ Root [README.md](../README.md) is a short public intro and is owned by a separat
 
 ## Feature plans
 
-Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). One phase per PR; update **Status** when a phase ships.
+Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR first, then owner confirmation, then implementation. One phase per PR (stacked PRs state merge order); update **Status** when a phase ships.
 
 | # | Feature | Doc | User-visible? |
 | --- | --- | --- | --- |
@@ -28,7 +30,7 @@ Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). One phas
 
 ## Decisions
 
-Architecture Decision Records. Write a new one when a choice is expensive to reverse. Next number: **0010**.
+Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0010**.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -46,9 +48,10 @@ Architecture Decision Records. Write a new one when a choice is expensive to rev
 
 | File | Role |
 | --- | --- |
-| [AGENTS.md](../AGENTS.md) | Canonical workflow for every agent |
+| [AGENTS.md](../AGENTS.md) | Canonical workflow for every agent (owner confirmation is mandatory) |
+| [.cursor/rules/00-owner-confirmation.mdc](../.cursor/rules/00-owner-confirmation.mdc) | Always-applied: plan PR first, stop until the owner decides |
 | [.cursor/rules/](../.cursor/rules/) | Same policies, scoped for Cursor |
-| [`.cursor/skills/implement-task/SKILL.md`](../.cursor/skills/implement-task/SKILL.md) | Project skill: local IDE agent implements a named task or plan phase (`/implement-task`) |
+| [`.cursor/skills/implement-task/SKILL.md`](../.cursor/skills/implement-task/SKILL.md) | Project skill: local IDE agent implements a named task or plan phase (`/implement-task`); stops for owner confirmation |
 
 ## Deployment
 
@@ -78,6 +81,7 @@ In Cursor Agent chat, invoke **`/implement-task`** and name the task or phase. E
 ## Conventions used in these docs
 
 - **Status** on a feature: `Not started` → `In progress (phase N)` → `Shipped`.
+- **Decisions** in a plan: `Proposed` until the owner confirms, then `Decided`. ADRs: `Proposed` until the owner accepts.
 - **IDs** in JSON examples are decimal strings (`"1234567890123456789"`).
 - **HTTP** paths are `/v1/...`. Auth is a session cookie unless noted.
 - **Privacy** of a post: `public` | `friends` | `onlyMe`.

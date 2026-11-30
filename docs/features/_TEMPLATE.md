@@ -4,7 +4,7 @@
 **Owner:** (team / agent filling this in)  
 **Plan version:** 1
 
-> Copy this file to `docs/features/NN-short-name.md`. Number `NN` is build order. Do not start code until this plan exists. Implement **one phase per PR**, in order, and update statuses when a phase ships.
+> Copy this file to `docs/features/NN-short-name.md`. Number `NN` is build order. Open a **plan-only PR** first. Do not start implementation until the owner has confirmed every decision in this plan. Then implement **one phase per PR**, in order, and update statuses when a phase ships.
 
 ## Goal
 
@@ -78,7 +78,7 @@ Authz matrix, validation, rate limits, personal data collected, retention. Hidde
 
 ## Implementation phases
 
-Each phase is one PR. Do not start phase N+1 until N is shipped.
+Each phase is one PR. Do not start phase 1 until the owner has confirmed every open question in this plan. Do not start phase N+1 until N is shipped.
 
 ### Phase 1 — title
 
@@ -115,4 +115,19 @@ Acceptance:
 
 ## Open questions
 
-- Question — default assumption if we must proceed: …
+List every open question and design choice that has more than one viable solution. Decisions start as **Proposed**. Do not mark them **Decided** until the owner confirms. Agents recommend; the owner decides. Do not pick a default and implement.
+
+### Q1 — short title
+
+**Status:** Proposed
+
+**Context:** Why this choice exists and who it affects.
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| A — … | … | … |
+| B — … | … | … |
+
+**Recommendation:** Option A, because …
+
+After the owner decides, set **Status:** Decided — option X (and link the ADR if one exists).
