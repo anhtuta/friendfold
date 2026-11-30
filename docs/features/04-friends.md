@@ -331,7 +331,7 @@ Acceptance:
 ### Phase 2 — Migration + sqlc
 
 **Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/55 (after https://github.com/anhtuta/friendfold/pull/54)
+**PR:** https://github.com/anhtuta/friendfold/pull/56 (after https://github.com/anhtuta/friendfold/pull/54)
 
 Work:
 
