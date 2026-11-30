@@ -157,3 +157,23 @@ export const photoTypeHint = "JPEG, PNG, or WebP. Avatars up to 5 MB, covers up 
 export const photoTypeRejected = "Use a JPEG, PNG, or WebP image.";
 
 export const photoTooLarge = "That file is too large.";
+
+export const addFriendLabel = "Add friend";
+
+export const requestedLabel = "Requested";
+
+export const cancelRequestLabel = "Cancel request";
+
+export const acceptFriendLabel = "Accept";
+
+export const declineFriendLabel = "Decline";
+
+export const friendsStatusLabel = "Friends";
+
+export const unfriendLabel = "Unfriend";
+
+export const unfriendConfirm = "Remove this friend?";
+
+export const unfriendKeepLabel = "Keep friend";
+
+export const friendSignInPrompt = "Sign in to add friends.";

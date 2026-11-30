@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 
 import type { PublicProfile } from "@/lib/api/client";
 import {
+  friendSignInPrompt,
   profileNotFoundBody,
   profileNotFoundHeading,
   profilePostsEmpty,
 } from "@/lib/copy";
 
+import { AuthContext, type AuthState } from "./AuthProvider";
 import { ProfilePage } from "./ProfilePage";
 
 const minh: PublicProfile = {
@@ -19,9 +21,25 @@ const minh: PublicProfile = {
   coverUrl: null,
 };
 
+const anonymous: AuthState = {
+  user: null,
+  profile: null,
+  ready: true,
+  refresh: async () => {},
+  logout: async () => {},
+};
+
+function renderProfile(profile: PublicProfile | null) {
+  return render(
+    <AuthContext.Provider value={anonymous}>
+      <ProfilePage profile={profile} />
+    </AuthContext.Provider>,
+  );
+}
+
 describe("ProfilePage", () => {
   it("shows name, handle, bio, and empty posts", () => {
-    render(<ProfilePage profile={minh} />);
+    renderProfile(minh);
     expect(
       screen.getByRole("heading", { level: 1, name: "Minh" }),
     ).toBeInTheDocument();
@@ -31,10 +49,11 @@ describe("ProfilePage", () => {
     expect(screen.getByRole("img", { name: "Minh" })).toBeInTheDocument();
     expect(screen.queryByText(/minh@example.com/)).not.toBeInTheDocument();
     expect(screen.queryByText(/email/i)).not.toBeInTheDocument();
+    expect(screen.getByText(friendSignInPrompt)).toBeInTheDocument();
   });
 
   it("renders a 404 state for a missing user", () => {
-    render(<ProfilePage profile={null} />);
+    renderProfile(null);
     expect(
       screen.getByRole("heading", { level: 1, name: profileNotFoundHeading }),
     ).toBeInTheDocument();
@@ -43,15 +62,11 @@ describe("ProfilePage", () => {
   });
 
   it("uses the photo alt text when an avatar is present", () => {
-    render(
-      <ProfilePage
-        profile={{
-          ...minh,
-          avatarUrl: "http://localhost:8080/v1/media/profile/1/avatar/example-object.jpg",
-          coverUrl: "http://localhost:8080/v1/media/profile/1/cover/example-object.jpg",
-        }}
-      />,
-    );
+    renderProfile({
+      ...minh,
+      avatarUrl: "http://localhost:8080/v1/media/profile/1/avatar/example-object.jpg",
+      coverUrl: "http://localhost:8080/v1/media/profile/1/cover/example-object.jpg",
+    });
     expect(screen.getByRole("img", { name: "Minh" })).toHaveAttribute(
       "src",
       "http://localhost:8080/v1/media/profile/1/avatar/example-object.jpg",
