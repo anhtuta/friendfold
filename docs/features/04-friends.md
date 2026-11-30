@@ -370,8 +370,8 @@ Acceptance:
 
 ### Phase 4 — Friends list, unfriend, relationship
 
-**Status:** Not started  
-**PR:** —
+**Status:** In progress  
+**PR:** https://github.com/anhtuta/friendfold/pull/58 (after https://github.com/anhtuta/friendfold/pull/57)
 
 Work:
 
