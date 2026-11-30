@@ -391,7 +391,7 @@ Acceptance:
 ### Phase 5 — Blocks backend + profile wiring
 
 **Status:** In progress  
-**PR:** — (this PR; stacked after https://github.com/anhtuta/friendfold/pull/58)
+**PR:** https://github.com/anhtuta/friendfold/pull/59 (after https://github.com/anhtuta/friendfold/pull/58)
 
 Work:
 
