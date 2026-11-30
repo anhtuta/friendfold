@@ -80,6 +80,14 @@ describe("UsernameGate", () => {
     expect(screen.queryByText("home content")).not.toBeInTheDocument();
   });
 
+  it("gates /settings/blocks until a username is claimed", () => {
+    nav.path = "/settings/blocks";
+    nav.replace.mockClear();
+    renderGate();
+    expect(nav.replace).toHaveBeenCalledWith("/onboarding/username");
+    expect(screen.queryByText("home content")).not.toBeInTheDocument();
+  });
+
   it("does not redirect when a username is set", () => {
     nav.path = "/";
     nav.replace.mockClear();
