@@ -15,10 +15,11 @@ info:
     Platform probes are public (`security: []`). User operations authenticate
     with `cookieAuth` (cookie `friendfold_session`).
 
-    Mutating `/v1/auth/*` and `/v1/me/profile*` requests must send `Origin`
-    matching `WEB_ORIGIN`. Login and register send credentials in the JSON
-    body, then set the session cookie. Logout and other cookie-authenticated
-    writes also require Origin.
+    Mutating `/v1/auth/*`, `/v1/me/profile*`, `/v1/friend-requests*`,
+    `/v1/friends*`, and `/v1/blocks*` requests must send `Origin` matching
+    `WEB_ORIGIN`. Login and register send credentials in the JSON body, then
+    set the session cookie. Logout and other cookie-authenticated writes also
+    require Origin.
 
     Every response includes `X-Request-Id` (echoed from the client when valid,
     otherwise generated).
@@ -32,6 +33,8 @@ tags:
     description: Email/password accounts, email verification, password reset, and server-side sessions.
   - name: profile
     description: Username, display name, bio, avatar, and cover. Public profiles and own-profile edits.
+  - name: friend
+    description: Friend requests, friendships, relationship status, and blocks.
 security: []
 paths:
   /v1/health:
@@ -732,6 +735,541 @@ paths:
           $ref: "#/components/responses/ProfileNotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /v1/users/{username}/relationship:
+    get:
+      operationId: getUserRelationship
+      tags:
+        - friend
+      summary: Relationship to a user
+      description: |
+        Returns how the caller relates to `{username}`: `self`, `none`,
+        `outgoing` (caller sent a pending request), `incoming` (they sent one),
+        `friends`, or `blocked` (caller blocked them).
+
+        `friendCount` is that user's accepted-friend total. `requestId` is set
+        when status is `outgoing` or `incoming` so the client can accept,
+        decline, or cancel.
+
+        Unknown usernames, deleted accounts, and blocked-either-way pairs
+        return 404 `not_found` with the same body. Rate limited per user.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UsernamePath"
+      responses:
+        "200":
+          description: Relationship
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Relationship"
+              examples:
+                none:
+                  value:
+                    status: none
+                    friendCount: 12
+                    requestId: null
+                outgoing:
+                  value:
+                    status: outgoing
+                    friendCount: 12
+                    requestId: "193848201234567891"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/FriendNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/users/{username}/friends:
+    get:
+      operationId: listUserFriends
+      tags:
+        - friend
+      summary: Friends of a user
+      description: |
+        Cursor-paginated friends of `{username}`. Newest friendship first.
+
+        Any signed-in viewer who can see the profile may call this (including
+        strangers). Anonymous callers get 401. Missing, deleted, or
+        blocked-either-way users return 404 `not_found`.
+
+        Default `limit` 20, maximum 50. `nextCursor` is null on the last page.
+        Rate limited per user.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UsernamePath"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Friends page
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendList"
+              examples:
+                page:
+                  value:
+                    items:
+                      - id: "193848201234567892"
+                        username: lan
+                        displayName: Lan
+                        avatarUrl: null
+                        friendsSince: "2026-11-30T08:00:00Z"
+                    nextCursor: null
+                    friendCount: 1
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "404":
+          $ref: "#/components/responses/FriendNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/friend-requests:
+    post:
+      operationId: createFriendRequest
+      tags:
+        - friend
+      summary: Send a friend request
+      description: |
+        Body `{ "username" }` (stored lowercase). Unknown JSON fields are
+        rejected.
+
+        Creates a `pending` request when the pair is not friends, neither has
+        blocked the other, and the target exists.
+
+        Same-sender duplicate pending returns **200** with the existing
+        request (idempotent). If the target already has a pending request
+        toward the caller, this **accepts** that request and returns **200**
+        with `status: accepted`. A brand-new pending request returns **201**.
+
+        Self-target is 400. Already friends is 409 `already_friends`. Over
+        5 000 friends (either side) is 409 `friend_limit`. Over 20 pending
+        outgoing is 409 `pending_limit`. Unknown, deleted, or blocked-either-way
+        targets are 404 `not_found`.
+
+        Rate limited per user. Origin must match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateFriendRequest"
+            examples:
+              send:
+                value:
+                  username: lan
+      responses:
+        "200":
+          description: Existing pending request, or incoming request auto-accepted
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendRequest"
+              examples:
+                pending:
+                  value:
+                    id: "193848201234567891"
+                    from:
+                      id: "193848201234567890"
+                      username: minh
+                      displayName: Minh
+                      avatarUrl: null
+                    to:
+                      id: "193848201234567892"
+                      username: lan
+                      displayName: Lan
+                      avatarUrl: null
+                    status: pending
+                    createdAt: "2026-11-30T08:00:00Z"
+                    respondedAt: null
+        "201":
+          description: New pending request created
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendRequest"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/FriendNotFound"
+        "409":
+          $ref: "#/components/responses/FriendConflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    get:
+      operationId: listFriendRequests
+      tags:
+        - friend
+      summary: Pending friend requests
+      description: |
+        Caller's pending incoming or outgoing requests. `box` is required.
+        Newest first. Cursor pagination (default 20, max 50). Rate limited
+        per user.
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: box
+          in: query
+          required: true
+          description: Incoming (to the caller) or outgoing (from the caller).
+          schema:
+            type: string
+            enum:
+              - incoming
+              - outgoing
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Pending requests page
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendRequestList"
+              examples:
+                incoming:
+                  value:
+                    items:
+                      - id: "193848201234567891"
+                        from:
+                          id: "193848201234567892"
+                          username: lan
+                          displayName: Lan
+                          avatarUrl: null
+                        to:
+                          id: "193848201234567890"
+                          username: minh
+                          displayName: Minh
+                          avatarUrl: null
+                        status: pending
+                        createdAt: "2026-11-30T08:00:00Z"
+                        respondedAt: null
+                    nextCursor: null
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/friend-requests/{id}/accept:
+    post:
+      operationId: acceptFriendRequest
+      tags:
+        - friend
+      summary: Accept a friend request
+      description: |
+        Recipient only. Marks the request `accepted`, cancels a reverse
+        pending request if one exists, and inserts both `friendships` rows
+        in one transaction.
+
+        Already accepted by this recipient is 200 idempotent. Unknown id or
+        caller is not the recipient → 404. Over the 5 000 friend cap on
+        either side → 409 `friend_limit`.
+
+        Rate limited per user. Origin must match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FriendRequestIdPath"
+      responses:
+        "200":
+          description: Request accepted; both friendship rows written
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendRequest"
+              examples:
+                accepted:
+                  value:
+                    id: "193848201234567891"
+                    from:
+                      id: "193848201234567892"
+                      username: lan
+                      displayName: Lan
+                      avatarUrl: null
+                    to:
+                      id: "193848201234567890"
+                      username: minh
+                      displayName: Minh
+                      avatarUrl: null
+                    status: accepted
+                    createdAt: "2026-11-30T08:00:00Z"
+                    respondedAt: "2026-11-30T08:05:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/FriendNotFound"
+        "409":
+          $ref: "#/components/responses/FriendConflict"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/friend-requests/{id}/decline:
+    post:
+      operationId: declineFriendRequest
+      tags:
+        - friend
+      summary: Decline a friend request
+      description: |
+        Recipient only. Marks the request `declined`. Does not create
+        friendship rows. Unknown id or wrong party → 404.
+
+        Rate limited per user. Origin must match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FriendRequestIdPath"
+      responses:
+        "200":
+          description: Request declined
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/FriendNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/friend-requests/{id}/cancel:
+    post:
+      operationId: cancelFriendRequest
+      tags:
+        - friend
+      summary: Cancel a friend request
+      description: |
+        Sender only. Marks the request `cancelled`. Unknown id or wrong
+        party → 404.
+
+        Rate limited per user. Origin must match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/FriendRequestIdPath"
+      responses:
+        "200":
+          description: Request cancelled
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendRequest"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/FriendNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/friends:
+    get:
+      operationId: listMyFriends
+      tags:
+        - friend
+      summary: Caller's friends
+      description: |
+        Cursor-paginated friends of the caller. Newest first. Default `limit`
+        20, maximum 50. Rate limited per user.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Friends page
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FriendList"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/friends/{userId}:
+    delete:
+      operationId: unfriendUser
+      tags:
+        - friend
+      summary: Unfriend
+      description: |
+        Deletes both friendship rows. Either party may call this. Not friends
+        → 404 `not_found`. Rate limited per user. Origin must match
+        `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserIdPath"
+      responses:
+        "204":
+          description: Both friendship rows deleted
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/FriendNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/blocks:
+    get:
+      operationId: listMyBlocks
+      tags:
+        - friend
+      summary: Users the caller blocked
+      description: |
+        Cursor-paginated block list for the caller. Newest first. Default
+        `limit` 20, maximum 50. Rate limited per user.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Blocked users page
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedList"
+              examples:
+                page:
+                  value:
+                    items:
+                      - id: "193848201234567892"
+                        username: lan
+                        displayName: Lan
+                        avatarUrl: null
+                        blockedAt: "2026-11-30T08:10:00Z"
+                    nextCursor: null
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    post:
+      operationId: blockUser
+      tags:
+        - friend
+      summary: Block a user
+      description: |
+        Body `{ "username" }`. Inserts a one-way block (idempotent 200 if
+        already blocked), deletes both friendship rows if present, and marks
+        pending requests between the pair `cancelled`.
+
+        Self-block is 400. Unknown, deleted, or already-hidden (they blocked
+        the caller) targets are 404 `not_found`.
+
+        Rate limited per user. Origin must match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBlock"
+            examples:
+              block:
+                value:
+                  username: lan
+      responses:
+        "200":
+          description: Block stored; friendship and pending requests cleared
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BlockedUser"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/FriendNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/blocks/{userId}:
+    delete:
+      operationId: unblockUser
+      tags:
+        - friend
+      summary: Unblock a user
+      description: |
+        Deletes the block row. Does **not** restore friendship or pending
+        requests. Not blocked → 404. Rate limited per user. Origin must match
+        `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UserIdPath"
+      responses:
+        "204":
+          description: Block row deleted
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/FriendNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /v1/media/{key}:
     get:
       operationId: getMediaObject
@@ -778,6 +1316,51 @@ paths:
         "404":
           $ref: "#/components/responses/ProfileNotFound"
 components:
+  parameters:
+    UsernamePath:
+      name: username
+      in: path
+      required: true
+      description: |
+        3–20 characters `[A-Za-z0-9_]`. Stored and compared lowercase.
+      schema:
+        $ref: "#/components/schemas/Username"
+      example: minh
+    UserIdPath:
+      name: userId
+      in: path
+      required: true
+      description: Decimal Snowflake user id.
+      schema:
+        $ref: "#/components/schemas/SnowflakeId"
+      example: "193848201234567892"
+    FriendRequestIdPath:
+      name: id
+      in: path
+      required: true
+      description: Decimal Snowflake friend-request id.
+      schema:
+        $ref: "#/components/schemas/SnowflakeId"
+      example: "193848201234567891"
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque cursor from the previous page's `nextCursor`.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 256
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Page size. Default 20, maximum 50.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 50
+        default: 20
   securitySchemes:
     cookieAuth:
       type: apiKey
@@ -1009,6 +1592,52 @@ components:
                 error:
                   code: rate_limited
                   message: Too many attempts. Try again later
+    FriendNotFound:
+      description: |
+        User or friend-request is missing, the caller is the wrong party, the
+        pair is not friends (unfriend), the pair is not blocked (unblock), or
+        the pair is blocked either way. Same body in every case (no existence
+        leak).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            missing:
+              value:
+                error:
+                  code: not_found
+                  message: Resource not found
+    FriendConflict:
+      description: |
+        Graph write rejected. `error.code` is `already_friends`,
+        `friend_limit`, or `pending_limit`.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            alreadyFriends:
+              value:
+                error:
+                  code: already_friends
+                  message: You are already friends
+            friendLimit:
+              value:
+                error:
+                  code: friend_limit
+                  message: Friend limit reached
+            pendingLimit:
+              value:
+                error:
+                  code: pending_limit
+                  message: Too many pending friend requests
     ProfileNotFound:
       description: |
         Profile is missing, the account is deleted, or the viewer is blocked.
@@ -1415,3 +2044,212 @@ components:
           type: string
           format: binary
           description: JPEG, PNG, or WebP image. Field name is `file`.
+    FriendUser:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+      properties:
+        id:
+          $ref: "#/components/schemas/SnowflakeId"
+        username:
+          $ref: "#/components/schemas/Username"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        avatarUrl:
+          type:
+            - string
+            - "null"
+          format: uri
+          maxLength: 2048
+    FriendListItem:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+        - friendsSince
+      properties:
+        id:
+          $ref: "#/components/schemas/SnowflakeId"
+        username:
+          $ref: "#/components/schemas/Username"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        avatarUrl:
+          type:
+            - string
+            - "null"
+          format: uri
+          maxLength: 2048
+        friendsSince:
+          type: string
+          format: date-time
+          description: UTC time both friendship rows were written.
+    FriendList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+        - friendCount
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FriendListItem"
+        nextCursor:
+          type:
+            - string
+            - "null"
+          maxLength: 256
+        friendCount:
+          type: integer
+          minimum: 0
+          description: Total accepted friends of the listed user (not this page).
+    FriendRequestStatus:
+      type: string
+      enum:
+        - pending
+        - accepted
+        - declined
+        - cancelled
+    FriendRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - from
+        - to
+        - status
+        - createdAt
+        - respondedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/SnowflakeId"
+        from:
+          $ref: "#/components/schemas/FriendUser"
+        to:
+          $ref: "#/components/schemas/FriendUser"
+        status:
+          $ref: "#/components/schemas/FriendRequestStatus"
+        createdAt:
+          type: string
+          format: date-time
+        respondedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+    FriendRequestList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FriendRequest"
+        nextCursor:
+          type:
+            - string
+            - "null"
+          maxLength: 256
+    CreateFriendRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+      properties:
+        username:
+          $ref: "#/components/schemas/Username"
+    RelationshipStatus:
+      type: string
+      enum:
+        - self
+        - none
+        - outgoing
+        - incoming
+        - friends
+        - blocked
+    Relationship:
+      type: object
+      additionalProperties: false
+      required:
+        - status
+        - friendCount
+        - requestId
+      properties:
+        status:
+          $ref: "#/components/schemas/RelationshipStatus"
+        friendCount:
+          type: integer
+          minimum: 0
+          description: Accepted friends of the profile owner.
+        requestId:
+          description: Pending request id when status is outgoing or incoming.
+          oneOf:
+            - $ref: "#/components/schemas/SnowflakeId"
+            - type: "null"
+    CreateBlock:
+      type: object
+      additionalProperties: false
+      required:
+        - username
+      properties:
+        username:
+          $ref: "#/components/schemas/Username"
+    BlockedUser:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - username
+        - displayName
+        - avatarUrl
+        - blockedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/SnowflakeId"
+        username:
+          $ref: "#/components/schemas/Username"
+        displayName:
+          type: string
+          minLength: 1
+          maxLength: 80
+        avatarUrl:
+          type:
+            - string
+            - "null"
+          format: uri
+          maxLength: 2048
+        blockedAt:
+          type: string
+          format: date-time
+    BlockedList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BlockedUser"
+        nextCursor:
+          type:
+            - string
+            - "null"
+          maxLength: 256
