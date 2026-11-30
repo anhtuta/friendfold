@@ -1,0 +1,252 @@
+package friend
+
+import (
+	"context"
+	"sync"
+	"time"
+)
+
+type memRepo struct {
+	mu       sync.Mutex
+	requests map[int64]Request
+	pending  map[[2]int64]int64
+	friends  map[[2]int64]Edge
+	blocks   map[[2]int64]Block
+}
+
+func newMemRepo() *memRepo {
+	return &memRepo{
+		requests: map[int64]Request{},
+		pending:  map[[2]int64]int64{},
+		friends:  map[[2]int64]Edge{},
+		blocks:   map[[2]int64]Block{},
+	}
+}
+
+func (m *memRepo) InTx(_ context.Context, fn func(repo) error) error {
+	return fn(m)
+}
+
+func (m *memRepo) InsertRequest(_ context.Context, r Request) (Request, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key := [2]int64{r.FromUserID, r.ToUserID}
+	if id, ok := m.pending[key]; ok {
+		return m.requests[id], nil
+	}
+	m.requests[r.ID] = r
+	if r.Status == StatusPending {
+		m.pending[key] = r.ID
+	}
+	return r, nil
+}
+
+func (m *memRepo) RequestByID(_ context.Context, id int64) (Request, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, ok := m.requests[id]
+	if !ok {
+		return Request{}, ErrNotFound
+	}
+	return r, nil
+}
+
+func (m *memRepo) PendingByPair(_ context.Context, fromID, toID int64) (Request, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	id, ok := m.pending[[2]int64{fromID, toID}]
+	if !ok {
+		return Request{}, ErrNotFound
+	}
+	return m.requests[id], nil
+}
+
+func (m *memRepo) UpdateRequestStatus(_ context.Context, id int64, status string, at time.Time) (Request, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	r, ok := m.requests[id]
+	if !ok {
+		return Request{}, ErrNotFound
+	}
+	if r.Status == StatusPending {
+		delete(m.pending, [2]int64{r.FromUserID, r.ToUserID})
+	}
+	r.Status = status
+	r.RespondedAt = at
+	r.HasResponded = true
+	m.requests[id] = r
+	return r, nil
+}
+
+func (m *memRepo) CancelPendingBetween(_ context.Context, a, b int64, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, pair := range [][2]int64{{a, b}, {b, a}} {
+		id, ok := m.pending[pair]
+		if !ok {
+			continue
+		}
+		r := m.requests[id]
+		r.Status = StatusCancelled
+		r.RespondedAt = at
+		r.HasResponded = true
+		m.requests[id] = r
+		delete(m.pending, pair)
+	}
+	return nil
+}
+
+func (m *memRepo) CountPendingOutgoing(_ context.Context, fromID int64) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for pair := range m.pending {
+		if pair[0] == fromID {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (m *memRepo) ListIncoming(ctx context.Context, toID int64, limit int32) ([]Request, error) {
+	return m.listPending(ctx, toID, true, time.Time{}, 0, limit, false)
+}
+
+func (m *memRepo) ListIncomingAfter(ctx context.Context, toID int64, at time.Time, id int64, limit int32) ([]Request, error) {
+	return m.listPending(ctx, toID, true, at, id, limit, true)
+}
+
+func (m *memRepo) ListOutgoing(ctx context.Context, fromID int64, limit int32) ([]Request, error) {
+	return m.listPending(ctx, fromID, false, time.Time{}, 0, limit, false)
+}
+
+func (m *memRepo) ListOutgoingAfter(ctx context.Context, fromID int64, at time.Time, id int64, limit int32) ([]Request, error) {
+	return m.listPending(ctx, fromID, false, at, id, limit, true)
+}
+
+func (m *memRepo) listPending(_ context.Context, userID int64, incoming bool, at time.Time, cursorID int64, limit int32, after bool) ([]Request, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var all []Request
+	for _, r := range m.requests {
+		if r.Status != StatusPending {
+			continue
+		}
+		if incoming && r.ToUserID != userID {
+			continue
+		}
+		if !incoming && r.FromUserID != userID {
+			continue
+		}
+		if after {
+			if r.CreatedAt.After(at) || (r.CreatedAt.Equal(at) && r.ID >= cursorID) {
+				continue
+			}
+		}
+		all = append(all, r)
+	}
+	sortRequests(all)
+	if int32(len(all)) > limit {
+		all = all[:limit]
+	}
+	return all, nil
+}
+
+func (m *memRepo) InsertFriendship(_ context.Context, userID, friendID int64, at time.Time) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.friends[[2]int64{userID, friendID}] = Edge{UserID: userID, FriendID: friendID, CreatedAt: at}
+	return nil
+}
+
+func (m *memRepo) AreFriends(_ context.Context, userID, friendID int64) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.friends[[2]int64{userID, friendID}]
+	return ok, nil
+}
+
+func (m *memRepo) CountFriends(_ context.Context, userID int64) (int, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	n := 0
+	for k := range m.friends {
+		if k[0] == userID {
+			n++
+		}
+	}
+	return n, nil
+}
+
+func (m *memRepo) Blocked(_ context.Context, blockerID, blockedID int64) (bool, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.blocks[[2]int64{blockerID, blockedID}]
+	return ok, nil
+}
+
+func (m *memRepo) putBlock(blockerID, blockedID int64, at time.Time) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.blocks[[2]int64{blockerID, blockedID}] = Block{BlockerID: blockerID, BlockedID: blockedID, CreatedAt: at}
+}
+
+func sortRequests(all []Request) {
+	for i := 1; i < len(all); i++ {
+		j := i
+		for j > 0 {
+			a, b := all[j-1], all[j]
+			if a.CreatedAt.After(b.CreatedAt) || (a.CreatedAt.Equal(b.CreatedAt) && a.ID > b.ID) {
+				break
+			}
+			all[j-1], all[j] = b, a
+			j--
+		}
+	}
+}
+
+type memPeople struct {
+	mu     sync.Mutex
+	byID   map[int64]Person
+	byName map[string]int64
+}
+
+func newMemPeople() *memPeople {
+	return &memPeople{byID: map[int64]Person{}, byName: map[string]int64{}}
+}
+
+func (p *memPeople) put(person Person) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.byID[person.ID] = person
+	p.byName[person.Username] = person.ID
+}
+
+func (p *memPeople) ByUsername(_ context.Context, username string) (Person, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	id, ok := p.byName[username]
+	if !ok {
+		return Person{}, ErrNotFound
+	}
+	return p.byID[id], nil
+}
+
+func (p *memPeople) ByIDs(_ context.Context, ids []int64) (map[int64]Person, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := map[int64]Person{}
+	for _, id := range ids {
+		if person, ok := p.byID[id]; ok {
+			out[id] = person
+		}
+	}
+	return out, nil
+}
+
+type seqGen struct{ n int64 }
+
+func (s *seqGen) Next(context.Context) (int64, error) {
+	s.n++
+	return s.n, nil
+}

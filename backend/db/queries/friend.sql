@@ -55,11 +55,14 @@ LIMIT $2;
 -- name: ListIncomingPendingAfter :many
 SELECT id, from_user_id, to_user_id, status, created_at, responded_at
 FROM friend_requests
-WHERE to_user_id = $1
+WHERE to_user_id = @to_user_id
   AND status = 'pending'
-  AND (created_at, id) < ($2, $3)
+  AND (
+    created_at < @created_at
+    OR (created_at = @created_at AND id < @id)
+  )
 ORDER BY created_at DESC, id DESC
-LIMIT $4;
+LIMIT @fetch_limit;
 
 -- name: ListOutgoingPending :many
 SELECT id, from_user_id, to_user_id, status, created_at, responded_at
@@ -72,11 +75,14 @@ LIMIT $2;
 -- name: ListOutgoingPendingAfter :many
 SELECT id, from_user_id, to_user_id, status, created_at, responded_at
 FROM friend_requests
-WHERE from_user_id = $1
+WHERE from_user_id = @from_user_id
   AND status = 'pending'
-  AND (created_at, id) < ($2, $3)
+  AND (
+    created_at < @created_at
+    OR (created_at = @created_at AND id < @id)
+  )
 ORDER BY created_at DESC, id DESC
-LIMIT $4;
+LIMIT @fetch_limit;
 
 -- name: InsertFriendship :one
 INSERT INTO friendships (user_id, friend_id, created_at)
@@ -110,10 +116,13 @@ LIMIT $2;
 -- name: ListFriendsAfter :many
 SELECT user_id, friend_id, created_at
 FROM friendships
-WHERE user_id = $1
-  AND (created_at, friend_id) < ($2, $3)
+WHERE user_id = @user_id
+  AND (
+    created_at < @created_at
+    OR (created_at = @created_at AND friend_id < @friend_id)
+  )
 ORDER BY created_at DESC, friend_id DESC
-LIMIT $4;
+LIMIT @fetch_limit;
 
 -- name: InsertBlock :one
 INSERT INTO blocks (blocker_id, blocked_id, created_at)
@@ -143,7 +152,10 @@ LIMIT $2;
 -- name: ListBlocksAfter :many
 SELECT blocker_id, blocked_id, created_at
 FROM blocks
-WHERE blocker_id = $1
-  AND (created_at, blocked_id) < ($2, $3)
+WHERE blocker_id = @blocker_id
+  AND (
+    created_at < @created_at
+    OR (created_at = @created_at AND blocked_id < @blocked_id)
+  )
 ORDER BY created_at DESC, blocked_id DESC
-LIMIT $4;
+LIMIT @fetch_limit;
