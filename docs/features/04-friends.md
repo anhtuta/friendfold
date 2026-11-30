@@ -429,8 +429,8 @@ Acceptance:
 
 ### Phase 7 — `/friends` page
 
-**Status:** Not started  
-**PR:** —
+**Status:** In progress  
+**PR:** https://github.com/anhtuta/friendfold/pull/61 (after https://github.com/anhtuta/friendfold/pull/60)
 
 Work:
 
