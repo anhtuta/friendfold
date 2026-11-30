@@ -124,24 +124,24 @@ func (h *Handler) respond(w http.ResponseWriter, r *http.Request, fn func(contex
 }
 
 func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
-	h.writeFriendPage(w, r, func(limit int32) (FriendPage, error) {
-		return h.svc.ListMine(r.Context(), sessionUserID(r), r.URL.Query().Get("cursor"), limit)
+	h.writeFriendPage(w, r, func(ctx context.Context, limit int32) (FriendPage, error) {
+		return h.svc.ListMine(ctx, sessionUserID(r), r.URL.Query().Get("cursor"), limit)
 	})
 }
 
 func (h *Handler) listUserFriends(w http.ResponseWriter, r *http.Request) {
-	h.writeFriendPage(w, r, func(limit int32) (FriendPage, error) {
-		return h.svc.ListOfUser(r.Context(), sessionUserID(r), chi.URLParam(r, "username"), r.URL.Query().Get("cursor"), limit)
+	h.writeFriendPage(w, r, func(ctx context.Context, limit int32) (FriendPage, error) {
+		return h.svc.ListOfUser(ctx, sessionUserID(r), chi.URLParam(r, "username"), r.URL.Query().Get("cursor"), limit)
 	})
 }
 
-func (h *Handler) writeFriendPage(w http.ResponseWriter, r *http.Request, load func(int32) (FriendPage, error)) {
+func (h *Handler) writeFriendPage(w http.ResponseWriter, r *http.Request, load func(context.Context, int32) (FriendPage, error)) {
 	limit, err := parseLimit(r.URL.Query().Get("limit"))
 	if err != nil {
 		h.writeErr(w, err)
 		return
 	}
-	page, err := load(limit)
+	page, err := load(r.Context(), limit)
 	if err != nil {
 		h.writeErr(w, err)
 		return
