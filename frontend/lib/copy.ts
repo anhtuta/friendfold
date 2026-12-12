@@ -114,6 +114,11 @@ export const profileNotFoundHeading = "Profile not found";
 export const profileNotFoundBody =
   "This username is not on Friendfold.";
 
+export const profileRateLimitedHeading = "Too many profile views";
+
+export const profileRateLimitedBody =
+  "You have opened a lot of profiles. Try again in a few minutes.";
+
 export const profileHandlePrefix = "@";
 
 export const settingsNavLabel = "Settings";

@@ -14,6 +14,7 @@ import (
 func NewRouter(cfg config.Config, logger *slog.Logger, ready ReadyDeps) *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(RequestID)
+	r.Use(TrustProxies(cfg.TrustedProxies))
 	r.Use(AccessLog(logger))
 	r.Use(Recover)
 	r.Use(CORS(cfg.WebOrigin))

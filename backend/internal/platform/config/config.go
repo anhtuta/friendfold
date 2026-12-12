@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 	"net/url"
 	"os"
 	"strconv"
@@ -14,6 +15,7 @@ type Config struct {
 	LogLevel           string
 	SnowflakeWorkerID  uint16
 	WebOrigin          string
+	TrustedProxies     []netip.Prefix
 	DatabaseURL        string
 	DatabaseReadURL    string
 	RedisURL           string
@@ -97,6 +99,12 @@ func Load() (Config, error) {
 	default:
 		return Config{}, fmt.Errorf("config: invalid LOG_LEVEL %q (want debug, info, warn, or error)", cfg.LogLevel)
 	}
+
+	proxies, err := parsePrefixes("TRUSTED_PROXIES", os.Getenv("TRUSTED_PROXIES"))
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.TrustedProxies = proxies
 
 	rawWorker := envOr("SNOWFLAKE_WORKER_ID", strconv.Itoa(int(defaultWorkerID)))
 	worker, err := strconv.ParseUint(rawWorker, 10, 16)
@@ -191,6 +199,28 @@ func parseBoolEnv(name, raw string, unset bool) (bool, error) {
 	default:
 		return false, fmt.Errorf("config: invalid %s %q (want true or false)", name, raw)
 	}
+}
+
+// parsePrefixes reads a comma-separated list of IPs and CIDR ranges.
+func parsePrefixes(name, raw string) ([]netip.Prefix, error) {
+	var out []netip.Prefix
+	for _, item := range strings.Split(raw, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		var p netip.Prefix
+		if ip, err := netip.ParseAddr(item); err == nil {
+			p = netip.PrefixFrom(ip, ip.BitLen())
+		} else if p, err = netip.ParsePrefix(item); err != nil {
+			return nil, fmt.Errorf("config: invalid %s entry %q (want an IP or CIDR range)", name, item)
+		}
+		if p.Bits() == 0 {
+			return nil, fmt.Errorf("config: %s entry %q would trust every address", name, item)
+		}
+		out = append(out, p.Masked())
+	}
+	return out, nil
 }
 
 func envOr(key, fallback string) string {

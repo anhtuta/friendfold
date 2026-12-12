@@ -1,9 +1,9 @@
 # BUG-01: Profile pages share one rate limit
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** High  
 **Module:** platform, profile, web  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -20,7 +20,7 @@ Login, signup and the other per-IP limits have the same weakness as soon as the 
 
 ## How to reproduce
 
-Not confirmed yet. Request a profile page through Next.js more than 120 times in 15 minutes, then open it from a different client.
+Request a profile page through Next.js more than 120 times in 15 minutes, then open it from a different client.
 
 ## Proposed fix
 
@@ -44,8 +44,8 @@ How should the API learn the visitor's real IP?
 
 ## Acceptance criteria
 
-- [ ] Two visitors behind the Next.js server have separate allowances.
-- [ ] A forwarded header from an untrusted address is ignored (test).
-- [ ] With no proxies configured, behaviour is the same as today.
-- [ ] A 429 on the profile page shows a readable message.
-- [ ] [02-accounts.md](../features/02-accounts.md) and [03-profiles.md](../features/03-profiles.md) describe the new client IP rule.
+- [x] Two visitors behind the Next.js server have separate allowances.
+- [x] A forwarded header from an untrusted address is ignored (test).
+- [x] With no proxies configured, behaviour is the same as today.
+- [x] A 429 on the profile page shows a readable message.
+- [x] [02-accounts.md](../features/02-accounts.md) and [03-profiles.md](../features/03-profiles.md) describe the new client IP rule.

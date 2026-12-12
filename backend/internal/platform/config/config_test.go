@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -289,5 +290,28 @@ func TestLoadRejectsPGXMaxConnsOutOfRange(t *testing.T) {
 	t.Setenv("PGX_MAX_CONNS", "101")
 	if _, err := Load(); err == nil {
 		t.Fatal("expected error for PGX_MAX_CONNS 101")
+	}
+}
+
+func TestLoadTrustedProxies(t *testing.T) {
+	t.Setenv("TRUSTED_PROXIES", "")
+	cfg, err := Load()
+	if err != nil || len(cfg.TrustedProxies) != 0 {
+		t.Fatalf("unset: %v, %v", cfg.TrustedProxies, err)
+	}
+	t.Setenv("TRUSTED_PROXIES", "10.0.0.5/8, ::1,192.0.2.7")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := fmt.Sprint(cfg.TrustedProxies)
+	if want := "[10.0.0.0/8 ::1/128 192.0.2.7/32]"; got != want {
+		t.Fatalf("TrustedProxies = %s, want %s", got, want)
+	}
+	for _, bad := range []string{"proxy.internal", "10.0.0.0/33", "0.0.0.0/0", "::/0"} {
+		t.Setenv("TRUSTED_PROXIES", bad)
+		if _, err := Load(); err == nil || !strings.Contains(err.Error(), "TRUSTED_PROXIES") {
+			t.Errorf("%q: err = %v", bad, err)
+		}
 	}
 }

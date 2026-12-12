@@ -61,7 +61,7 @@ Every account has a profile people can recognize: a unique username, display nam
 | F-03-13 | `POST /v1/me/profile/avatar` and `.../cover` are `multipart/form-data` with field `file`. Success **200** returns the updated `MeProfile`. `DELETE` of avatar or cover **200** returns `MeProfile` with that URL null. |
 | F-03-14 | Default avatar is **UI-only** (initials from display name) when `avatarUrl` is null. No stock image is stored. Cover absence is a solid empty banner. |
 | F-03-15 | `alt` on avatar and cover uses the display name (cover: `{displayName}'s cover photo`). Initials avatar has an accessible name. |
-| F-03-16 | Rate limits (Redis sliding window, 15 min, **fail-open** like auth): PATCH 30/user; avatar POST 10/user; cover POST 10/user; public GET 120/IP. |
+| F-03-16 | Rate limits (Redis sliding window, 15 min, **fail-open** like auth): PATCH 30/user; avatar POST 10/user; cover POST 10/user; public GET 120/IP. `/u/{username}` is rendered by the Next.js server, which passes the visitor's `X-Forwarded-For` along. The API uses it only when the Next.js server is in `TRUSTED_PROXIES` ([client IP rule](02-accounts.md)). A 429 shows a "try again later" message. |
 
 ## Data model
 

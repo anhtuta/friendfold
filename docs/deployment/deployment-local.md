@@ -116,7 +116,7 @@ Store tests need a real Postgres server, named by `TEST_DATABASE_URL`. Each test
 
 ## Frontend (Next.js)
 
-App Router in `frontend/`. Server Components by default. `API_BASE_URL` is server-only (health page). Browser calls use `NEXT_PUBLIC_API_BASE_URL` and CORS `WEB_ORIGIN`. Package manager is **pnpm** (Corepack `packageManager` `pnpm@12.18.0`). `npm install` / `yarn` in `frontend/` are rejected.
+App Router in `frontend/`. Server Components by default. `API_BASE_URL` is server-only (health and profile pages). Browser calls use `NEXT_PUBLIC_API_BASE_URL` and CORS `WEB_ORIGIN`. Package manager is **pnpm** (Corepack `packageManager` `pnpm@12.18.0`). `npm install` / `yarn` in `frontend/` are rejected.
 
 ```bash
 make frontend       # pnpm install && pnpm dev
@@ -145,6 +145,7 @@ Names live in `.env.example`. Empty values fall back to these (see `backend/inte
 | `REDIS_URL` | `redis://127.0.0.1:6377/0` | API |
 | `API_ADDR` | `:8080` | API listen |
 | `WEB_ORIGIN` | `http://localhost:3000` | API CORS allowlist; email links |
+| `TRUSTED_PROXIES` | empty (trust nobody) | API; see [Client IP behind a proxy](#client-ip-behind-a-proxy) |
 | `API_BASE_URL` | `http://localhost:8080` | Next.js server → API |
 | `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8080` | Browser → API |
 | `SNOWFLAKE_WORKER_ID` | `1` (0–1023) | API |
@@ -166,6 +167,16 @@ Names live in `.env.example`. Empty values fall back to these (see `backend/inte
 | `MEDIA_S3_USE_SSL` | `false` | |
 | `MEDIA_S3_PATH_STYLE` | `true` | Required for local RustFS |
 | `PORT` | `3000` | Next.js |
+
+### Client IP behind a proxy
+
+Per-IP rate limits use the address that connected to the API. Behind a load balancer, and for pages the Next.js server renders, that is the proxy's address, so all visitors would share one allowance.
+
+Set `TRUSTED_PROXIES` to the IPs or CIDR ranges of every proxy that calls the API, **including the Next.js server**, for example `10.0.0.0/16`. The API then reads `X-Forwarded-For` from those addresses, from right to left, and uses the first one that is not a trusted proxy. From any other address the header is ignored.
+
+- List only addresses you control. Anyone inside the range can claim any IP.
+- In production, do not expose the Next.js server directly. Next.js passes on an `X-Forwarded-For` the visitor sent, so the proxy in front of it must append or overwrite that header.
+- Local development works without it. Every request then counts as one visitor, as before.
 
 ## Other make targets
 
