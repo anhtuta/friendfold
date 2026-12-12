@@ -1,6 +1,6 @@
 # Feature 10: Cursor IDE `implement-task` skill
 
-**Status:** In progress (phase 1)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 1
 
@@ -74,12 +74,11 @@ N/A for product traffic. Keep `SKILL.md` focused (Cursor/Agent Skills guidance: 
 
 ## Implementation phases
 
-Each phase is one PR. Do not start phase N+1 until N is shipped.
+Each phase is one PR. Do not start phase N+1 until N is Done.
 
 ### Phase 1 — Add the project skill and a short pointer in docs
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/38 (open; not merged)
+**Status:** Done  
 
 Work:
 

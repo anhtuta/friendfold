@@ -1,6 +1,6 @@
 # Feature 04: Friends
 
-**Status:** In progress (plan)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 2
 
@@ -295,7 +295,7 @@ Preserve comments in `backend/cmd/api/main.go`. Mount friend next to profile. Re
 
 ## Implementation phases
 
-Each phase is **one PR**, one concern. Stack on the previous branch; merge **in this order**. Do not mark a phase **Shipped** until it is merged to `main`. Open PRs use **In progress** and the PR link.
+Each phase is **one PR**, one concern. Stack on the previous branch; merge **in this order**. Mark a phase **Done** as soon as it is implemented and tested, even while its PR is still open. Do not put PR links or numbers in the plan.
 
 ### Merge order (all of feature 04)
 
@@ -311,8 +311,7 @@ Each phase is **one PR**, one concern. Stack on the previous branch; merge **in 
 
 ### Phase 1 — OpenAPI contract
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/54 (after https://github.com/anhtuta/friendfold/pull/53)
+**Status:** Done  
 
 Work:
 
@@ -330,8 +329,7 @@ Acceptance:
 
 ### Phase 2 — Migration + sqlc
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/56 (after https://github.com/anhtuta/friendfold/pull/54)
+**Status:** Done  
 
 Work:
 
@@ -348,8 +346,7 @@ Acceptance:
 
 ### Phase 3 — Friend-request backend
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/57 (after https://github.com/anhtuta/friendfold/pull/56)
+**Status:** Done  
 
 Work:
 
@@ -370,8 +367,7 @@ Acceptance:
 
 ### Phase 4 — Friends list, unfriend, relationship
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/58 (after https://github.com/anhtuta/friendfold/pull/57)
+**Status:** Done  
 
 Work:
 
@@ -390,8 +386,7 @@ Acceptance:
 
 ### Phase 5 — Blocks backend + profile wiring
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/59 (after https://github.com/anhtuta/friendfold/pull/58)
+**Status:** Done  
 
 Work:
 
@@ -410,8 +405,7 @@ Acceptance:
 
 ### Phase 6 — Profile relationship button
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/60 (after https://github.com/anhtuta/friendfold/pull/59)
+**Status:** Done  
 
 Work:
 
@@ -429,8 +423,7 @@ Acceptance:
 
 ### Phase 7 — `/friends` page
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/61 (after https://github.com/anhtuta/friendfold/pull/60)
+**Status:** Done  
 
 Work:
 
@@ -446,8 +439,7 @@ Acceptance:
 
 ### Phase 8 — Profile friends list + `/settings/blocks`
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/62 (after https://github.com/anhtuta/friendfold/pull/61)
+**Status:** Done  
 
 Work:
 
@@ -463,7 +455,7 @@ Acceptance:
 - [ ] Unblock removes the row; friendship stays gone.
 - [ ] Screenshots in the PR description.
 
-When **all eight implementation phases are merged**, set this feature **Status** to **Shipped** and tick the checklist below. Until then, phases on open PRs stay **In progress**.
+When **all eight implementation phases are Done**, set this feature **Status** to **Done**.
 
 ## Testing plan
 

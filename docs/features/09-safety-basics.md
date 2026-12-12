@@ -152,7 +152,6 @@ Admin layout: if `me.role !== 'admin'`, render the generic 404 page (same as unk
 ### Phase 1 — Platform rate limiter applied to existing write endpoints
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -168,7 +167,6 @@ Acceptance:
 ### Phase 2 — User reports + Report dialog
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -184,7 +182,6 @@ Acceptance:
 ### Phase 3 — Admin queue, hide post, suspend user
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -196,7 +193,7 @@ Acceptance:
 - [ ] Hide post: strangers 404, author sees removed state, feed skips it.
 - [ ] Suspend: user cannot log in; existing cookie dies.
 - [ ] Dismiss leaves content up.
-- [ ] This feature Status **Shipped** when phase 3 merges.
+- [ ] This feature Status **Done** when phase 3 is Done.
 
 ## Testing plan
 

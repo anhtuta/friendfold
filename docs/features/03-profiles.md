@@ -1,6 +1,6 @@
 # Feature 03: Profiles
 
-**Status:** In progress (phase 8)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 2
 
@@ -287,7 +287,7 @@ Dark theme tokens only (`background`, `foreground`, `muted`, `subtle`, `accent`,
 
 ## Implementation phases
 
-Each phase is **one PR**, one concern. Stack on the previous branch; merge **in this order**. Do not mark a phase **Shipped** until it is merged to `main`. Open PRs use **In progress** and the PR link.
+Each phase is **one PR**, one concern. Stack on the previous branch; merge **in this order**. Mark a phase **Done** as soon as it is implemented and tested, even while its PR is still open. Do not put PR links or numbers in the plan.
 
 ### Merge order (all of feature 03)
 
@@ -300,12 +300,11 @@ Each phase is **one PR**, one concern. Stack on the previous branch; merge **in 
 7. Phase 6 — Frontend profile page
 8. Phase 7 — Frontend edit + onboarding
 9. Phase 8 — Avatar / cover upload UI
-10. Local S3-compatible Compose service (RustFS): https://github.com/anhtuta/friendfold/pull/52 (after https://github.com/anhtuta/friendfold/pull/51)
+10. Local S3-compatible Compose service (RustFS)
 
 ### Phase 1 — OpenAPI contract
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/43 (after https://github.com/anhtuta/friendfold/pull/42)
+**Status:** Done  
 
 Work:
 
@@ -322,8 +321,7 @@ Acceptance:
 
 ### Phase 2 — Migration + sqlc
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/45 (after https://github.com/anhtuta/friendfold/pull/43)
+**Status:** Done  
 
 Work:
 
@@ -339,8 +337,7 @@ Acceptance:
 
 ### Phase 3 — Object storage platform
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/46 (after https://github.com/anhtuta/friendfold/pull/45)
+**Status:** Done  
 
 Work:
 
@@ -359,8 +356,7 @@ Acceptance:
 
 ### Phase 4 — Profile backend (username, display name, bio)
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/47 (after https://github.com/anhtuta/friendfold/pull/46)
+**Status:** Done  
 
 Work:
 
@@ -384,8 +380,7 @@ Acceptance:
 
 ### Phase 5 — Upload backend
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/48 (after https://github.com/anhtuta/friendfold/pull/47)
+**Status:** Done  
 
 Work:
 
@@ -401,8 +396,7 @@ Acceptance:
 
 ### Phase 6 — Frontend profile page
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/49 (after https://github.com/anhtuta/friendfold/pull/48)
+**Status:** Done  
 
 Work:
 
@@ -420,8 +414,7 @@ Acceptance:
 
 ### Phase 7 — Frontend edit and onboarding
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/50 (after https://github.com/anhtuta/friendfold/pull/49)
+**Status:** Done  
 
 Work:
 
@@ -438,8 +431,7 @@ Acceptance:
 
 ### Phase 8 — Avatar and cover upload UI
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/51 (after https://github.com/anhtuta/friendfold/pull/50)
+**Status:** Done  
 
 Work:
 
@@ -454,7 +446,7 @@ Acceptance:
 - [ ] `alt` present.
 - [ ] Screenshots in the PR description.
 
-When **all eight implementation phases are merged**, set this feature **Status** to **Shipped** and tick the checklist below. Until then, phases on open PRs stay **In progress**.
+When **all eight implementation phases are Done**, set this feature **Status** to **Done**.
 
 ## Testing plan
 

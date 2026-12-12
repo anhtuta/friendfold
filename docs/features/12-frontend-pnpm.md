@@ -1,6 +1,6 @@
 # Feature 12: Frontend pnpm
 
-**Status:** In progress (phase 1)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 1
 
@@ -55,8 +55,7 @@ N/A.
 
 ### Phase 1 — Switch `frontend/` to pnpm
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/40
+**Status:** Done  
 
 Work: lockfile import, Corepack pin, npm/yarn guard, CI, Makefile, docs.
 

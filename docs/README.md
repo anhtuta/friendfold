@@ -81,7 +81,7 @@ In Cursor Agent chat, invoke **`/implement-task`** and name the task or phase. E
 
 ## Conventions used in these docs
 
-- **Status** on a feature: `Not started` → `In progress (phase N)` → `Shipped`.
+- **Status** on a feature: `Not started` → `In progress (phase N)` → `Done`. A phase is `Not started` or `Done` (no PR links in plans).
 - **Decisions** in a plan: `Proposed` until the owner confirms, then `Decided`. ADRs: `Proposed` until the owner accepts.
 - **IDs** in JSON examples are decimal strings (`"1234567890123456789"`).
 - **HTTP** paths are `/v1/...`. Auth is a session cookie unless noted.

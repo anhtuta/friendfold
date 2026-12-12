@@ -123,7 +123,6 @@ Copy examples (English):
 ### Phase 1 — Persist + list + badge + tray (polling)
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -139,7 +138,6 @@ Acceptance:
 ### Phase 2 — Realtime SSE + Redis pub/sub
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -154,7 +152,6 @@ Acceptance:
 ### Phase 3 — Grouping likes (optional but planned)
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
