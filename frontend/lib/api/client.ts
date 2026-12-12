@@ -13,6 +13,8 @@ export type ForgotPasswordRequest = components["schemas"]["ForgotPasswordRequest
 export type ResetPasswordRequest = components["schemas"]["ResetPasswordRequest"];
 export type ChangePasswordRequest = components["schemas"]["ChangePasswordRequest"];
 export type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
+export type Relationship = components["schemas"]["Relationship"];
+export type FriendRequest = components["schemas"]["FriendRequest"];
 
 export async function apiFetch(
   path: string,
@@ -121,4 +123,64 @@ export async function deleteProfileImage(
     throw new Error(await readErrorMessage(res));
   }
   return (await res.json()) as MeProfile;
+}
+
+export async function fetchRelationship(
+  username: string,
+): Promise<Relationship | null> {
+  const res = await apiFetch(
+    `/v1/users/${encodeURIComponent(username)}/relationship`,
+  );
+  if (res.status === 401 || res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as Relationship;
+}
+
+export async function sendFriendRequest(username: string): Promise<FriendRequest> {
+  const res = await apiFetch("/v1/friend-requests", {
+    method: "POST",
+    body: JSON.stringify({ username }),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as FriendRequest;
+}
+
+export async function acceptFriendRequest(id: string): Promise<FriendRequest> {
+  return mutateFriendRequest(id, "accept");
+}
+
+export async function declineFriendRequest(id: string): Promise<FriendRequest> {
+  return mutateFriendRequest(id, "decline");
+}
+
+export async function cancelFriendRequest(id: string): Promise<FriendRequest> {
+  return mutateFriendRequest(id, "cancel");
+}
+
+async function mutateFriendRequest(
+  id: string,
+  action: "accept" | "decline" | "cancel",
+): Promise<FriendRequest> {
+  const res = await apiFetch(`/v1/friend-requests/${encodeURIComponent(id)}/${action}`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as FriendRequest;
+}
+
+export async function unfriendUser(userId: string): Promise<void> {
+  const res = await apiFetch(`/v1/friends/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
 }
