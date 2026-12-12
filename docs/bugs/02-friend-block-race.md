@@ -1,9 +1,9 @@
 # BUG-02: Two users can be friends and blocked at the same time
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** High  
 **Module:** friend  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -24,11 +24,11 @@ The in-memory repo used in tests has no real transactions, so the current tests 
 
 ## How to reproduce
 
-Not confirmed yet. It needs a test against real Postgres with two overlapping transactions; see TD-01 in [tech-debt.md](../tech-debt.md).
+Run `make test-db`. [`race_test.go`](../../backend/internal/friend/race_test.go) interleaves the requests against real Postgres.
 
 ## Proposed fix
 
-- Add `AND status = 'pending'` to `UpdateFriendRequestStatus`. If no row matches, re-read the request: return it if it is already `accepted` and the caller is accepting (accept stays idempotent), otherwise 404.
+- Add `AND status = 'pending'` to `UpdateFriendRequestStatus` (now named `RespondToPendingRequest`). If no row matches, re-read the request: return it if it is already `accepted` and the caller is accepting (accept stays idempotent), otherwise 404.
 - In `Block`, cancel pending requests first, then delete the friendship rows. The cancel waits for an in-flight accept to commit, so the delete then sees its rows.
 
 ## Decision
@@ -45,6 +45,6 @@ How far should the fix go?
 
 ## Acceptance criteria
 
-- [ ] Accept racing block never leaves a friendship, in either commit order (Postgres test).
-- [ ] Accept racing cancel or decline leaves one consistent result.
-- [ ] Accepting an already accepted request still returns 200.
+- [x] Accept racing block never leaves a friendship, in either commit order (Postgres test).
+- [x] Accept racing cancel or decline leaves one consistent result.
+- [x] Accepting an already accepted request still returns 200.

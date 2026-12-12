@@ -61,16 +61,14 @@ func (m *memRepo) PendingByPair(_ context.Context, fromID, toID int64) (Request,
 	return m.requests[id], nil
 }
 
-func (m *memRepo) UpdateRequestStatus(_ context.Context, id int64, status string, at time.Time) (Request, error) {
+func (m *memRepo) RespondToPending(_ context.Context, id int64, status string, at time.Time) (Request, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	r, ok := m.requests[id]
-	if !ok {
+	if !ok || r.Status != StatusPending {
 		return Request{}, ErrNotFound
 	}
-	if r.Status == StatusPending {
-		delete(m.pending, [2]int64{r.FromUserID, r.ToUserID})
-	}
+	delete(m.pending, [2]int64{r.FromUserID, r.ToUserID})
 	r.Status = status
 	r.RespondedAt = at
 	r.HasResponded = true

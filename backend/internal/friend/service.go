@@ -124,7 +124,7 @@ func (s *Service) Send(ctx context.Context, fromID int64, username, ip string) (
 		return SendResult{}, err
 	}
 	if incoming, err := s.repo.PendingByPair(ctx, target.ID, fromID); err == nil {
-		accepted, accErr := s.acceptLocked(ctx, fromID, incoming.ID)
+		accepted, accErr := s.accept(ctx, fromID, incoming.ID)
 		if accErr != nil {
 			return SendResult{}, accErr
 		}
@@ -170,10 +170,10 @@ func (s *Service) Accept(ctx context.Context, viewerID, requestID int64) (Reques
 	if err := s.hit(ctx, "respond", viewerID, respondLimit); err != nil {
 		return Request{}, err
 	}
-	return s.acceptLocked(ctx, viewerID, requestID)
+	return s.accept(ctx, viewerID, requestID)
 }
 
-func (s *Service) acceptLocked(ctx context.Context, viewerID, requestID int64) (Request, error) {
+func (s *Service) accept(ctx context.Context, viewerID, requestID int64) (Request, error) {
 	req, err := s.repo.RequestByID(ctx, requestID)
 	if err != nil {
 		return Request{}, err
@@ -197,15 +197,13 @@ func (s *Service) acceptLocked(ctx context.Context, viewerID, requestID int64) (
 	var accepted Request
 	err = s.repo.InTx(ctx, func(tx repo) error {
 		var txErr error
-		accepted, txErr = tx.UpdateRequestStatus(ctx, req.ID, StatusAccepted, now)
+		accepted, txErr = tx.RespondToPending(ctx, req.ID, StatusAccepted, now)
 		if txErr != nil {
 			return txErr
 		}
 		if txErr = tx.CancelPendingBetween(ctx, req.FromUserID, req.ToUserID, now); txErr != nil {
 			return txErr
 		}
-		// Re-apply accepted in case CancelPendingBetween matched this row
-		// (it only updates pending, so this row is already accepted).
 		if txErr = tx.InsertFriendship(ctx, req.ToUserID, req.FromUserID, now); txErr != nil {
 			return txErr
 		}
@@ -214,6 +212,17 @@ func (s *Service) acceptLocked(ctx context.Context, viewerID, requestID int64) (
 		}
 		return nil
 	})
+	if errors.Is(err, ErrNotFound) {
+		// Answered since the check above. Losing to another accept still succeeds;
+		// losing to a block, cancel, or decline does not.
+		latest, getErr := s.repo.RequestByID(ctx, req.ID)
+		if getErr != nil {
+			return Request{}, getErr
+		}
+		if latest.Status == StatusAccepted {
+			return s.hydrateRequest(ctx, latest)
+		}
+	}
 	if err != nil {
 		return Request{}, err
 	}
@@ -252,7 +261,7 @@ func (s *Service) respond(ctx context.Context, viewerID, requestID int64, asReci
 		return Request{}, ErrNotFound
 	}
 	now := s.now().UTC()
-	updated, err := s.repo.UpdateRequestStatus(ctx, req.ID, status, now)
+	updated, err := s.repo.RespondToPending(ctx, req.ID, status, now)
 	if err != nil {
 		return Request{}, err
 	}
@@ -467,10 +476,12 @@ func (s *Service) Block(ctx context.Context, viewerID int64, username string) (B
 		if txErr != nil {
 			return txErr
 		}
-		if txErr = tx.DeleteFriendshipPair(ctx, viewerID, target.ID); txErr != nil {
+		// Cancel first: it waits on the row lock of an accept in progress, so the
+		// delete below then sees the friendship that accept committed.
+		if txErr = tx.CancelPendingBetween(ctx, viewerID, target.ID, now); txErr != nil {
 			return txErr
 		}
-		return tx.CancelPendingBetween(ctx, viewerID, target.ID, now)
+		return tx.DeleteFriendshipPair(ctx, viewerID, target.ID)
 	})
 	if err != nil {
 		return BlockItem{}, err
