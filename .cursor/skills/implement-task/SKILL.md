@@ -34,14 +34,15 @@ If the current user message is a different task, do that task. Do not interpret 
 
 The user supplies the new task or the next/named phase. If they say "next" without a name, resolve the phase from evidence (below). Do not invent a product feature.
 
-Ask a question only when a **material** ambiguity blocks correct work (missing plan and unclear goal, two incompatible phases named, secrets required that are not in the environment). Reversible in-scope choices: pick a default, record it in the plan or PR, continue.
+**Owner confirmation is mandatory.** If there is any open question, or anything difficult with more than one viable solution, **stop**. Present the options, the pros and cons of each, and a recommendation; wait for the owner to decide. Do not pick a default and continue. Agents never make product or design decisions on their own.
 
 ## Hard limits
 
 - Do not launch Cloud Agents or tell the user to re-run this in a cloud agent.
 - Do not use Grok Bot / Agent SDK tools or `bot/skills/`.
-- Do not merge to the default branch. Do not auto-merge.
+- Do not merge to the default branch. Do not auto-merge. Do not force-push.
 - Do not overwrite uncommitted user work. Do not `git reset --hard`, force-push, or rewrite published history unless the user confirmed that exact action.
+- Do not open implementation PRs for a **new** feature until a plan PR exists and the owner has confirmed every decision in it.
 - Do not start the next product feature while required phases of the current one are still unmerged, unless this work is explicitly docs/tooling-only and the matching plan says it is independent.
 - Stay inside the requested task/phase. Do not skip ahead, combine unrelated concerns, or "while we're here" extra surface (groups, stories, marketplace, messaging, mobile apps, a Node backend).
 - Do not modify root `README.md` unless the user or the phase explicitly says to.
@@ -49,21 +50,33 @@ Ask a question only when a **material** ambiguity blocks correct work (missing p
 - Do not send production email, deploy to production, purchase domains, post to external networks, or otherwise act in live third-party production. Implementation is local + PR.
 - Never log or commit passwords, tokens, session IDs, or API keys. `.env.example` lists names only.
 
+## 0. Owner confirmation (mandatory)
+
+Never implement without the owner's confirmation.
+
+1. A **new** feature starts with **only** the plan PR. After opening it, stop and ask the owner to decide every Proposed question. Do not open implementation PRs until then.
+2. During implementation, any new open question or multi-option design choice also stops work: options + suggestion, then wait.
+3. Record the owner's chosen options in the plan (and ADR) before continuing. New ADRs stay **Proposed** until the owner accepts them.
+4. After all decisions, continue with other PRs (one concern each; stacked PRs state merge order). Frontend: **pnpm**. UI screenshots: real, dark theme, Git LFS. Do not merge. Do not force-push.
+
+Canonical text: [AGENTS.md](../../../AGENTS.md) (Owner confirmation) and [.cursor/rules/00-owner-confirmation.mdc](../../rules/00-owner-confirmation.mdc).
+
 ## 1. Orient
 
 Read, in this order, before changing application code:
 
 1. `AGENTS.md` (canonical; if a `.cursor/rules/*.mdc` disagrees, fix the rule to match `AGENTS.md`)
-2. Relevant files under `.cursor/rules/`
+2. `.cursor/rules/00-owner-confirmation.mdc` and other relevant files under `.cursor/rules/`
 3. `docs/00-project-overview.md`
 4. The matching plan under `docs/features/` (template: `docs/features/_TEMPLATE.md`)
-5. Accepted ADRs in `docs/decisions/` that the phase relies on
+5. ADRs in `docs/decisions/` that the phase relies on (only **Accepted** ADRs are decided; **Proposed** ones still need the owner)
 
 Keep the existing architecture: `frontend/` is Next.js + React + TypeScript (web only, dark theme by default), `backend/` is Go, `docs/` holds plans. No second frontend, no React Native/Expo, no Node API.
 
 Canonical files (repo-root paths from this skill):
 
 - [AGENTS.md](../../../AGENTS.md)
+- [.cursor/rules/00-owner-confirmation.mdc](../../rules/00-owner-confirmation.mdc)
 - [docs/00-project-overview.md](../../../docs/00-project-overview.md)
 - [docs/features/](../../../docs/features/)
 - [docs/decisions/](../../../docs/decisions/)
@@ -86,10 +99,11 @@ Feature-plan **Status** lines lag. Resolve current vs next phase from **evidence
 
 If required prior phases are **not** actually merged, stop and report that. If they are merged but the plan header is stale, update the plan in this work (same PR if you are touching that feature; otherwise say so) rather than skipping or double-implementing.
 
-## 3. Plan first, then code
+## 3. Plan first, confirm, then code
 
-- Every product feature lives in `docs/features/NN-name.md`. If the plan does not exist, **write it and commit it before** implementation commits (`docs(docs): …` or `docs(<scope>): …`).
-- If the plan exists but is wrong, update it in the same PR as the code, or in a docs-only PR before coding further. Lasting cross-cutting choices go in `docs/decisions/` (next number after the highest `NNNN`).
+- Every product feature lives in `docs/features/NN-name.md`. If the plan does not exist, write **only** the plan PR (`docs/features/NN-*.md`, plus an ADR draft if needed). List every open question with options, pros/cons, and a marked recommendation; mark decisions **Proposed**, not **Decided**. Open that PR, then **stop** and ask the owner to confirm. Do not open implementation PRs until every decision is confirmed and recorded.
+- If the plan exists but a decision is still **Proposed**, or a new question appears, stop and wait for the owner. Do not treat a recommendation as a decision.
+- If the plan exists but is wrong, update it in the same PR as the code **only when the owner has already confirmed the new path**; otherwise open a docs-only PR with options and wait. Lasting cross-cutting choices go in `docs/decisions/` as **Proposed** ADRs (next number after the highest `NNNN`) until the owner accepts them.
 - Implement phases **in listed order**. Do not start phase N+1 until N is merged (or the user explicitly asked only for docs/tooling that the plan marks independent).
 - **Each pull request is one concern.** If a phase has several concerns (OpenAPI vs migration vs service vs web), split stacked PRs and state merge order in each description. Tests for the behavior a PR adds ship in that PR.
 - After a phase is **merged**, set that phase's status to **Shipped**, link every PR, and update the feature **Status**. Until merge, write **In progress** and list the open PR(s). Do not check acceptance boxes you did not verify.
@@ -134,7 +148,7 @@ Run the checks that match what you changed. Docs-only changes still go through e
 - Create or reuse a focused branch. Push when the slice is ready for review (`git push -u origin <branch>`).
 - Open a PR with the tools **this local session actually has** (`gh`, the editor GitHub integration, or another installed PR tool). Include merge order if stacked.
 - If you cannot authenticate or have no PR tool: **leave the branch (and patch)**, and in the handoff name the exact blocker (e.g. `gh` not logged in, missing `pull_requests: write`). Do not invent a PR URL or claim the work was merged.
-- Do not merge. Do not enable auto-merge.
+- Do not merge. Do not enable auto-merge. Do not force-push.
 
 ## 6. Handoff
 
@@ -150,3 +164,10 @@ End with facts, in this order:
 ## When to stop
 
 Stop after the requested phase/concern. Do not begin the next phase unless the user asked. If you discover extra work, list it as follow-up; do not silently expand the PR.
+
+Also **stop and wait** — do not continue implementation — when:
+
+- you have opened a new-feature plan PR and the owner has not yet confirmed every decision
+- a new open question, or a choice with more than one viable solution, appears during implementation
+
+Present the options plus a suggestion; wait for the owner's decision; record the chosen option in the plan/ADR; then continue. Do not merge. Do not force-push.

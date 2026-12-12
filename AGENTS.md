@@ -8,14 +8,25 @@ Friendfold is a general-audience social network ("Into the fold of friends."). I
 
 Do not modify root `README.md` unless the task explicitly says to; other work may already be changing it.
 
+## Owner confirmation (mandatory)
+
+Never implement without the owner's confirmation. Agents do **not** make product or design decisions on their own. If there is any open question, or anything difficult with more than one viable solution, **stop and ask the owner first**. Include a recommendation; the owner decides which option to use.
+
+1. A new feature starts with **only** the plan PR (`docs/features/NN-*.md`, plus an ADR draft if the choice needs one). Do not open implementation PRs in the same step.
+2. The plan lists every open question and design choice with options, the pros and cons of each, and a marked recommendation. Decisions start as **Proposed**, not **Decided**.
+3. After opening the plan PR, **stop** and ask the owner to decide. Do not open implementation PRs until the owner has confirmed every decision. Then record the chosen options in the plan and any ADR.
+4. After all of the owner's decisions, continue with other PRs to implement the plan (one concern per PR; stacked PRs state merge order). Do not merge. Do not force-push.
+
+During implementation, any new open question or choice with multiple viable solutions also **stops work**: present the options plus a suggestion, wait for the owner's decision, record it, then continue.
+
 ## (a) Plan first
 
 1. Every feature lives in `docs/features/NN-name.md`, written from `docs/features/_TEMPLATE.md`.
-2. Do not write implementation code for a feature until that plan exists and the phase you are building is specified.
+2. Do not write implementation code for a feature until that plan exists, the owner has confirmed every decision in it, and the phase you are building is specified.
 3. Implement phases **in the order listed in the plan**. Do not skip ahead, combine phases, or start the next feature while the current one's required phases are open.
 4. **Each pull request does exactly one concern.** Prefer several small, independently reviewable PRs over one large PR. If a phase contains more than one distinct concern (for example Docker Compose services vs. migration tooling vs. config and a ready check), split it into stacked PRs and state the merge order in each description. Tests for the behavior a PR adds ship in that PR.
 5. When a phase ships, update that phase's status in the plan (and the doc's overall **Status** if the feature is fully done). Link the PR, or every PR if the phase was split.
-6. If you discover the plan is wrong, update the plan in the same PR as the code, or in a docs-only PR before coding further. Record cross-cutting choices as ADRs in `docs/decisions/`.
+6. If you discover the plan is wrong, update the plan in the same PR as the code, or in a docs-only PR before coding further. Record cross-cutting choices as ADRs in `docs/decisions/`. New questions that appear mid-implementation still require owner confirmation before you pick a path.
 
 New work starts by reading:
 
@@ -23,7 +34,7 @@ New work starts by reading:
 - The relevant feature plan under [docs/features/](docs/features/)
 - Accepted ADRs in [docs/decisions/](docs/decisions/)
 
-**Cursor IDE (local Agent):** to implement a named task or the next plan phase without restating these rules, invoke **`/implement-task`** in Agent chat. Project skill: [`.cursor/skills/implement-task/SKILL.md`](.cursor/skills/implement-task/SKILL.md). Example (usage only — do not run it just because you read this file): `/implement-task Implement Accounts phase 4 according to docs/features/02-accounts.md`. Plan: [docs/features/10-implement-task-skill.md](docs/features/10-implement-task-skill.md).
+**Cursor IDE (local Agent):** to implement a named task or the next plan phase without restating these rules, invoke **`/implement-task`** in Agent chat. The skill **stops for owner confirmation** on a new-feature plan and on any open question. Project skill: [`.cursor/skills/implement-task/SKILL.md`](.cursor/skills/implement-task/SKILL.md). Example (usage only — do not run it just because you read this file): `/implement-task Implement Accounts phase 4 according to docs/features/02-accounts.md`. Plan: [docs/features/10-implement-task-skill.md](docs/features/10-implement-task-skill.md).
 
 ## (b) Repo structure
 
@@ -64,7 +75,7 @@ Do not add a mobile app. Do not introduce new top-level packages (`services/`, `
 
 Record lasting technical choices in `docs/decisions/NNNN-title.md`.
 
-Write an ADR when you choose a language, datastore, ID scheme, module boundary, feed strategy, auth mechanism, or anything expensive to reverse. Do not write ADRs for local refactors.
+Write an ADR when a lasting choice is needed (language, datastore, ID scheme, module boundary, feed strategy, auth mechanism, or anything expensive to reverse). Do not write ADRs for local refactors. New ADRs start as **Proposed**. Do not mark an ADR **Accepted** until the owner has confirmed the decision. Agents may recommend an option; they do not accept ADRs on their own.
 
 Accepted ADRs already in the repo:
 
