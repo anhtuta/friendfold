@@ -22,7 +22,7 @@ GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$
 
 .PHONY: help up down logs migrate migrate-down \
   api backend frontend dev \
-  test test-backend test-frontend \
+  test test-backend test-db test-frontend \
   lint lint-backend lint-frontend openapi \
   sqlc sqlc-diff typecheck
 
@@ -49,6 +49,7 @@ help: ## List targets
 		'Checks' \
 		'  test            Backend + frontend tests' \
 		'  test-backend    CGO_ENABLED=0 go test ./...' \
+		'  test-db         test-backend plus store tests on Compose Postgres (needs make up)' \
 		'  test-frontend   frontend pnpm test' \
 		'  lint            golangci-lint, ESLint, OpenAPI' \
 		'  lint-backend    golangci-lint $(GOLANGCI_VERSION)' \
@@ -90,6 +91,9 @@ test: test-backend test-frontend ## Run all tests
 
 test-backend: ## Go tests
 	cd backend && CGO_ENABLED=0 go test ./...
+
+test-db: ## Go tests, including store tests on throwaway databases in Compose Postgres
+	cd backend && CGO_ENABLED=0 TEST_DATABASE_URL="$(DATABASE_URL)" go test ./...
 
 test-frontend: ## Frontend unit tests
 	cd frontend && pnpm install && pnpm test

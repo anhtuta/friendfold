@@ -104,10 +104,13 @@ Module `github.com/anhtuta/friendfold/backend`. Process: `backend/cmd/api`. Heal
 ```bash
 make api            # CGO_ENABLED=0 go run ./cmd/api  (alias: make backend)
 make test-backend   # CGO_ENABLED=0 go test ./...
+make test-db        # same, plus store tests on Compose Postgres (needs make up)
 make lint-backend   # golangci-lint v2.4.0
 make sqlc           # sqlc v1.29.0 generate
 make sqlc-diff      # sqlc diff (same check as CI)
 ```
+
+Store tests need a real Postgres server, named by `TEST_DATABASE_URL`. Each test creates its own database, applies every migration, and drops it afterwards, so your development data is untouched. Without the variable these tests **skip** locally and **fail** in CI.
 
 `DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the Compose host ports so `make api` works without a filled `.env`. `DATABASE_READ_URL` falls back to `DATABASE_URL`.
 
@@ -174,7 +177,7 @@ Names live in `.env.example`. Empty values fall back to these (see `backend/inte
 | `make openapi` | `npx --yes @redocly/cli@1.34.5 lint --config redocly.yaml` |
 | `make typecheck` | Frontend `pnpm typecheck` |
 
-CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typecheck/test/lint/build, and OpenAPI lint. CI does **not** start Compose or bind host 5435/6377.
+CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typecheck/test/lint/build, and OpenAPI lint. The backend test job also starts its own Postgres 16, applies the migrations up, down and up again with goose, and runs the store tests. CI does **not** start Compose or bind host 5435/6377.
 
 ## Troubleshooting
 
