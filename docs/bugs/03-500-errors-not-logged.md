@@ -1,9 +1,9 @@
 # BUG-03: The cause of a 500 error is never logged
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** High  
 **Module:** platform, auth, profile, friend  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -16,7 +16,7 @@ When the API returns a 500, the log shows only the route and status. The actual 
 
 ## How to reproduce
 
-Not confirmed yet. Stop Postgres and call `GET /v1/me/profile` with a valid session; the log has no database error.
+Stop Postgres and call `GET /v1/me/profile` with a valid session; the log has no database error.
 
 ## Proposed fix
 
@@ -27,6 +27,6 @@ Not confirmed yet. Stop Postgres and call `GET /v1/me/profile` with a valid sess
 
 ## Acceptance criteria
 
-- [ ] A failing service call produces one error log line with `request_id` and the cause.
-- [ ] The response body is unchanged and does not leak the cause.
-- [ ] A panic produces a structured log line, an access log line and the standard 500 body.
+- [x] A failing service call produces one error log line with `request_id` and the cause.
+- [x] The response body is unchanged and does not leak the cause.
+- [x] A panic produces a structured log line, an access log line and the standard 500 body.

@@ -105,7 +105,7 @@ func (h *Handler) register(w http.ResponseWriter, r *http.Request) {
 		IP:            httpx.ClientIP(r),
 	})
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	httpx.SetSessionCookie(w, out.SessionID, h.cookieSecure)
@@ -125,7 +125,7 @@ func (h *Handler) login(w http.ResponseWriter, r *http.Request) {
 		IP:        httpx.ClientIP(r),
 	})
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	httpx.SetSessionCookie(w, out.SessionID, h.cookieSecure)
@@ -144,7 +144,7 @@ func (h *Handler) verifyEmail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.VerifyEmail(r.Context(), body.Token, httpx.ClientIP(r)); err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -157,7 +157,7 @@ func (h *Handler) forgotPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.ForgotPassword(r.Context(), body.Email, httpx.ClientIP(r)); err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusAccepted)
@@ -170,7 +170,7 @@ func (h *Handler) resetPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.ResetPassword(r.Context(), body.Token, body.NewPassword, httpx.ClientIP(r)); err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -189,7 +189,7 @@ func (h *Handler) changePassword(w http.ResponseWriter, r *http.Request) {
 	}
 	sid, err := h.svc.ChangePassword(r.Context(), c.Value, body.CurrentPassword, body.NewPassword, httpx.ClientIP(r), r.UserAgent())
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	httpx.SetSessionCookie(w, sid, h.cookieSecure)
@@ -203,7 +203,7 @@ func (h *Handler) resendVerification(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.ResendVerification(r.Context(), c.Value, httpx.ClientIP(r)); err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -227,7 +227,7 @@ func (h *Handler) requireSession(next http.Handler) http.Handler {
 		}
 		u, err := h.svc.Me(r.Context(), c.Value)
 		if err != nil {
-			h.writeErr(w, err)
+			h.writeErr(w, r, err)
 			return
 		}
 		httpx.SetLogUserID(r.Context(), u.ID)
@@ -235,7 +235,7 @@ func (h *Handler) requireSession(next http.Handler) http.Handler {
 	})
 }
 
-func (h *Handler) writeErr(w http.ResponseWriter, err error) {
+func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	var ve ValidationError
 	if errors.As(err, &ve) {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", ve.Msg)
@@ -265,7 +265,7 @@ func (h *Handler) writeErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrUnauthenticated), errors.Is(err, session.ErrNotFound):
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
 	default:
-		httpx.WriteError(w, http.StatusInternalServerError, "internal_error", "Internal error")
+		httpx.WriteInternalError(w, r, err)
 	}
 }
 

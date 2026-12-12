@@ -2,13 +2,13 @@
 
 Known defects, one file each. Template: [_TEMPLATE.md](_TEMPLATE.md). Missing infrastructure and weak patterns that are not defects go in [tech-debt.md](../tech-debt.md).
 
-BUG-01 to BUG-13 came from a code review in December 2026. None has been reproduced yet.
+BUG-01 to BUG-13 came from a code review in December 2026. Each file says whether the bug has been reproduced.
 
 | ID | Bug | Severity | Module | Decision | Status |
 | --- | --- | --- | --- | --- | --- |
 | [BUG-01](01-profile-rate-limit-shared-ip.md) | Profile pages share one rate limit | High | platform, profile, web | Decided | Open |
 | [BUG-02](02-friend-block-race.md) | Two users can be friends and blocked at the same time | High | friend | Decided | Open |
-| [BUG-03](03-500-errors-not-logged.md) | The cause of a 500 error is never logged | High | platform, auth, profile, friend | — | Open |
+| [BUG-03](03-500-errors-not-logged.md) | The cause of a 500 error is never logged | High | platform, auth, profile, friend | — | Fixed |
 | [BUG-04](04-smtp-starttls-downgrade.md) | Email can be sent unencrypted when STARTTLS is required | High | platform | — | Open |
 | [BUG-05](05-shutdown-cancels-mail.md) | Shutdown cancels emails that are being sent | Medium | platform | — | Open |
 | [BUG-06](06-profile-patch-partial-save.md) | A failed profile save still changes some fields | Medium | profile | — | Open |

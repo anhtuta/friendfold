@@ -54,7 +54,7 @@ type patchBody struct {
 func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetMe(r.Context(), sessionUserID(r))
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	writeMe(w, out)
@@ -74,7 +74,7 @@ func (h *Handler) patchMe(w http.ResponseWriter, r *http.Request) {
 		Username:    body.Username,
 	})
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	writeMe(w, out)
@@ -100,12 +100,12 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request, kind string) {
 	_, maxBytes, _ := kindLimits(kind)
 	raw, err := readUploadFile(w, r, maxBytes)
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	out, err := h.svc.UploadImage(r.Context(), sessionUserID(r), httpx.ClientIP(r), kind, raw)
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	writeMe(w, out)
@@ -114,7 +114,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request, kind string) {
 func (h *Handler) deleteMedia(w http.ResponseWriter, r *http.Request, kind string) {
 	out, err := h.svc.DeleteImage(r.Context(), sessionUserID(r), httpx.ClientIP(r), kind)
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	writeMe(w, out)
@@ -124,7 +124,7 @@ func (h *Handler) getMedia(w http.ResponseWriter, r *http.Request) {
 	key := strings.TrimPrefix(chi.URLParam(r, "*"), "/")
 	rc, ct, err := h.svc.OpenObject(r.Context(), key)
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	defer rc.Close()
@@ -184,7 +184,7 @@ func readUploadFile(w http.ResponseWriter, r *http.Request, maxBytes int) ([]byt
 func (h *Handler) getPublic(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.GetPublic(r.Context(), chi.URLParam(r, "username"), h.optionalUserID(r), httpx.ClientIP(r))
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	writePublic(w, out)
@@ -219,7 +219,7 @@ func (h *Handler) optionalUserID(r *http.Request) int64 {
 	return rec.UserID
 }
 
-func (h *Handler) writeErr(w http.ResponseWriter, err error) {
+func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	var ve ValidationError
 	if errors.As(err, &ve) {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", ve.Msg)
@@ -251,7 +251,7 @@ func (h *Handler) writeErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrTooLarge):
 		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "File is too large")
 	default:
-		httpx.WriteError(w, http.StatusInternalServerError, "internal_error", "Internal error")
+		httpx.WriteInternalError(w, r, err)
 	}
 }
 

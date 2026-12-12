@@ -10,6 +10,7 @@ import (
 )
 
 type requestLog struct {
+	logger *slog.Logger
 	userID int64
 }
 
@@ -24,7 +25,7 @@ func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			start := time.Now()
-			rl := &requestLog{}
+			rl := &requestLog{logger: logger}
 			ctx := context.WithValue(r.Context(), requestLogKey{}, rl)
 			ww := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 			next.ServeHTTP(ww, r.WithContext(ctx))
