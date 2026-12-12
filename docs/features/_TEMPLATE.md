@@ -78,12 +78,11 @@ Authz matrix, validation, rate limits, personal data collected, retention. Hidde
 
 ## Implementation phases
 
-Each phase is one PR. Do not start phase 1 until the owner has confirmed every open question in this plan. Do not start phase N+1 until N is shipped.
+Each phase is one PR. Do not start phase 1 until the owner has confirmed every open question in this plan. Do not start phase N+1 until N is Done.
 
 ### Phase 1 — title
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -96,7 +95,6 @@ Acceptance:
 ### Phase 2 — title
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 

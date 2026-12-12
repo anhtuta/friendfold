@@ -1,6 +1,6 @@
 # Feature 02: Accounts
 
-**Status:** In progress (phase 3)  
+**Status:** In progress (phases 1–3 Done; 4–5 paused)  
 **Owner:** —  
 **Plan version:** 3
 
@@ -190,14 +190,7 @@ Unverified banner on the main chrome: "Check your email" with resend. Unverified
 
 ### Phase 1 — Email/password register, login, logout, me, sessions
 
-**Status:** Shipped  
-**PR:** split into five stacked PRs (one concern each); merge in this order:
-
-1. https://github.com/anhtuta/friendfold/pull/19 — OpenAPI register / login / logout / me
-2. https://github.com/anhtuta/friendfold/pull/20 — `users` table migration + sqlc
-3. https://github.com/anhtuta/friendfold/pull/21 — platform sessions, cookies, Origin check, rate limit
-4. https://github.com/anhtuta/friendfold/pull/22 — auth module (argon2id, handlers)
-5. https://github.com/anhtuta/friendfold/pull/23 — frontend `/signup`, `/login`, sign-out, `GET /me`
+**Status:** Done  
 
 Work:
 
@@ -224,15 +217,7 @@ Decisions / deviations (phase 1):
 
 ### Phase 2 — Email verification
 
-**Status:** Shipped  
-**PR:** split into six stacked PRs (one concern each); merged in this order:
-
-1. https://github.com/anhtuta/friendfold/pull/26 — docs (phase-2 breakdown and decisions)
-2. https://github.com/anhtuta/friendfold/pull/27 — OpenAPI `POST /v1/auth/verify-email` and `POST /v1/auth/resend-verification`
-3. https://github.com/anhtuta/friendfold/pull/28 — `auth_tokens` goose migration + sqlc
-4. https://github.com/anhtuta/friendfold/pull/29 — platform SMTP sender + Mailpit config
-5. https://github.com/anhtuta/friendfold/pull/30 — auth module: hashed tokens, verify/resend, register enqueues mail
-6. https://github.com/anhtuta/friendfold/pull/31 — frontend `/verify-email`, unverified banner, resend
+**Status:** Done  
 
 Work:
 
@@ -271,15 +256,7 @@ Decisions / deviations (phase 2):
 
 ### Phase 3 — Password reset and change
 
-**Status:** In progress  
-**PR:** split into six stacked PRs (one concern each); merge **after** phase 2 (`main` includes #26–#31). Do not start from phase-2 feature branches. Merge order:
-
-1. https://github.com/anhtuta/friendfold/pull/32 — docs (phase-3 breakdown and decisions)
-2. https://github.com/anhtuta/friendfold/pull/33 — OpenAPI `POST /v1/auth/password/forgot`, `/reset`, `/change`
-3. https://github.com/anhtuta/friendfold/pull/34 — platform session generation (`session_gen:{userId}`)
-4. https://github.com/anhtuta/friendfold/pull/35 — auth module: forgot / reset / change
-5. https://github.com/anhtuta/friendfold/pull/36 — frontend `/forgot-password`, `/reset-password`, login link
-6. https://github.com/anhtuta/friendfold/pull/37 — frontend `/change-password` and signed-in header link
+**Status:** Done  
 
 Work:
 
@@ -327,7 +304,6 @@ Decisions / deviations (phase 3):
 ### Phase 4 — Google OAuth
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -342,7 +318,6 @@ Acceptance:
 ### Phase 5 — Account deletion request (minimum viable privacy)
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 

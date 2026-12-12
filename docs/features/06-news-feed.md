@@ -146,7 +146,6 @@ No write endpoints; 05's create hooks `feed.OnPostCreated`.
 ### Phase 1 — SQL chronological feed + Home UI + infinite scroll
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -162,7 +161,6 @@ Acceptance:
 ### Phase 2 — Fan-out-on-write to Redis ZSETs
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -177,7 +175,6 @@ Acceptance:
 ### Phase 3 — Fan-out-on-read for high-degree authors
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 

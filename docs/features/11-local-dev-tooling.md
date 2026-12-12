@@ -1,6 +1,6 @@
 # Feature 11: Local dev Makefile and deployment docs
 
-**Status:** In progress (phase 1)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 1
 
@@ -75,8 +75,7 @@ Host port remap is local-only. Production bind addresses stay in env, not in Com
 
 ### Phase 1 — Guide, host ports, Makefile
 
-**Status:** In progress  
-**PR:** https://github.com/anhtuta/friendfold/pull/39
+**Status:** Done  
 
 Work:
 

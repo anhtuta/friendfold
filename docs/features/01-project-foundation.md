@@ -1,6 +1,6 @@
 # Feature 01: Project foundation
 
-**Status:** Shipped  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 1
 
@@ -99,8 +99,7 @@ CORS: allow the Next.js origin from env (`WEB_ORIGIN`). Other origins denied.
 
 ### Phase 1 — Go API skeleton
 
-**Status:** Shipped  
-**PR:** https://github.com/anhtuta/friendfold/pull/3
+**Status:** Done  
 
 Work:
 
@@ -135,12 +134,7 @@ Decisions made while implementing (plan was slightly underspecified):
 
 ### Phase 2 — Compose, Postgres, Redis, goose, ready check
 
-**Status:** Shipped  
-**PR:** split into three stacked PRs (one concern each):
-
-1. https://github.com/anhtuta/friendfold/pull/5 — Compose (Postgres 16, Redis 7, Mailpit), `.env.example`, `.gitignore`
-2. https://github.com/anhtuta/friendfold/pull/6 — goose bootstrap migration + sqlc config
-3. https://github.com/anhtuta/friendfold/pull/7 — pgx/Redis pools + `GET /v1/ready`
+**Status:** Done  
 
 Work:
 
@@ -185,13 +179,7 @@ Decisions / deviations:
 
 ### Phase 3 — Next.js app
 
-**Status:** Shipped  
-**PR:** split into four stacked PRs (one concern each); merge in this order:
-
-1. https://github.com/anhtuta/friendfold/pull/8 — Tailwind CSS ([ADR 0007](../decisions/0007-tailwind-css.md))
-2. https://github.com/anhtuta/friendfold/pull/9 — Next.js App Router scaffold
-3. https://github.com/anhtuta/friendfold/pull/10 — home page (`/` name + tagline)
-4. https://github.com/anhtuta/friendfold/pull/11 — `/health` page + `API_BASE_URL` (this PR)
+**Status:** Done  
 
 Work:
 
@@ -236,14 +224,7 @@ Decisions / deviations:
 
 ### Phase 4 — OpenAPI completion and CI
 
-**Status:** Shipped  
-**PR:** split into five stacked PRs (one concern each); merge in this order:
-
-1. https://github.com/anhtuta/friendfold/pull/16 — backend GitHub Actions (`go test` / `go build`, golangci-lint, sqlc diff)
-2. https://github.com/anhtuta/friendfold/pull/14 — frontend GitHub Actions (`tsc`, Vitest, ESLint, `next build`)
-3. https://github.com/anhtuta/friendfold/pull/17 — OpenAPI lint in GitHub Actions (Redocly)
-4. https://github.com/anhtuta/friendfold/pull/15 — complete `backend/api/openapi.yaml` (health, ready, error envelope)
-5. https://github.com/anhtuta/friendfold/pull/18 — this PR (Local run + mark feature shipped)
+**Status:** Done  
 
 Work:
 
@@ -255,7 +236,7 @@ Acceptance:
 
 - [x] CI green on the PR.
 - [x] Spec validates.
-- [x] This plan's Status becomes **Shipped** when this phase merges; add Local run commands.
+- [x] This plan's Status becomes **Done** when this phase is implemented; add Local run commands.
 
 Local run (whole stack, including CI checks): [docs/deployment/deployment-local.md](../deployment/deployment-local.md) (`make help`).
 

@@ -43,7 +43,7 @@ The user supplies the new task or the next/named phase. If they say "next" witho
 - Do not start the next product feature while required phases of the current one are still unmerged, unless this work is explicitly docs/tooling-only and the matching plan says it is independent.
 - Stay inside the requested task/phase. Do not skip ahead, combine unrelated concerns, or "while we're here" extra surface (groups, stories, marketplace, messaging, mobile apps, a Node backend).
 - Do not modify root `README.md` unless the user or the phase explicitly says to.
-- Do not claim **Shipped** / **completed** for work that is only on a branch or in an open PR. Distinctions: implemented and tested on a branch ≠ merged to `main`.
+- Mark a phase **Done** once it is implemented and tested, even if the PR is still open; never claim it is merged until it is. Do not write PR links in plan docs.
 - Do not send production email, deploy to production, purchase domains, post to external networks, or otherwise act in live third-party production. Implementation is local + PR.
 - Never log or commit passwords, tokens, session IDs, or API keys. `.env.example` lists names only.
 
@@ -90,8 +90,8 @@ Feature-plan **Status** lines lag. Resolve current vs next phase from **evidence
 - `git status` and `git diff` — uncommitted files belong to the user; do not discard them.
 - Current branch name and whether it already tracks this task.
 - Latest default branch: fetch `origin/<default>` when your work depends on it (typically `main`).
-- The plan file: which phases have PR links vs `PR: —`, which acceptance boxes are checked, and the listed merge order.
-- Open and merged PRs (`gh pr list`, `gh pr view`) and `git log` on `main`. A phase whose stacked PRs are **merged** is done even if the header still says **In progress**.
+- The plan file: which phases are **Done**, which acceptance boxes are checked, and the listed merge order.
+- Open and merged PRs (`gh pr list`, `gh pr view`) and `git log` on `main`. A phase whose stacked PRs are **merged** is Done even if an old plan header still says **In progress** or **Shipped**; fix the header.
 - If the user has a dirty tree or an in-progress branch for a *different* task, do not hijack it. Use a new branch from latest `main` (or the branch they named).
 
 If required prior phases are **not** actually merged, stop and report that. If they are merged but the plan header is stale, update the plan in this work (same PR if you are touching that feature; otherwise say so) rather than skipping or double-implementing.
@@ -103,7 +103,7 @@ If required prior phases are **not** actually merged, stop and report that. If t
 - If the plan exists but is wrong, update it in the same PR as the code **only when the owner has already confirmed the new path**; otherwise open a docs-only PR with options and wait. Lasting cross-cutting choices go in `docs/decisions/` as **Proposed** ADRs (next number after the highest `NNNN`) until the owner accepts them.
 - Implement phases **in listed order**. Do not start phase N+1 until N is merged (or the user explicitly asked only for docs/tooling that the plan marks independent).
 - **Each pull request is one concern.** If a phase has several concerns (OpenAPI vs migration vs service vs web), split stacked PRs and state merge order in each description. Tests for the behavior a PR adds ship in that PR.
-- After a phase is **merged**, set that phase's status to **Shipped**, link every PR, and update the feature **Status**. Until merge, write **In progress** and list the open PR(s). Do not check acceptance boxes you did not verify.
+- When a phase is implemented and tested, set its status to **Done** in the same PR (no PR line, no PR links) and update the feature **Status**. Do not check acceptance boxes you did not verify.
 
 ## 4. Implement only this slice
 

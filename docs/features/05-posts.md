@@ -146,7 +146,6 @@ Orphan media (uploaded but never attached) is deleted by a later GC job; for MVP
 ### Phase 1 — Text posts + privacy + profile list + permalink
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -163,7 +162,6 @@ Acceptance:
 ### Phase 2 — Photo uploads attached to posts
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -178,7 +176,6 @@ Acceptance:
 ### Phase 3 — Composer polish and cache invalidation
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 

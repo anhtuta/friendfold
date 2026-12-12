@@ -137,7 +137,6 @@ Do not FK `parent_id` across shards later; in monolith, FK to `comments(id)` is 
 ### Phase 1 — Likes + counts + `likedByMe` on cards
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -152,7 +151,6 @@ Acceptance:
 ### Phase 2 — Comments + permalink thread
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
@@ -167,7 +165,6 @@ Acceptance:
 ### Phase 3 — Replies (one level) + feed preview
 
 **Status:** Not started  
-**PR:** —
 
 Work:
 
