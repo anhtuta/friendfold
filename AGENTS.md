@@ -1,6 +1,6 @@
 # Friendfold agent rules
 
-This file is the source of truth for every coding agent working in this repository. Cursor project rules in `.cursor/rules/` restate the same policies with scoping. If a rule here and a `.mdc` file ever disagree, treat this file as canonical and fix the `.mdc`.
+This file is the source of truth for every coding agent working in this repository. Cursor project rules in `.cursor/rules/` and Claude Code rules in `.claude/rules/` restate the same policies with scoping (`CLAUDE.md` imports this file). If a rule here and a `.mdc` or `.claude/rules/*.md` file ever disagree, treat this file as canonical and fix the rule file.
 
 Friendfold is a general-audience social network ("Into the fold of friends."). It is a real product for real users, not a demo. Design for correctness and safety first, then for a path to ~100M users. Do not invent extra product surface (groups, stories, marketplace, messaging, a mobile app) unless a plan doc in `docs/` says to.
 
@@ -35,6 +35,8 @@ New work starts by reading:
 - Accepted ADRs in [docs/decisions/](docs/decisions/)
 
 **Cursor IDE (local Agent):** to implement a named task or the next plan phase without restating these rules, invoke **`/implement-task`** in Agent chat. The skill **stops for owner confirmation** on a new-feature plan and on any open question. Project skill: [`.cursor/skills/implement-task/SKILL.md`](.cursor/skills/implement-task/SKILL.md). Example (usage only — do not run it just because you read this file): `/implement-task Implement Accounts phase 4 according to docs/features/02-accounts.md`. Plan: [docs/features/10-implement-task-skill.md](docs/features/10-implement-task-skill.md).
+
+**Claude Code:** the same skill lives at [`.claude/skills/implement-task/SKILL.md`](.claude/skills/implement-task/SKILL.md); invoke it with **`/implement-task`**. It carries the same owner-confirmation stops. Keep it and the Cursor copy in sync when either changes.
 
 ## (b) Repo structure
 
