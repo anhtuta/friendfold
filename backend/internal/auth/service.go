@@ -32,6 +32,10 @@ const (
 	resetIPLimit     = 20
 	changeLimit      = 5
 	authWindow       = 15 * time.Minute
+
+	revokeTries      = 3
+	revokeRetryDelay = 100 * time.Millisecond
+	revokeTimeout    = 3 * time.Second
 )
 
 type limiter interface {
@@ -40,6 +44,8 @@ type limiter interface {
 
 type sessions interface {
 	Create(ctx context.Context, rec session.Record) (string, error)
+	CreateAt(ctx context.Context, rec session.Record, gen int64) (string, error)
+	Generation(ctx context.Context, userID int64) (int64, error)
 	GetAndTouch(ctx context.Context, id string) (session.Record, error)
 	Delete(ctx context.Context, id string) error
 	BumpGeneration(ctx context.Context, userID int64) (int64, error)
@@ -158,7 +164,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (SessionUser, error)
 	if in.Password == "" {
 		return SessionUser{}, ValidationError{Msg: "password is required"}
 	}
-	u, err := s.users.ByEmail(ctx, email)
+	u, gen, err := s.loginUser(ctx, email)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			_ = s.hasher.CompareDummy(ctx, in.Password)
@@ -173,12 +179,37 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (SessionUser, error)
 	if !ok {
 		return SessionUser{}, ErrInvalidCredentials
 	}
-	sid, err := s.startSession(ctx, u.ID, in.UserAgent, in.IP)
+	sid, err := s.startSessionAt(ctx, u.ID, in.UserAgent, in.IP, gen)
 	if err != nil {
 		return SessionUser{}, err
 	}
 	u.PasswordHash = ""
 	return SessionUser{User: u, SessionID: sid}, nil
+}
+
+// loginUser loads the user and their session generation, reading the generation
+// BEFORE the password hash. A login that saw the old hash then holds an old
+// generation, so the revoke that follows a password change ends it.
+//
+// The first lookup only finds the user ID. Unknown emails take the same steps,
+// so they do not answer faster.
+func (s *Service) loginUser(ctx context.Context, email string) (User, int64, error) {
+	found, err := s.users.ByEmail(ctx, email)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return User{}, 0, err
+	}
+	gen, err := s.sessions.Generation(ctx, found.ID)
+	if err != nil {
+		return User{}, 0, fmt.Errorf("auth login generation: %w", err)
+	}
+	u, err := s.users.ByEmail(ctx, email)
+	if err != nil {
+		return User{}, 0, err
+	}
+	if u.ID != found.ID { // the address changed hands in between
+		return User{}, 0, ErrNotFound
+	}
+	return u, gen, nil
 }
 
 // Logout revokes the session. Missing sessions succeed (idempotent).
@@ -313,8 +344,31 @@ func (s *Service) ResetPassword(ctx context.Context, token, newPassword, ip stri
 	if _, err := s.sessions.BumpGeneration(ctx, u.ID); err != nil {
 		return fmt.Errorf("auth reset bump: %w", err)
 	}
-	_, err = s.users.ConsumeResetAndSetPassword(ctx, hash, encoded, now)
-	return err
+	if _, err := s.users.ConsumeResetAndSetPassword(ctx, hash, encoded, now); err != nil {
+		return err
+	}
+	s.revokeAfterSave(ctx, u.ID)
+	return nil
+}
+
+// revokeAfterSave ends sessions that logged in with the old password between
+// the first revoke and the save. The password is already changed, so a failure
+// is retried and logged but does not fail the request, and a client that
+// disconnects does not stop it. ok is false when every try failed.
+func (s *Service) revokeAfterSave(ctx context.Context, userID int64) (gen int64, ok bool) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revokeTimeout)
+	defer cancel()
+	var err error
+	for try := 0; try < revokeTries; try++ {
+		if try > 0 {
+			time.Sleep(revokeRetryDelay)
+		}
+		if gen, err = s.sessions.BumpGeneration(ctx, userID); err == nil {
+			return gen, true
+		}
+	}
+	s.logger.Error("auth revoke after password save", slog.String("error", err.Error()), slog.Int64("user_id", userID))
+	return 0, false
 }
 
 // ChangePassword updates the password for the session's user. When a hash
@@ -360,13 +414,17 @@ func (s *Service) ChangePassword(ctx context.Context, sessionID, currentPassword
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.sessions.BumpGeneration(ctx, u.ID); err != nil {
+	gen, err := s.sessions.BumpGeneration(ctx, u.ID)
+	if err != nil {
 		return "", fmt.Errorf("auth change bump: %w", err)
 	}
 	if err := s.users.UpdatePasswordHash(ctx, u.ID, encoded, s.now().UTC()); err != nil {
 		return "", err
 	}
-	return s.startSession(ctx, u.ID, userAgent, ip)
+	if latest, ok := s.revokeAfterSave(ctx, u.ID); ok {
+		gen = latest
+	}
+	return s.startSessionAt(ctx, u.ID, userAgent, ip, gen)
 }
 
 func (s *Service) issueAndEnqueueReset(ctx context.Context, u User) error {
@@ -434,6 +492,19 @@ func (s *Service) startSession(ctx context.Context, userID int64, userAgent, ip 
 		UserAgent: userAgent,
 		IP:        ip,
 	})
+	if err != nil {
+		return "", fmt.Errorf("auth session: %w", err)
+	}
+	return sid, nil
+}
+
+// startSessionAt is startSession with a generation read earlier.
+func (s *Service) startSessionAt(ctx context.Context, userID int64, userAgent, ip string, gen int64) (string, error) {
+	sid, err := s.sessions.CreateAt(ctx, session.Record{
+		UserID:    userID,
+		UserAgent: userAgent,
+		IP:        ip,
+	}, gen)
 	if err != nil {
 		return "", fmt.Errorf("auth session: %w", err)
 	}

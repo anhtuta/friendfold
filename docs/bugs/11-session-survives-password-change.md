@@ -1,9 +1,9 @@
 # BUG-11: An old-password login can survive a password change
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** Medium  
 **Module:** auth  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -17,7 +17,7 @@ Revoking again after the save is not enough by itself. `Create` in [`session/ses
 
 ## How to reproduce
 
-Not confirmed yet. It needs a test that pauses a login between checking the password and creating the session.
+It needs a test that pauses a login between checking the password and creating the session.
 
 ## Proposed fix
 
@@ -40,6 +40,6 @@ The accounts plan records the current order as a decision ("security over UX"), 
 
 ## Acceptance criteria
 
-- [ ] A login that checked the old password before the save has no valid session afterwards, for both reset and change (test).
-- [ ] A change still keeps the current device signed in.
-- [ ] The order in [02-accounts.md](../features/02-accounts.md) is updated.
+- [x] A login that checked the old password before the save has no valid session afterwards, for both reset and change (test).
+- [x] A change still keeps the current device signed in.
+- [x] The order in [02-accounts.md](../features/02-accounts.md) is updated.

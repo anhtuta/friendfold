@@ -49,8 +49,19 @@ func NewStore(rdb redis.Cmdable) *Store {
 	return &Store{rdb: rdb, now: time.Now}
 }
 
-// Create writes a new session and returns the opaque id (not logged by callers).
+// Create writes a new session in the user's current generation and returns the
+// opaque id (not logged by callers).
 func (s *Store) Create(ctx context.Context, rec Record) (string, error) {
+	gen, err := s.Generation(ctx, rec.UserID)
+	if err != nil {
+		return "", err
+	}
+	return s.CreateAt(ctx, rec, gen)
+}
+
+// CreateAt is Create with a generation the caller read earlier. If the user's
+// sessions were revoked since then, the new session is already invalid.
+func (s *Store) CreateAt(ctx context.Context, rec Record, gen int64) (string, error) {
 	id, err := newID()
 	if err != nil {
 		return "", err
@@ -61,10 +72,6 @@ func (s *Store) Create(ctx context.Context, rec Record) (string, error) {
 	}
 	rec.TouchedAt = now
 	rec.UserAgent = truncate(rec.UserAgent, maxUserAgent)
-	gen, err := s.currentGeneration(ctx, rec.UserID)
-	if err != nil {
-		return "", err
-	}
 	rec.Generation = gen
 	if err := s.set(ctx, id, rec, TTL); err != nil {
 		return "", err
@@ -88,7 +95,7 @@ func (s *Store) Get(ctx context.Context, id string) (Record, error) {
 	if err := json.Unmarshal(raw, &rec); err != nil {
 		return Record{}, fmt.Errorf("session decode: %w", err)
 	}
-	gen, err := s.currentGeneration(ctx, rec.UserID)
+	gen, err := s.Generation(ctx, rec.UserID)
 	if err != nil {
 		return Record{}, err
 	}
@@ -138,7 +145,8 @@ func (s *Store) BumpGeneration(ctx context.Context, userID int64) (int64, error)
 	return n, nil
 }
 
-func (s *Store) currentGeneration(ctx context.Context, userID int64) (int64, error) {
+// Generation returns the user's current session generation, 0 if never revoked.
+func (s *Store) Generation(ctx context.Context, userID int64) (int64, error) {
 	n, err := s.rdb.Get(ctx, genKey(userID)).Int64()
 	if err != nil {
 		if errors.Is(err, redis.Nil) {
