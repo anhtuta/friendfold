@@ -109,7 +109,7 @@ func TestStoreResetToken(t *testing.T) {
 	if _, err := s.ConsumeResetAndSetPassword(ctx, tokenHash(1), "new-hash", storeNow); err != nil {
 		t.Fatalf("consume reset: %v", err)
 	}
-	if got, err := s.ByID(ctx, u.ID); err != nil || got.PasswordHash != "new-hash" {
+	if got, err := s.ByID(ctx, u.ID); err != nil || got.PasswordHash != "new-hash" || !got.EmailVerified {
 		t.Fatalf("user = %+v, %v", got, err)
 	}
 	if _, err := s.ConsumeResetAndSetPassword(ctx, tokenHash(1), "again", storeNow); !errors.Is(err, ErrInvalidResetToken) {

@@ -145,6 +145,7 @@ func (m *memStore) ConsumeResetAndSetPassword(_ context.Context, hash []byte, pa
 			return 0, ErrInvalidResetToken
 		}
 		u.PasswordHash = passwordHash
+		u.EmailVerified = true
 		m.byID[u.ID] = u
 		m.byEmail[u.Email] = u
 		return t.UserID, nil

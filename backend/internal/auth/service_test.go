@@ -370,7 +370,7 @@ func TestResendRateLimit(t *testing.T) {
 	}
 }
 
-func TestForgotAlways202SendsOnlyIfVerified(t *testing.T) {
+func TestForgotSendsToAnyLiveAccount(t *testing.T) {
 	t.Parallel()
 	svc, _, rec := testService(t)
 	ctx := context.Background()
@@ -380,28 +380,24 @@ func TestForgotAlways202SendsOnlyIfVerified(t *testing.T) {
 	if rec.len() != 0 {
 		t.Fatal("mailed unknown address")
 	}
-	out, err := svc.Register(ctx, validRegister("minh@example.com"))
-	if err != nil {
+	if _, err := svc.Register(ctx, validRegister("minh@example.com")); err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	if rec.len() != 1 {
-		t.Fatalf("verify mail = %d", rec.len())
-	}
-	if err := svc.ForgotPassword(ctx, "minh@example.com", "10.0.0.4"); err != nil {
+	verify := tokenFromMail(t, rec.last())
+	if err := svc.ForgotPassword(ctx, "Minh@Example.com", "10.0.0.4"); err != nil {
 		t.Fatalf("unverified forgot: %v", err)
 	}
-	if rec.len() != 1 {
-		t.Fatal("mailed unverified address")
+	if rec.len() != 2 {
+		t.Fatalf("mails after unverified forgot = %d, want 2", rec.len())
 	}
-	if err := svc.VerifyEmail(ctx, tokenFromMail(t, rec.last()), "10.0.0.8"); err != nil {
+	if err := svc.VerifyEmail(ctx, verify, "10.0.0.8"); err != nil {
 		t.Fatalf("verify: %v", err)
 	}
-	_ = out
-	if err := svc.ForgotPassword(ctx, "Minh@Example.com", "10.0.0.4"); err != nil {
+	if err := svc.ForgotPassword(ctx, "minh@example.com", "10.0.0.4"); err != nil {
 		t.Fatalf("verified forgot: %v", err)
 	}
-	if rec.len() != 2 {
-		t.Fatalf("reset mail = %d", rec.len())
+	if rec.len() != 3 {
+		t.Fatalf("mails after verified forgot = %d, want 3", rec.len())
 	}
 	if rec.last().Subject != "Reset your Friendfold password" {
 		t.Fatalf("subject = %q", rec.last().Subject)
@@ -409,6 +405,38 @@ func TestForgotAlways202SendsOnlyIfVerified(t *testing.T) {
 	raw := tokenFromMail(t, rec.last())
 	if !strings.Contains(rec.last().Body, "/reset-password?token="+raw) {
 		t.Fatal("mail missing reset link")
+	}
+}
+
+// Someone signs up with an address they do not own. Its real owner must be able
+// to take the account over through the inbox.
+func TestResetLetsTheInboxOwnerTakeOverAnUnverifiedAccount(t *testing.T) {
+	t.Parallel()
+	svc, _, rec := testService(t)
+	ctx := context.Background()
+	const email = "minh@example.com"
+	squatter, err := svc.Register(ctx, validRegister(email))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ForgotPassword(ctx, email, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.ResetPassword(ctx, tokenFromMail(t, rec.last()), "the-owners-password", ""); err != nil {
+		t.Fatalf("reset: %v", err)
+	}
+	if _, err := svc.Me(ctx, squatter.SessionID); !errors.Is(err, ErrUnauthenticated) {
+		t.Fatalf("earlier session still works: err = %v", err)
+	}
+	if _, err := svc.Login(ctx, LoginInput{Email: email, Password: validRegister(email).Password}); !errors.Is(err, ErrInvalidCredentials) {
+		t.Fatalf("earlier password still works: err = %v", err)
+	}
+	owner, err := svc.Login(ctx, LoginInput{Email: email, Password: "the-owners-password"})
+	if err != nil {
+		t.Fatalf("owner login: %v", err)
+	}
+	if !owner.User.EmailVerified {
+		t.Fatal("completing the reset should verify the email")
 	}
 }
 

@@ -216,7 +216,7 @@ export interface paths {
          * Request a password reset email
          * @description Always returns 202 for a well-formed email so callers cannot tell
          *     whether the address exists or is verified. A reset mail is enqueued
-         *     **only** when a live user exists and `email_verified_at` is set.
+         *     **only** when a live user exists. The email need not be verified.
          *
          *     Issues a single-use `reset_password` token (1 hour TTL, SHA-256
          *     stored). A new request invalidates unused tokens of that purpose.
@@ -244,7 +244,8 @@ export interface paths {
         /**
          * Set a new password with a reset token
          * @description Consumes a single-use `reset_password` token, writes a new argon2id
-         *     hash, and revokes **all** sessions for that user. Public: the token
+         *     hash, marks the email verified (the token proves access to the
+         *     inbox), and revokes **all** sessions for that user. Public: the token
          *     is the capability. No session cookie is set; the user signs in
          *     afterward.
          *

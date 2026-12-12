@@ -294,7 +294,8 @@ func (s *Service) issueAndEnqueueVerify(ctx context.Context, u User) error {
 }
 
 // ForgotPassword always succeeds for a well-formed email. Mail is sent only
-// when a live verified user exists.
+// when a live user exists. The email need not be verified: whoever controls the
+// inbox can take the account back from someone who signed up with it.
 func (s *Service) ForgotPassword(ctx context.Context, email, ip string) error {
 	if err := s.hitLimit(ctx, "forgot", ip, email, forgotIPLimit, forgotEmailLim); err != nil {
 		return err
@@ -310,17 +311,14 @@ func (s *Service) ForgotPassword(ctx context.Context, email, ip string) error {
 		}
 		return err
 	}
-	if !u.EmailVerified {
-		return nil
-	}
 	if err := s.issueAndEnqueueReset(ctx, u); err != nil {
 		s.logger.Error("auth reset email enqueue", slog.String("error", err.Error()), slog.Int64("user_id", u.ID))
 	}
 	return nil
 }
 
-// ResetPassword consumes a reset token, revokes every session, and writes a
-// new argon2id hash. No session is created.
+// ResetPassword consumes a reset token, revokes every session, writes a new
+// argon2id hash, and marks the email verified. No session is created.
 func (s *Service) ResetPassword(ctx context.Context, token, newPassword, ip string) error {
 	if err := s.hitLimit(ctx, "reset", ip, "", resetIPLimit, 0); err != nil {
 		return err

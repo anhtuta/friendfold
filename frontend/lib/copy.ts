@@ -73,7 +73,7 @@ export const forgotPasswordHeading = "Forgot your password?";
 export const forgotPasswordSubmit = "Send reset link";
 
 export const forgotPasswordSent =
-  "If that email is verified on Friendfold, we sent a reset link.";
+  "If that email has a Friendfold account, we sent a reset link.";
 
 export const forgotPasswordLink = "Forgot password?";
 

@@ -161,8 +161,8 @@ func (s *Store) LiveResetUser(ctx context.Context, hash []byte, now time.Time) (
 	return u, nil
 }
 
-// ConsumeResetAndSetPassword consumes a reset_password token and writes the
-// new hash in one transaction.
+// ConsumeResetAndSetPassword consumes a reset_password token, writes the new
+// hash and marks the email verified, in one transaction.
 func (s *Store) ConsumeResetAndSetPassword(ctx context.Context, hash []byte, passwordHash string, now time.Time) (int64, error) {
 	var userID int64
 	err := s.inTx(ctx, func(q *sqlc.Queries) error {
@@ -183,6 +183,13 @@ func (s *Store) ConsumeResetAndSetPassword(ctx context.Context, hash []byte, pas
 			UpdatedAt:    pgTime(now),
 		}); err != nil {
 			return fmt.Errorf("auth update password: %w", err)
+		}
+		// The token arrived by email, which proves who owns the inbox.
+		if _, err := q.MarkEmailVerified(ctx, sqlc.MarkEmailVerifiedParams{
+			ID:              row.UserID,
+			EmailVerifiedAt: pgTime(now),
+		}); err != nil {
+			return fmt.Errorf("auth mark verified: %w", err)
 		}
 		userID = row.UserID
 		return nil

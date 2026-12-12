@@ -1,9 +1,9 @@
 # BUG-13: Someone can claim your email address and you cannot get it back
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** Medium  
 **Module:** auth  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -18,7 +18,7 @@ It also affects honest users who forget their password before verifying.
 
 ## How to reproduce
 
-Not confirmed yet. Register an address without verifying it, then request a password reset for it.
+Register an address without verifying it, then request a password reset for it.
 
 ## Proposed fix
 
@@ -41,7 +41,7 @@ This changes F-02-07 and F-02-08 in the accounts plan.
 
 ## Acceptance criteria
 
-- [ ] A reset for an unverified account sends an email.
-- [ ] Completing it verifies the email, sets the password and ends all earlier sessions.
-- [ ] The response to a reset request is still the same for every address.
-- [ ] F-02-07 and F-02-08 are updated.
+- [x] A reset for an unverified account sends an email.
+- [x] Completing it verifies the email, sets the password and ends all earlier sessions.
+- [x] The response to a reset request is still the same for every address.
+- [x] F-02-07 and F-02-08 are updated.

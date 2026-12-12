@@ -18,7 +18,7 @@ BUG-01 to BUG-13 came from a code review in December 2026. Each file says whethe
 | [BUG-10](10-login-lockout-by-stranger.md) | A stranger can keep someone locked out of login | Medium | auth, platform | Decided | Fixed |
 | [BUG-11](11-session-survives-password-change.md) | An old-password login can survive a password change | Medium | auth | Decided | Fixed |
 | [BUG-12](12-logged-out-session-returns.md) | A logged-out session can come back | Low | platform | — | Fixed |
-| [BUG-13](13-unverified-email-squatting.md) | Someone can claim your email address and you cannot get it back | Medium | auth | Decided | Open |
+| [BUG-13](13-unverified-email-squatting.md) | Someone can claim your email address and you cannot get it back | Medium | auth | Decided | Fixed |
 
 ## Rules
 
