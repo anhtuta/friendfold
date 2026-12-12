@@ -370,8 +370,8 @@ Acceptance:
 
 ### Phase 4 — Friends list, unfriend, relationship
 
-**Status:** Not started  
-**PR:** —
+**Status:** In progress  
+**PR:** https://github.com/anhtuta/friendfold/pull/58 (after https://github.com/anhtuta/friendfold/pull/57)
 
 Work:
 
@@ -390,8 +390,8 @@ Acceptance:
 
 ### Phase 5 — Blocks backend + profile wiring
 
-**Status:** Not started  
-**PR:** —
+**Status:** In progress  
+**PR:** https://github.com/anhtuta/friendfold/pull/59 (after https://github.com/anhtuta/friendfold/pull/58)
 
 Work:
 

@@ -243,6 +243,73 @@ func (m *memRepo) putBlock(blockerID, blockedID int64, at time.Time) {
 	m.blocks[[2]int64{blockerID, blockedID}] = Block{BlockerID: blockerID, BlockedID: blockedID, CreatedAt: at}
 }
 
+func (m *memRepo) InsertBlock(_ context.Context, blockerID, blockedID int64, at time.Time) (Block, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key := [2]int64{blockerID, blockedID}
+	if existing, ok := m.blocks[key]; ok {
+		return existing, nil
+	}
+	b := Block{BlockerID: blockerID, BlockedID: blockedID, CreatedAt: at}
+	m.blocks[key] = b
+	return b, nil
+}
+
+func (m *memRepo) DeleteBlock(_ context.Context, blockerID, blockedID int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	key := [2]int64{blockerID, blockedID}
+	if _, ok := m.blocks[key]; !ok {
+		return ErrNotFound
+	}
+	delete(m.blocks, key)
+	return nil
+}
+
+func (m *memRepo) ListBlocks(ctx context.Context, blockerID int64, limit int32) ([]Block, error) {
+	return m.listBlocks(ctx, blockerID, time.Time{}, 0, limit, false)
+}
+
+func (m *memRepo) ListBlocksAfter(ctx context.Context, blockerID int64, at time.Time, blockedID int64, limit int32) ([]Block, error) {
+	return m.listBlocks(ctx, blockerID, at, blockedID, limit, true)
+}
+
+func (m *memRepo) listBlocks(_ context.Context, blockerID int64, at time.Time, blockedID int64, limit int32, after bool) ([]Block, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var all []Block
+	for k, b := range m.blocks {
+		if k[0] != blockerID {
+			continue
+		}
+		if after {
+			if b.CreatedAt.After(at) || (b.CreatedAt.Equal(at) && b.BlockedID >= blockedID) {
+				continue
+			}
+		}
+		all = append(all, b)
+	}
+	sortBlocks(all)
+	if int32(len(all)) > limit {
+		all = all[:limit]
+	}
+	return all, nil
+}
+
+func sortBlocks(all []Block) {
+	for i := 1; i < len(all); i++ {
+		j := i
+		for j > 0 {
+			a, b := all[j-1], all[j]
+			if a.CreatedAt.After(b.CreatedAt) || (a.CreatedAt.Equal(b.CreatedAt) && a.BlockedID > b.BlockedID) {
+				break
+			}
+			all[j-1], all[j] = b, a
+			j--
+		}
+	}
+}
+
 func sortRequests(all []Request) {
 	for i := 1; i < len(all); i++ {
 		j := i
