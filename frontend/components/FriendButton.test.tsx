@@ -6,6 +6,9 @@ import type { Relationship } from "@/lib/api/client";
 import {
   acceptFriendLabel,
   addFriendLabel,
+  blockConfirm,
+  blockKeepLabel,
+  blockLabel,
   cancelRequestLabel,
   declineFriendLabel,
   friendSignInPrompt,
@@ -19,6 +22,10 @@ import {
 
 import { AuthContext, type AuthState } from "./AuthProvider";
 import { FriendButton } from "./FriendButton";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }),
+}));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -151,5 +158,16 @@ describe("FriendButton", () => {
     await user.click(screen.getByRole("button", { name: unfriendKeepLabel }));
     expect(screen.queryByText(unfriendConfirm)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: friendsStatusLabel })).toBeInTheDocument();
+  });
+
+  it("asks for confirmation before blocking", async () => {
+    stubRelationshipThen("none");
+    renderButton();
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: blockLabel }));
+    expect(screen.getByText(blockConfirm)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: blockKeepLabel }));
+    expect(screen.queryByText(blockConfirm)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: addFriendLabel })).toBeInTheDocument();
   });
 });

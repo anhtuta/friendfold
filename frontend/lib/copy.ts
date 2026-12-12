@@ -195,3 +195,26 @@ export const incomingEmpty = "No incoming requests.";
 export const outgoingEmpty = "No outgoing requests.";
 
 export const loadMoreLabel = "Load more";
+
+export const profileFriendsSignIn = "Sign in to see this person's friends.";
+
+export const profileFriendsEmpty = "No friends to show.";
+
+export function profileFriendsHeading(count: number): string {
+  return count === 1 ? "1 friend" : `${count} friends`;
+}
+
+export const blockLabel = "Block";
+
+export const blockConfirm =
+  "Block this person? You will no longer see each other's profiles.";
+
+export const blockKeepLabel = "Don't block";
+
+export const unblockLabel = "Unblock";
+
+export const blocksHeading = "Blocked people";
+
+export const blocksEmpty = "You have not blocked anyone.";
+
+export const blocksSettingsLink = "Blocked people";

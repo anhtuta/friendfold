@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import {
   acceptFriendRequest,
+  blockUser,
   cancelFriendRequest,
   declineFriendRequest,
   fetchRelationship,
@@ -15,6 +17,9 @@ import {
 import {
   acceptFriendLabel,
   addFriendLabel,
+  blockConfirm,
+  blockKeepLabel,
+  blockLabel,
   cancelRequestLabel,
   declineFriendLabel,
   friendSignInPrompt,
@@ -44,16 +49,19 @@ type FriendButtonProps = {
 };
 
 export function FriendButton({ username, userId }: FriendButtonProps) {
+  const router = useRouter();
   const { user, ready } = useAuth();
   const [rel, setRel] = useState<Relationship | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [confirmUnfriend, setConfirmUnfriend] = useState(false);
+  const [confirmBlock, setConfirmBlock] = useState(false);
 
   const load = useCallback(async () => {
     const next = await fetchRelationship(username);
     setRel(next);
     setConfirmUnfriend(false);
+    setConfirmBlock(false);
   }, [username]);
 
   useEffect(() => {
@@ -219,6 +227,46 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
             }}
           >
             {unfriendKeepLabel}
+          </button>
+        </>
+      ) : null}
+      {!confirmUnfriend && !confirmBlock ? (
+        <button
+          type="button"
+          className={dangerClass}
+          disabled={pending}
+          onClick={() => {
+            setConfirmBlock(true);
+          }}
+        >
+          {blockLabel}
+        </button>
+      ) : null}
+      {confirmBlock ? (
+        <>
+          <p className="w-full text-sm text-muted">{blockConfirm}</p>
+          <button
+            type="button"
+            className={dangerClass}
+            disabled={pending}
+            onClick={() => {
+              void run(async () => {
+                await blockUser(username);
+                router.refresh();
+              });
+            }}
+          >
+            {blockLabel}
+          </button>
+          <button
+            type="button"
+            className={secondaryClass}
+            disabled={pending}
+            onClick={() => {
+              setConfirmBlock(false);
+            }}
+          >
+            {blockKeepLabel}
           </button>
         </>
       ) : null}
