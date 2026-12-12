@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 
 import { patchMyProfile } from "@/lib/api/client";
 import {
-  authLoadingLabel,
   genericAuthError,
   onboardingUsernameBody,
   onboardingUsernameHeading,
@@ -14,6 +13,7 @@ import {
   usernameLabel,
 } from "@/lib/copy";
 
+import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
 
 const fieldClass =
@@ -56,7 +56,7 @@ export function OnboardingUsernameForm() {
   if (!ready || !user) {
     return (
       <main className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-xl flex-col justify-center gap-4 px-6 py-16">
-        <p className="text-sm text-muted">{authLoadingLabel}</p>
+        <AuthPending />
       </main>
     );
   }

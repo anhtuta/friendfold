@@ -6,11 +6,11 @@ import { useEffect, useState } from "react";
 
 import { patchMyProfile, type MeProfile } from "@/lib/api/client";
 import {
-  authLoadingLabel,
   bioLabel,
   blocksSettingsLink,
   displayNameLabel,
   genericAuthError,
+  profileLoadFailed,
   settingsProfileHeading,
   settingsProfileSaved,
   settingsProfileSubmit,
@@ -20,7 +20,9 @@ import {
 } from "@/lib/copy";
 import { usernameCooldownEndsAt } from "@/lib/usernameCooldown";
 
+import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
+import { LoadError } from "./LoadError";
 import { ProfilePhotos } from "./ProfilePhotos";
 
 const fieldClass =
@@ -28,7 +30,7 @@ const fieldClass =
 
 export function SettingsProfileForm() {
   const router = useRouter();
-  const { user, profile, ready, refresh } = useAuth();
+  const { user, profile, ready, profileFailed, refresh } = useAuth();
 
   useEffect(() => {
     if (ready && !user) {
@@ -39,7 +41,11 @@ export function SettingsProfileForm() {
   if (!ready || !user || !profile) {
     return (
       <main className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-xl flex-col justify-center gap-4 px-6 py-16">
-        <p className="text-sm text-muted">{authLoadingLabel}</p>
+        {user && profileFailed ? (
+          <LoadError message={profileLoadFailed} />
+        ) : (
+          <AuthPending />
+        )}
       </main>
     );
   }

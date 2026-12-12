@@ -37,6 +37,8 @@ const signedIn: AuthState = {
     usernameChangedAt: null,
   },
   ready: true,
+  connectionFailed: false,
+  profileFailed: false,
   refresh: async () => {},
   logout: async () => {},
 };

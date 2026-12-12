@@ -31,6 +31,8 @@ function renderForm() {
     user: null,
     profile: null,
     ready: true,
+    connectionFailed: false,
+    profileFailed: false,
     refresh,
     logout: async () => {},
   };

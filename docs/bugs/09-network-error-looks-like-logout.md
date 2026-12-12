@@ -1,9 +1,9 @@
 # BUG-09: A network error looks like being logged out
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** Medium  
 **Module:** web  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -21,7 +21,7 @@ In [`AuthProvider.tsx`](../../frontend/components/AuthProvider.tsx):
 
 ## How to reproduce
 
-Not confirmed yet. Stop the API and reload `/friends` while signed in.
+Stop the API and reload `/friends` while signed in.
 
 ## Proposed fix
 
@@ -43,8 +43,8 @@ What should the app show when the first load fails and we do not know whether th
 
 ## Acceptance criteria
 
-- [ ] A 500 or network error on load does not redirect to `/login`.
-- [ ] A 401 still does.
-- [ ] A failed logout shows an error and keeps the user signed in on screen.
-- [ ] A failed profile request shows an error on the settings page instead of endless loading.
-- [ ] The PR includes before and after screenshots.
+- [x] A 500 or network error on load does not redirect to `/login`.
+- [x] A 401 still does.
+- [x] A failed logout shows an error and keeps the user signed in on screen.
+- [x] A failed profile request shows an error on the settings page instead of endless loading.
+- [x] The PR includes before and after screenshots.

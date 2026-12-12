@@ -27,6 +27,8 @@ function renderBanner(state: Partial<AuthState> = {}) {
     },
     profile: state.profile ?? null,
     ready: state.ready ?? true,
+    connectionFailed: false,
+    profileFailed: false,
     refresh: state.refresh ?? (async () => {}),
     logout: state.logout ?? (async () => {}),
   };

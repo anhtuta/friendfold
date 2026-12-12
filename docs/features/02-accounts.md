@@ -157,7 +157,7 @@ CSRF: mutating `/v1/auth/*` that rely on cookies require Origin matching `WEB_OR
 | `/reset-password?token=` | New password + confirm. Missing/invalid token shows an error; success sends the user to `/login`. |
 | `/change-password` | Signed-in form: current password + new password. Link from the header when a session exists. Google-only add-password UI waits for phase 4. |
 | `/verify-email?token=` | Reads `token` from the query, `POST /v1/auth/verify-email`, then redirects home on 204. Missing/invalid token shows an error; already-signed-in users refresh `GET /me` so the banner clears. |
-| `AuthProvider` / layout gate | Redirect anonymous users away from `(main)` once that group exists |
+| `AuthProvider` / layout gate | Redirect anonymous users away from `(main)` once that group exists. Only a 401 means signed out. If the first load fails any other way, protected pages show "Could not connect" with a Retry button and do not redirect; a later failure keeps the user already loaded. Sign out clears the user only on 204 or 401, otherwise the header shows an error. |
 | Header `Sign in` / `Sign out` / `Change password` | Change password is phase 3, signed-in only. |
 | `UnverifiedEmailBanner` | Shown on the root chrome when `user && !user.emailVerified`: "Check your email" plus resend. |
 

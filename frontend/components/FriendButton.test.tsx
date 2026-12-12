@@ -58,6 +58,8 @@ function renderButton(state: Partial<AuthState> = {}) {
     user: state.user === undefined ? viewer : state.user,
     profile: state.profile ?? null,
     ready: state.ready ?? true,
+    connectionFailed: false,
+    profileFailed: false,
     refresh: state.refresh ?? (async () => {}),
     logout: state.logout ?? (async () => {}),
   };

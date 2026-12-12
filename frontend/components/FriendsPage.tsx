@@ -16,7 +16,6 @@ import {
 } from "@/lib/api/client";
 import {
   acceptFriendLabel,
-  authLoadingLabel,
   cancelRequestLabel,
   declineFriendLabel,
   friendsEmpty,
@@ -33,6 +32,7 @@ import {
   unfriendLabel,
 } from "@/lib/copy";
 
+import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 
@@ -139,7 +139,7 @@ export function FriendsPage() {
   if (!ready || !user) {
     return (
       <main className="mx-auto max-w-xl px-6 py-16">
-        <p className="text-sm text-muted">{authLoadingLabel}</p>
+        <AuthPending />
       </main>
     );
   }

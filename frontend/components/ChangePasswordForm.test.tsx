@@ -29,6 +29,8 @@ const signedIn: AuthState = {
   },
   profile: null,
   ready: true,
+  connectionFailed: false,
+  profileFailed: false,
   refresh: async () => {},
   logout: async () => {},
 };
@@ -62,6 +64,8 @@ describe("ChangePasswordForm", () => {
       user: null,
       profile: null,
       ready: true,
+      connectionFailed: false,
+      profileFailed: false,
       refresh: async () => {},
       logout: async () => {},
     });

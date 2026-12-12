@@ -243,7 +243,7 @@ Dark theme tokens only (`background`, `foreground`, `muted`, `subtle`, `accent`,
 | Route or component | Responsibility |
 | --- | --- |
 | `/u/[username]` | Cover, avatar, display name, `@username`, bio, posts slot (empty copy). 404 state for missing users. Public (no login required). |
-| `/settings/profile` | Edit display name, bio, username (show cooldown). Session required. |
+| `/settings/profile` | Edit display name, bio, username (show cooldown). Session required. If the profile fails to load, shows an error with a Retry button. |
 | `/onboarding/username` | Required username pick; session required. |
 | `Avatar` | Image or initials; `alt` / accessible name = display name. |
 | `CoverPhoto` | Image or empty banner; `alt` as in F-03-15. |
