@@ -415,6 +415,275 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/users/{username}/relationship": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Relationship to a user
+         * @description Returns how the caller relates to `{username}`: `self`, `none`,
+         *     `outgoing` (caller sent a pending request), `incoming` (they sent one),
+         *     `friends`, or `blocked` (caller blocked them).
+         *
+         *     `friendCount` is that user's accepted-friend total. `requestId` is set
+         *     when status is `outgoing` or `incoming` so the client can accept,
+         *     decline, or cancel.
+         *
+         *     Unknown usernames, deleted accounts, and blocked-either-way pairs
+         *     return 404 `not_found` with the same body. Rate limited per user.
+         */
+        get: operations["getUserRelationship"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/users/{username}/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Friends of a user
+         * @description Cursor-paginated friends of `{username}`. Newest friendship first.
+         *
+         *     Any signed-in viewer who can see the profile may call this (including
+         *     strangers). Anonymous callers get 401. Missing, deleted, or
+         *     blocked-either-way users return 404 `not_found`.
+         *
+         *     Default `limit` 20, maximum 50. `nextCursor` is null on the last page.
+         *     Rate limited per user.
+         */
+        get: operations["listUserFriends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friend-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pending friend requests
+         * @description Caller's pending incoming or outgoing requests. `box` is required.
+         *     Newest first. Cursor pagination (default 20, max 50). Rate limited
+         *     per user.
+         */
+        get: operations["listFriendRequests"];
+        put?: never;
+        /**
+         * Send a friend request
+         * @description Body `{ "username" }` (stored lowercase). Unknown JSON fields are
+         *     rejected.
+         *
+         *     Creates a `pending` request when the pair is not friends, neither has
+         *     blocked the other, and the target exists.
+         *
+         *     Same-sender duplicate pending returns **200** with the existing
+         *     request (idempotent). If the target already has a pending request
+         *     toward the caller, this **accepts** that request and returns **200**
+         *     with `status: accepted`. A brand-new pending request returns **201**.
+         *
+         *     Self-target is 400. Already friends is 409 `already_friends`. Over
+         *     5 000 friends (either side) is 409 `friend_limit`. Over 20 pending
+         *     outgoing is 409 `pending_limit`. Unknown, deleted, or blocked-either-way
+         *     targets are 404 `not_found`.
+         *
+         *     Rate limited per user. Origin must match `WEB_ORIGIN`.
+         */
+        post: operations["createFriendRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friend-requests/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a friend request
+         * @description Recipient only. Marks the request `accepted`, cancels a reverse
+         *     pending request if one exists, and inserts both `friendships` rows
+         *     in one transaction.
+         *
+         *     Already accepted by this recipient is 200 idempotent. Unknown id or
+         *     caller is not the recipient → 404. Over the 5 000 friend cap on
+         *     either side → 409 `friend_limit`.
+         *
+         *     Rate limited per user. Origin must match `WEB_ORIGIN`.
+         */
+        post: operations["acceptFriendRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friend-requests/{id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a friend request
+         * @description Recipient only. Marks the request `declined`. Does not create
+         *     friendship rows. Unknown id or wrong party → 404.
+         *
+         *     Rate limited per user. Origin must match `WEB_ORIGIN`.
+         */
+        post: operations["declineFriendRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friend-requests/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a friend request
+         * @description Sender only. Marks the request `cancelled`. Unknown id or wrong
+         *     party → 404.
+         *
+         *     Rate limited per user. Origin must match `WEB_ORIGIN`.
+         */
+        post: operations["cancelFriendRequest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Caller's friends
+         * @description Cursor-paginated friends of the caller. Newest first. Default `limit`
+         *     20, maximum 50. Rate limited per user.
+         */
+        get: operations["listMyFriends"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/friends/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unfriend
+         * @description Deletes both friendship rows. Either party may call this. Not friends
+         *     → 404 `not_found`. Rate limited per user. Origin must match
+         *     `WEB_ORIGIN`.
+         */
+        delete: operations["unfriendUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Users the caller blocked
+         * @description Cursor-paginated block list for the caller. Newest first. Default
+         *     `limit` 20, maximum 50. Rate limited per user.
+         */
+        get: operations["listMyBlocks"];
+        put?: never;
+        /**
+         * Block a user
+         * @description Body `{ "username" }`. Inserts a one-way block (idempotent 200 if
+         *     already blocked), deletes both friendship rows if present, and marks
+         *     pending requests between the pair `cancelled`.
+         *
+         *     Self-block is 400. Unknown, deleted, or already-hidden (they blocked
+         *     the caller) targets are 404 `not_found`.
+         *
+         *     Rate limited per user. Origin must match `WEB_ORIGIN`.
+         */
+        post: operations["blockUser"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/blocks/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Unblock a user
+         * @description Deletes the block row. Does **not** restore friendship or pending
+         *     requests. Not blocked → 404. Rate limited per user. Origin must match
+         *     `WEB_ORIGIN`.
+         */
+        delete: operations["unblockUser"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/media/{key}": {
         parameters: {
             query?: never;
@@ -579,6 +848,75 @@ export interface components {
              */
             file: string;
         };
+        FriendUser: {
+            id: components["schemas"]["SnowflakeId"];
+            username: components["schemas"]["Username"];
+            displayName: string;
+            /** Format: uri */
+            avatarUrl: string | null;
+        };
+        FriendListItem: {
+            id: components["schemas"]["SnowflakeId"];
+            username: components["schemas"]["Username"];
+            displayName: string;
+            /** Format: uri */
+            avatarUrl: string | null;
+            /**
+             * Format: date-time
+             * @description UTC time both friendship rows were written.
+             */
+            friendsSince: string;
+        };
+        FriendList: {
+            items: components["schemas"]["FriendListItem"][];
+            nextCursor: string | null;
+            /** @description Total accepted friends of the listed user (not this page). */
+            friendCount: number;
+        };
+        /** @enum {string} */
+        FriendRequestStatus: "pending" | "accepted" | "declined" | "cancelled";
+        FriendRequest: {
+            id: components["schemas"]["SnowflakeId"];
+            from: components["schemas"]["FriendUser"];
+            to: components["schemas"]["FriendUser"];
+            status: components["schemas"]["FriendRequestStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            respondedAt: string | null;
+        };
+        FriendRequestList: {
+            items: components["schemas"]["FriendRequest"][];
+            nextCursor: string | null;
+        };
+        CreateFriendRequest: {
+            username: components["schemas"]["Username"];
+        };
+        /** @enum {string} */
+        RelationshipStatus: "self" | "none" | "outgoing" | "incoming" | "friends" | "blocked";
+        Relationship: {
+            status: components["schemas"]["RelationshipStatus"];
+            /** @description Accepted friends of the profile owner. */
+            friendCount: number;
+            /** @description Pending request id when status is outgoing or incoming. */
+            requestId: components["schemas"]["SnowflakeId"] | null;
+        };
+        CreateBlock: {
+            username: components["schemas"]["Username"];
+        };
+        BlockedUser: {
+            id: components["schemas"]["SnowflakeId"];
+            username: components["schemas"]["Username"];
+            displayName: string;
+            /** Format: uri */
+            avatarUrl: string | null;
+            /** Format: date-time */
+            blockedAt: string;
+        };
+        BlockedList: {
+            items: components["schemas"]["BlockedUser"][];
+            nextCursor: string | null;
+        };
     };
     responses: {
         /** @description Application error using the shared envelope */
@@ -707,6 +1045,34 @@ export interface components {
             };
         };
         /**
+         * @description User or friend-request is missing, the caller is the wrong party, the
+         *     pair is not friends (unfriend), the pair is not blocked (unblock), or
+         *     the pair is blocked either way. Same body in every case (no existence
+         *     leak).
+         */
+        FriendNotFound: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /**
+         * @description Graph write rejected. `error.code` is `already_friends`,
+         *     `friend_limit`, or `pending_limit`.
+         */
+        FriendConflict: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /**
          * @description Profile is missing, the account is deleted, or the viewer is blocked.
          *     Same body in every case (no existence leak).
          */
@@ -769,7 +1135,27 @@ export interface components {
             };
         };
     };
-    parameters: never;
+    parameters: {
+        /**
+         * @description 3–20 characters `[A-Za-z0-9_]`. Stored and compared lowercase.
+         * @example minh
+         */
+        UsernamePath: components["schemas"]["Username"];
+        /**
+         * @description Decimal Snowflake user id.
+         * @example 193848201234567892
+         */
+        UserIdPath: components["schemas"]["SnowflakeId"];
+        /**
+         * @description Decimal Snowflake friend-request id.
+         * @example 193848201234567891
+         */
+        FriendRequestIdPath: components["schemas"]["SnowflakeId"];
+        /** @description Opaque cursor from the previous page's `nextCursor`. */
+        Cursor: string;
+        /** @description Page size. Default 20, maximum 50. */
+        Limit: number;
+    };
     requestBodies: never;
     headers: {
         /** @description Echoed or generated request correlation id */
@@ -1258,6 +1644,384 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             404: components["responses"]["ProfileNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getUserRelationship: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description 3–20 characters `[A-Za-z0-9_]`. Stored and compared lowercase.
+                 * @example minh
+                 */
+                username: components["parameters"]["UsernamePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Relationship */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Relationship"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["FriendNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listUserFriends: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page's `nextCursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 50. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description 3–20 characters `[A-Za-z0-9_]`. Stored and compared lowercase.
+                 * @example minh
+                 */
+                username: components["parameters"]["UsernamePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Friends page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            404: components["responses"]["FriendNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listFriendRequests: {
+        parameters: {
+            query: {
+                /** @description Incoming (to the caller) or outgoing (from the caller). */
+                box: "incoming" | "outgoing";
+                /** @description Opaque cursor from the previous page's `nextCursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 50. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Pending requests page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequestList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    createFriendRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateFriendRequest"];
+            };
+        };
+        responses: {
+            /** @description Existing pending request, or incoming request auto-accepted */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequest"];
+                };
+            };
+            /** @description New pending request created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequest"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["FriendNotFound"];
+            409: components["responses"]["FriendConflict"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    acceptFriendRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake friend-request id.
+                 * @example 193848201234567891
+                 */
+                id: components["parameters"]["FriendRequestIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request accepted; both friendship rows written */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequest"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["FriendNotFound"];
+            409: components["responses"]["FriendConflict"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    declineFriendRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake friend-request id.
+                 * @example 193848201234567891
+                 */
+                id: components["parameters"]["FriendRequestIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request declined */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequest"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["FriendNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    cancelFriendRequest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake friend-request id.
+                 * @example 193848201234567891
+                 */
+                id: components["parameters"]["FriendRequestIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Request cancelled */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendRequest"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["FriendNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listMyFriends: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page's `nextCursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 50. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Friends page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FriendList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    unfriendUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake user id.
+                 * @example 193848201234567892
+                 */
+                userId: components["parameters"]["UserIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Both friendship rows deleted */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["FriendNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listMyBlocks: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page's `nextCursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 50. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Blocked users page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    blockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateBlock"];
+            };
+        };
+        responses: {
+            /** @description Block stored; friendship and pending requests cleared */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlockedUser"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["FriendNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    unblockUser: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake user id.
+                 * @example 193848201234567892
+                 */
+                userId: components["parameters"]["UserIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Block row deleted */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["FriendNotFound"];
             429: components["responses"]["RateLimited"];
         };
     };
