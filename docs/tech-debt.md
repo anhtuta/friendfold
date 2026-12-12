@@ -1,0 +1,18 @@
+# Tech debt
+
+Weak patterns and missing infrastructure that are not bugs by themselves. Defects go in [bugs/](bugs/README.md). An item that needs real design becomes a feature plan or an ADR.
+
+**Status** is `Open` or `Done`, updated in the same PR as the change. One item per PR. No PR links.
+
+| ID | Problem | Suggested change | Status |
+| --- | --- | --- | --- |
+| TD-01 | No automated test runs the stores or migrations against Postgres. Services are tested with in-memory fakes whose transactions do not roll back, and the `sqlc` package tests only search migration files for text. | Run Postgres in the backend CI job, apply the migrations up and down, and test each store against it. | Open |
+| TD-02 | Friend lists load people one at a time: `ByIDs` in [people.go](../backend/cmd/api/people.go) runs two queries per person, about 100 for a page of 50. The [friends plan](features/04-friends.md) says "Do not N+1". | Add batch lookups to the profile and auth stores, making two queries per page. | Open |
+| TD-03 | `requireSession` exists in three handlers. The profile and friend copies report a Redis outage as "not logged in" (401); auth returns 500. | Share one middleware in `internal/platform` that returns 401 only when the session is missing. | Open |
+| TD-04 | The HTTP server limits only the time to read headers ([main.go](../backend/cmd/api/main.go)), so slow request bodies can hold connections open. | Add body read, write and idle timeouts, with enough room for image uploads. | Open |
+| TD-05 | Missing settings silently fall back to local values ([config.go](../backend/internal/platform/config/config.go)), including the database URL and S3 keys. Every replica defaults to Snowflake worker ID 1, which can produce duplicate IDs. | Require these values outside local development. How to detect that needs an owner decision. | Open |
+| TD-06 | The read database pool is opened but never queried, yet readiness fails if it is down. | Either send suitable reads to it or leave it out of the readiness check until it is used. Needs an owner decision. | Open |
+| TD-07 | CI has no dependency scan (the [overview](00-project-overview.md) calls for one) and does not check that `schema.d.ts` matches the OpenAPI spec. `go.mod` says Go 1.22 while CI uses 1.24. | Add a vulnerability scan and a generated-types check, and align the Go versions. | Open |
+| TD-08 | Signup requires agreeing to the Privacy Policy and Terms, but neither page exists. | Publish both pages and link them from signup. The text must come from the owner; needed before launch. | Open |
+
+TD-01 should come first: BUG-02 cannot be tested properly without it.
