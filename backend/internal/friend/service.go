@@ -14,10 +14,11 @@ import (
 )
 
 const (
-	sendLimit    = 50
-	respondLimit = 60
-	listLimit    = 120
-	limitWindow  = 15 * time.Minute
+	sendLimit     = 50
+	respondLimit  = 60
+	unfriendLimit = 30
+	listLimit     = 120
+	limitWindow   = 15 * time.Minute
 )
 
 type idGen interface {
@@ -301,6 +302,153 @@ func (s *Service) ListRequests(ctx context.Context, viewerID int64, box, cursor 
 		return RequestPage{}, err
 	}
 	return RequestPage{Items: out, NextCursor: next}, nil
+}
+
+// ListMine is GET /v1/friends.
+func (s *Service) ListMine(ctx context.Context, viewerID int64, cursor string, limit int32) (FriendPage, error) {
+	return s.listFriendsOf(ctx, viewerID, viewerID, cursor, limit)
+}
+
+// ListOfUser is GET /v1/users/{username}/friends.
+func (s *Service) ListOfUser(ctx context.Context, viewerID int64, username, cursor string, limit int32) (FriendPage, error) {
+	owner, err := s.lookupUser(ctx, username)
+	if err != nil {
+		return FriendPage{}, err
+	}
+	if err := s.denyIfBlocked(ctx, viewerID, owner.ID); err != nil {
+		return FriendPage{}, err
+	}
+	return s.listFriendsOf(ctx, viewerID, owner.ID, cursor, limit)
+}
+
+func (s *Service) listFriendsOf(ctx context.Context, viewerID, ownerID int64, cursor string, limit int32) (FriendPage, error) {
+	if err := s.hit(ctx, "list", viewerID, listLimit); err != nil {
+		return FriendPage{}, err
+	}
+	fetch := limit + 1
+	var (
+		rows []Edge
+		err  error
+	)
+	if cursor == "" {
+		rows, err = s.repo.ListFriends(ctx, ownerID, fetch)
+	} else {
+		at, id, decErr := decodeCursor(cursor)
+		if decErr != nil {
+			return FriendPage{}, decErr
+		}
+		rows, err = s.repo.ListFriendsAfter(ctx, ownerID, at, id, fetch)
+	}
+	if err != nil {
+		return FriendPage{}, err
+	}
+	count, err := s.repo.CountFriends(ctx, ownerID)
+	if err != nil {
+		return FriendPage{}, err
+	}
+	var next string
+	if int32(len(rows)) > limit {
+		last := rows[limit-1]
+		next = encodeCursor(last.CreatedAt, last.FriendID)
+		rows = rows[:limit]
+	}
+	ids := make([]int64, 0, len(rows))
+	for _, e := range rows {
+		ids = append(ids, e.FriendID)
+	}
+	people, err := s.people.ByIDs(ctx, ids)
+	if err != nil {
+		return FriendPage{}, err
+	}
+	items := make([]FriendItem, 0, len(rows))
+	for _, e := range rows {
+		person, ok := people[e.FriendID]
+		if !ok {
+			continue
+		}
+		items = append(items, FriendItem{Person: person, FriendsSince: e.CreatedAt})
+	}
+	return FriendPage{Items: items, NextCursor: next, FriendCount: count}, nil
+}
+
+// Unfriend deletes both friendship rows.
+func (s *Service) Unfriend(ctx context.Context, viewerID, peerID int64) error {
+	if err := s.hit(ctx, "unfriend", viewerID, unfriendLimit); err != nil {
+		return err
+	}
+	if peerID == 0 || peerID == viewerID {
+		return ErrNotFound
+	}
+	ok, err := s.repo.AreFriends(ctx, viewerID, peerID)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		return ErrNotFound
+	}
+	return s.repo.DeleteFriendshipPair(ctx, viewerID, peerID)
+}
+
+// Relationship is GET /v1/users/{username}/relationship.
+func (s *Service) Relationship(ctx context.Context, viewerID int64, username string) (Relationship, error) {
+	if err := s.hit(ctx, "list", viewerID, listLimit); err != nil {
+		return Relationship{}, err
+	}
+	owner, err := s.lookupUser(ctx, username)
+	if err != nil {
+		return Relationship{}, err
+	}
+	count, err := s.repo.CountFriends(ctx, owner.ID)
+	if err != nil {
+		return Relationship{}, err
+	}
+	if owner.ID == viewerID {
+		return Relationship{Status: RelSelf, FriendCount: count}, nil
+	}
+	theyBlocked, err := s.repo.Blocked(ctx, owner.ID, viewerID)
+	if err != nil {
+		return Relationship{}, err
+	}
+	if theyBlocked {
+		return Relationship{}, ErrNotFound
+	}
+	iBlocked, err := s.repo.Blocked(ctx, viewerID, owner.ID)
+	if err != nil {
+		return Relationship{}, err
+	}
+	if iBlocked {
+		return Relationship{Status: RelBlocked, FriendCount: count}, nil
+	}
+	friends, err := s.repo.AreFriends(ctx, viewerID, owner.ID)
+	if err != nil {
+		return Relationship{}, err
+	}
+	if friends {
+		return Relationship{Status: RelFriends, FriendCount: count}, nil
+	}
+	if outgoing, err := s.repo.PendingByPair(ctx, viewerID, owner.ID); err == nil {
+		return Relationship{Status: RelOutgoing, FriendCount: count, RequestID: outgoing.ID, HasRequest: true}, nil
+	} else if !errors.Is(err, ErrNotFound) {
+		return Relationship{}, err
+	}
+	if incoming, err := s.repo.PendingByPair(ctx, owner.ID, viewerID); err == nil {
+		return Relationship{Status: RelIncoming, FriendCount: count, RequestID: incoming.ID, HasRequest: true}, nil
+	} else if !errors.Is(err, ErrNotFound) {
+		return Relationship{}, err
+	}
+	return Relationship{Status: RelNone, FriendCount: count}, nil
+}
+
+func (s *Service) lookupUser(ctx context.Context, username string) (Person, error) {
+	name, err := normalizeUsername(username)
+	if err != nil {
+		return Person{}, err
+	}
+	person, err := s.people.ByUsername(ctx, name)
+	if err != nil {
+		return Person{}, mapPeopleErr(err)
+	}
+	return person, nil
 }
 
 // AreFriends is the exported graph read for later features.

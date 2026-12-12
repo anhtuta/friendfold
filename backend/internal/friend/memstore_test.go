@@ -178,6 +178,58 @@ func (m *memRepo) CountFriends(_ context.Context, userID int64) (int, error) {
 	return n, nil
 }
 
+func (m *memRepo) ListFriends(ctx context.Context, userID int64, limit int32) ([]Edge, error) {
+	return m.listFriends(ctx, userID, time.Time{}, 0, limit, false)
+}
+
+func (m *memRepo) ListFriendsAfter(ctx context.Context, userID int64, at time.Time, friendID int64, limit int32) ([]Edge, error) {
+	return m.listFriends(ctx, userID, at, friendID, limit, true)
+}
+
+func (m *memRepo) listFriends(_ context.Context, userID int64, at time.Time, friendID int64, limit int32, after bool) ([]Edge, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var all []Edge
+	for k, e := range m.friends {
+		if k[0] != userID {
+			continue
+		}
+		if after {
+			if e.CreatedAt.After(at) || (e.CreatedAt.Equal(at) && e.FriendID >= friendID) {
+				continue
+			}
+		}
+		all = append(all, e)
+	}
+	sortEdges(all)
+	if int32(len(all)) > limit {
+		all = all[:limit]
+	}
+	return all, nil
+}
+
+func (m *memRepo) DeleteFriendshipPair(_ context.Context, a, b int64) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.friends, [2]int64{a, b})
+	delete(m.friends, [2]int64{b, a})
+	return nil
+}
+
+func sortEdges(all []Edge) {
+	for i := 1; i < len(all); i++ {
+		j := i
+		for j > 0 {
+			a, b := all[j-1], all[j]
+			if a.CreatedAt.After(b.CreatedAt) || (a.CreatedAt.Equal(b.CreatedAt) && a.FriendID > b.FriendID) {
+				break
+			}
+			all[j-1], all[j] = b, a
+			j--
+		}
+	}
+}
+
 func (m *memRepo) Blocked(_ context.Context, blockerID, blockedID int64) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
