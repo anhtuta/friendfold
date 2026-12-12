@@ -34,3 +34,14 @@ sql:
         out: internal/profile/sqlc
         sql_package: pgx/v5
         emit_empty_slices: true
+  - engine: postgresql
+    queries: db/queries/friend.sql
+    schema:
+      - db/migrations/00002_users.sql
+      - db/migrations/00005_friends.sql
+    gen:
+      go:
+        package: sqlc
+        out: internal/friend/sqlc
+        sql_package: pgx/v5
+        emit_empty_slices: true
