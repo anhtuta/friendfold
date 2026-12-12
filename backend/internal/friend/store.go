@@ -1,0 +1,277 @@
+package friend
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/pgtype"
+
+	"github.com/anhtuta/friendfold/backend/internal/friend/sqlc"
+)
+
+type repo interface {
+	InTx(ctx context.Context, fn func(repo) error) error
+	InsertRequest(ctx context.Context, r Request) (Request, error)
+	RequestByID(ctx context.Context, id int64) (Request, error)
+	PendingByPair(ctx context.Context, fromID, toID int64) (Request, error)
+	UpdateRequestStatus(ctx context.Context, id int64, status string, at time.Time) (Request, error)
+	CancelPendingBetween(ctx context.Context, a, b int64, at time.Time) error
+	CountPendingOutgoing(ctx context.Context, fromID int64) (int, error)
+	ListIncoming(ctx context.Context, toID int64, limit int32) ([]Request, error)
+	ListIncomingAfter(ctx context.Context, toID int64, at time.Time, id int64, limit int32) ([]Request, error)
+	ListOutgoing(ctx context.Context, fromID int64, limit int32) ([]Request, error)
+	ListOutgoingAfter(ctx context.Context, fromID int64, at time.Time, id int64, limit int32) ([]Request, error)
+	InsertFriendship(ctx context.Context, userID, friendID int64, at time.Time) error
+	AreFriends(ctx context.Context, userID, friendID int64) (bool, error)
+	CountFriends(ctx context.Context, userID int64) (int, error)
+	Blocked(ctx context.Context, blockerID, blockedID int64) (bool, error)
+}
+
+// Store is the Postgres implementation of repo.
+type Store struct {
+	db sqlc.DBTX
+	q  *sqlc.Queries
+}
+
+// NewStore wraps a pgx pool (or tx).
+func NewStore(db sqlc.DBTX) *Store {
+	return &Store{db: db, q: sqlc.New(db)}
+}
+
+func (s *Store) InTx(ctx context.Context, fn func(repo) error) error {
+	beginner, ok := s.db.(interface {
+		Begin(context.Context) (pgx.Tx, error)
+	})
+	if !ok {
+		return fn(s)
+	}
+	tx, err := beginner.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("friend begin: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }()
+	inner := &Store{db: tx, q: sqlc.New(tx)}
+	if err := fn(inner); err != nil {
+		return err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return fmt.Errorf("friend commit: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) InsertRequest(ctx context.Context, r Request) (Request, error) {
+	row, err := s.q.InsertFriendRequest(ctx, sqlc.InsertFriendRequestParams{
+		ID:          r.ID,
+		FromUserID:  r.FromUserID,
+		ToUserID:    r.ToUserID,
+		Status:      r.Status,
+		CreatedAt:   pgTime(r.CreatedAt),
+		RespondedAt: pgTimePtr(r.RespondedAt, r.HasResponded),
+	})
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			existing, getErr := s.PendingByPair(ctx, r.FromUserID, r.ToUserID)
+			if getErr == nil {
+				return existing, nil
+			}
+		}
+		return Request{}, fmt.Errorf("friend insert request: %w", err)
+	}
+	return requestFromRow(row), nil
+}
+
+func (s *Store) RequestByID(ctx context.Context, id int64) (Request, error) {
+	row, err := s.q.GetFriendRequestByID(ctx, id)
+	if err != nil {
+		return Request{}, mapNotFound(err, "friend get request")
+	}
+	return requestFromRow(row), nil
+}
+
+func (s *Store) PendingByPair(ctx context.Context, fromID, toID int64) (Request, error) {
+	row, err := s.q.GetPendingByPair(ctx, sqlc.GetPendingByPairParams{
+		FromUserID: fromID,
+		ToUserID:   toID,
+	})
+	if err != nil {
+		return Request{}, mapNotFound(err, "friend pending by pair")
+	}
+	return requestFromRow(row), nil
+}
+
+func (s *Store) UpdateRequestStatus(ctx context.Context, id int64, status string, at time.Time) (Request, error) {
+	row, err := s.q.UpdateFriendRequestStatus(ctx, sqlc.UpdateFriendRequestStatusParams{
+		ID:          id,
+		Status:      status,
+		RespondedAt: pgTime(at),
+	})
+	if err != nil {
+		return Request{}, mapNotFound(err, "friend update request")
+	}
+	return requestFromRow(row), nil
+}
+
+func (s *Store) CancelPendingBetween(ctx context.Context, a, b int64, at time.Time) error {
+	if err := s.q.CancelPendingBetween(ctx, sqlc.CancelPendingBetweenParams{
+		FromUserID:  a,
+		ToUserID:    b,
+		RespondedAt: pgTime(at),
+	}); err != nil {
+		return fmt.Errorf("friend cancel pending: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) CountPendingOutgoing(ctx context.Context, fromID int64) (int, error) {
+	n, err := s.q.CountPendingOutgoing(ctx, fromID)
+	if err != nil {
+		return 0, fmt.Errorf("friend count pending: %w", err)
+	}
+	return int(n), nil
+}
+
+func (s *Store) ListIncoming(ctx context.Context, toID int64, limit int32) ([]Request, error) {
+	rows, err := s.q.ListIncomingPending(ctx, sqlc.ListIncomingPendingParams{
+		ToUserID: toID,
+		Limit:    limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("friend list incoming: %w", err)
+	}
+	return requestsFromRows(rows), nil
+}
+
+func (s *Store) ListIncomingAfter(ctx context.Context, toID int64, at time.Time, id int64, limit int32) ([]Request, error) {
+	rows, err := s.q.ListIncomingPendingAfter(ctx, sqlc.ListIncomingPendingAfterParams{
+		ToUserID:   toID,
+		CreatedAt:  pgTime(at),
+		ID:         id,
+		FetchLimit: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("friend list incoming after: %w", err)
+	}
+	return requestsFromRows(rows), nil
+}
+
+func (s *Store) ListOutgoing(ctx context.Context, fromID int64, limit int32) ([]Request, error) {
+	rows, err := s.q.ListOutgoingPending(ctx, sqlc.ListOutgoingPendingParams{
+		FromUserID: fromID,
+		Limit:      limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("friend list outgoing: %w", err)
+	}
+	return requestsFromRows(rows), nil
+}
+
+func (s *Store) ListOutgoingAfter(ctx context.Context, fromID int64, at time.Time, id int64, limit int32) ([]Request, error) {
+	rows, err := s.q.ListOutgoingPendingAfter(ctx, sqlc.ListOutgoingPendingAfterParams{
+		FromUserID: fromID,
+		CreatedAt:  pgTime(at),
+		ID:         id,
+		FetchLimit: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("friend list outgoing after: %w", err)
+	}
+	return requestsFromRows(rows), nil
+}
+
+func (s *Store) InsertFriendship(ctx context.Context, userID, friendID int64, at time.Time) error {
+	_, err := s.q.InsertFriendship(ctx, sqlc.InsertFriendshipParams{
+		UserID:    userID,
+		FriendID:  friendID,
+		CreatedAt: pgTime(at),
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil
+		}
+		return fmt.Errorf("friend insert edge: %w", err)
+	}
+	return nil
+}
+
+func (s *Store) AreFriends(ctx context.Context, userID, friendID int64) (bool, error) {
+	_, err := s.q.GetFriendship(ctx, sqlc.GetFriendshipParams{
+		UserID:   userID,
+		FriendID: friendID,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("friend get edge: %w", err)
+	}
+	return true, nil
+}
+
+func (s *Store) CountFriends(ctx context.Context, userID int64) (int, error) {
+	n, err := s.q.CountFriends(ctx, userID)
+	if err != nil {
+		return 0, fmt.Errorf("friend count: %w", err)
+	}
+	return int(n), nil
+}
+
+func (s *Store) Blocked(ctx context.Context, blockerID, blockedID int64) (bool, error) {
+	_, err := s.q.GetBlock(ctx, sqlc.GetBlockParams{
+		BlockerID: blockerID,
+		BlockedID: blockedID,
+	})
+	if err != nil {
+		if errors.Is(err, pgx.ErrNoRows) {
+			return false, nil
+		}
+		return false, fmt.Errorf("friend get block: %w", err)
+	}
+	return true, nil
+}
+
+func mapNotFound(err error, op string) error {
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrNotFound
+	}
+	return fmt.Errorf("%s: %w", op, err)
+}
+
+func requestFromRow(row sqlc.FriendRequest) Request {
+	r := Request{
+		ID:         row.ID,
+		FromUserID: row.FromUserID,
+		ToUserID:   row.ToUserID,
+		Status:     row.Status,
+		CreatedAt:  row.CreatedAt.Time,
+	}
+	if row.RespondedAt.Valid {
+		r.RespondedAt = row.RespondedAt.Time
+		r.HasResponded = true
+	}
+	return r
+}
+
+func requestsFromRows(rows []sqlc.FriendRequest) []Request {
+	out := make([]Request, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, requestFromRow(row))
+	}
+	return out
+}
+
+func pgTime(t time.Time) pgtype.Timestamptz {
+	return pgtype.Timestamptz{Time: t.UTC(), Valid: true}
+}
+
+func pgTimePtr(t time.Time, ok bool) pgtype.Timestamptz {
+	if !ok {
+		return pgtype.Timestamptz{}
+	}
+	return pgTime(t)
+}

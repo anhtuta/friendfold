@@ -348,8 +348,8 @@ Acceptance:
 
 ### Phase 3 — Friend-request backend
 
-**Status:** Not started  
-**PR:** —
+**Status:** In progress  
+**PR:** https://github.com/anhtuta/friendfold/pull/57 (after https://github.com/anhtuta/friendfold/pull/56)
 
 Work:
 
