@@ -177,3 +177,21 @@ export const unfriendConfirm = "Remove this friend?";
 export const unfriendKeepLabel = "Keep friend";
 
 export const friendSignInPrompt = "Sign in to add friends.";
+
+export const friendsNavLabel = "Friends";
+
+export const friendsHeading = "Friends";
+
+export const friendsTabLabel = "Friends";
+
+export const incomingTabLabel = "Incoming";
+
+export const outgoingTabLabel = "Outgoing";
+
+export const friendsEmpty = "No friends yet.";
+
+export const incomingEmpty = "No incoming requests.";
+
+export const outgoingEmpty = "No outgoing requests.";
+
+export const loadMoreLabel = "Load more";
