@@ -1,9 +1,9 @@
 # BUG-04: Email can be sent unencrypted when STARTTLS is required
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** High  
 **Module:** platform  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -15,7 +15,7 @@ An operator sets `SMTP_STARTTLS=true` and expects encrypted delivery. If the mai
 
 ## How to reproduce
 
-Not confirmed yet. Point the sender at a fake SMTP server that does not advertise STARTTLS, with `StartTLS: true` and no username.
+Point the sender at a fake SMTP server that does not advertise STARTTLS, with `StartTLS: true` and no username.
 
 ## Proposed fix
 
@@ -24,5 +24,5 @@ Not confirmed yet. Point the sender at a fake SMTP server that does not advertis
 
 ## Acceptance criteria
 
-- [ ] With STARTTLS required and not offered, `Send` fails and no message data is transmitted.
-- [ ] Sending to Mailpit with STARTTLS off still works.
+- [x] With STARTTLS required and not offered, `Send` fails and no message data is transmitted.
+- [x] Sending to Mailpit with STARTTLS off still works.
