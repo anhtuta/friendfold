@@ -27,13 +27,14 @@ Not confirmed yet. Upload several maximum-size PNGs in parallel and watch proces
 
 ## Decision
 
-**Status:** Proposed
+**Status:** Decided  
+**Chosen:** Option A, wait briefly, then return 503 (2 slots, 10-second wait to start).
 
 What should happen when all slots are busy?
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Wait briefly, then return 503 (recommended).** Start with 2 slots and a 10-second wait. | Short bursts succeed; memory stays bounded. | A new error response to document in OpenAPI and show in the UI. |
+| **A. Wait briefly, then return 503 (chosen).** Start with 2 slots and a 10-second wait. | Short bursts succeed; memory stays bounded. | A new error response to document in OpenAPI and show in the UI. |
 | B. Wait until the client gives up. | No new error. | Waiting requests still hold their uploaded bytes in memory. |
 | C. Lower the 40-megapixel cap. | Very small change. | Rejects real photos, and does not limit how many run at once. |
 

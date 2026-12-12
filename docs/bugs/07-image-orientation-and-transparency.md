@@ -29,11 +29,12 @@ Not confirmed yet. Upload a JPEG with EXIF orientation 6, and a PNG with a trans
 
 ## Decision
 
-**Status:** Proposed
+**Status:** Decided  
+**Chosen:** our own small EXIF orientation parser, and a white background.
 
 Two small choices:
 
-| Question | Recommended | Alternative |
+| Question | Chosen | Alternative |
 | --- | --- | --- |
 | How to read the orientation tag | A small parser of our own. The profiles plan allows only the standard library and `golang.org/x/image`. | Add an EXIF library: less code to own, but a new dependency that handles untrusted files. |
 | Background for transparent images | White, which suits most logos and works on any page colour. | The dark theme surface colour: blends in today, but is fixed into the file if the theme changes. |

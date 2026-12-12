@@ -27,11 +27,12 @@ Do BUG-01 first: both options rely on seeing the visitor's real IP.
 
 ## Decision
 
-**Status:** Proposed
+**Status:** Decided  
+**Chosen:** Option A, 10 per email and IP together, plus 100 per email alone.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Limit by email and IP together (10), plus a much higher limit per email alone (100) (recommended).** | A single stranger no longer locks the owner out. Distributed guessing is still capped. | An attacker with many IPs can still reach the higher limit. |
+| **A. Limit by email and IP together (10), plus a much higher limit per email alone (100) (chosen).** | A single stranger no longer locks the owner out. Distributed guessing is still capped. | An attacker with many IPs can still reach the higher limit. |
 | B. Keep the limits and only stop counting rejected attempts. | Smallest change. | A stranger can still use up the allowance every window. |
 | C. Add a CAPTCHA after repeated failures. | Strongest protection. | Third-party service, privacy review and accessibility work. |
 

@@ -31,13 +31,14 @@ Not confirmed yet. Request a profile page through Next.js more than 120 times in
 
 ## Decision
 
-**Status:** Proposed
+**Status:** Decided  
+**Chosen:** Option A, trusted proxy list.
 
 How should the API learn the visitor's real IP?
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Trusted proxy list (recommended).** New env var with proxy address ranges; forwarded headers are ignored from anyone else. | Fixes every per-IP limit, not only profiles. Safe by default when unset. | New config to keep correct in each environment. |
+| **A. Trusted proxy list (chosen).** New env var with proxy address ranges; forwarded headers are ignored from anyone else. | Fixes every per-IP limit, not only profiles. Safe by default when unset. | New config to keep correct in each environment. |
 | B. Fetch the profile from the browser. | No proxy config for this page. | Loses server rendering; login and signup limits still break behind a load balancer. |
 | C. Remove the per-IP limit on profiles. | Smallest change. | Profiles become easy to scrape; other limits still break. |
 

@@ -33,13 +33,14 @@ Not confirmed yet. It needs a test against real Postgres with two overlapping tr
 
 ## Decision
 
-**Status:** Proposed
+**Status:** Decided  
+**Chosen:** Option A, guarded update and reordered block.
 
 How far should the fix go?
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Guarded update and reordered block (recommended).** | Small change. Friendship and block can no longer coexist through accept. | A request sent at the exact moment of a block can stay pending. It cannot be accepted while the block exists. |
+| **A. Guarded update and reordered block (chosen).** | Small change. Friendship and block can no longer coexist through accept. | A request sent at the exact moment of a block can stay pending. It cannot be accepted while the block exists. |
 | B. Option A plus a per-pair Postgres advisory lock around send, accept and block. | Closes every gap for the pair. | More code and an extra lock on each write. |
 
 ## Acceptance criteria

@@ -28,13 +28,14 @@ Together these close the gap: a login that read the generation before the second
 
 ## Decision
 
-**Status:** Proposed
+**Status:** Decided  
+**Chosen:** Option A, retry briefly, then log an error and return success.
 
 The accounts plan records the current order as a decision ("security over UX"), so changing it needs confirmation. What if the second revoke fails, after the password is already saved?
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Retry briefly, then log an error and return success (recommended).** | The password really was changed, and the first revoke already ended existing sessions. | In that rare case the small gap remains. |
+| **A. Retry briefly, then log an error and return success (chosen).** | The password really was changed, and the first revoke already ended existing sessions. | In that rare case the small gap remains. |
 | B. Return a 500. | Never claims success when a revoke failed. | Confusing: the new password works and the reset link is already used. |
 
 ## Acceptance criteria

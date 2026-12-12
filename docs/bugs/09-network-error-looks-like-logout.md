@@ -31,13 +31,14 @@ Not confirmed yet. Stop the API and reload `/friends` while signed in.
 
 ## Decision
 
-**Status:** Proposed
+**Status:** Decided  
+**Chosen:** Option A, a "could not connect" message with a Retry button and no redirect.
 
 What should the app show when the first load fails and we do not know whether the user is signed in?
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. A "could not connect" message with a Retry button (recommended).** No redirect. | Honest, and the user keeps their place. | A new state to handle in protected pages. |
+| **A. A "could not connect" message with a Retry button (chosen).** No redirect. | Honest, and the user keeps their place. | A new state to handle in protected pages. |
 | B. Retry automatically in the background, showing "loading". | Less UI. | Looks stuck during a real outage. |
 
 ## Acceptance criteria

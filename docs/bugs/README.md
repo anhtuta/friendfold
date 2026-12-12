@@ -6,19 +6,19 @@ BUG-01 to BUG-13 came from a code review in December 2026. None has been reprodu
 
 | ID | Bug | Severity | Module | Decision | Status |
 | --- | --- | --- | --- | --- | --- |
-| [BUG-01](01-profile-rate-limit-shared-ip.md) | Profile pages share one rate limit | High | platform, profile, web | Proposed | Open |
-| [BUG-02](02-friend-block-race.md) | Two users can be friends and blocked at the same time | High | friend | Proposed | Open |
+| [BUG-01](01-profile-rate-limit-shared-ip.md) | Profile pages share one rate limit | High | platform, profile, web | Decided | Open |
+| [BUG-02](02-friend-block-race.md) | Two users can be friends and blocked at the same time | High | friend | Decided | Open |
 | [BUG-03](03-500-errors-not-logged.md) | The cause of a 500 error is never logged | High | platform, auth, profile, friend | — | Open |
 | [BUG-04](04-smtp-starttls-downgrade.md) | Email can be sent unencrypted when STARTTLS is required | High | platform | — | Open |
 | [BUG-05](05-shutdown-cancels-mail.md) | Shutdown cancels emails that are being sent | Medium | platform | — | Open |
 | [BUG-06](06-profile-patch-partial-save.md) | A failed profile save still changes some fields | Medium | profile | — | Open |
-| [BUG-07](07-image-orientation-and-transparency.md) | Uploaded photos can appear sideways or with a black background | Medium | profile | Proposed | Open |
-| [BUG-08](08-image-upload-memory.md) | Simultaneous image uploads can exhaust memory | Medium | profile | Proposed | Open |
-| [BUG-09](09-network-error-looks-like-logout.md) | A network error looks like being logged out | Medium | web | Proposed | Open |
-| [BUG-10](10-login-lockout-by-stranger.md) | A stranger can keep someone locked out of login | Medium | auth, platform | Proposed | Open |
-| [BUG-11](11-session-survives-password-change.md) | An old-password login can survive a password change | Medium | auth | Proposed | Open |
+| [BUG-07](07-image-orientation-and-transparency.md) | Uploaded photos can appear sideways or with a black background | Medium | profile | Decided | Open |
+| [BUG-08](08-image-upload-memory.md) | Simultaneous image uploads can exhaust memory | Medium | profile | Decided | Open |
+| [BUG-09](09-network-error-looks-like-logout.md) | A network error looks like being logged out | Medium | web | Decided | Open |
+| [BUG-10](10-login-lockout-by-stranger.md) | A stranger can keep someone locked out of login | Medium | auth, platform | Decided | Open |
+| [BUG-11](11-session-survives-password-change.md) | An old-password login can survive a password change | Medium | auth | Decided | Open |
 | [BUG-12](12-logged-out-session-returns.md) | A logged-out session can come back | Low | platform | — | Open |
-| [BUG-13](13-unverified-email-squatting.md) | Someone can claim your email address and you cannot get it back | Medium | auth | Proposed | Open |
+| [BUG-13](13-unverified-email-squatting.md) | Someone can claim your email address and you cannot get it back | Medium | auth | Decided | Open |
 
 ## Rules
 

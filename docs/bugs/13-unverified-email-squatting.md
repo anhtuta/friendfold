@@ -28,13 +28,14 @@ This should be settled before Google login (accounts phase 4), which links accou
 
 ## Decision
 
-**Status:** Proposed
+**Status:** Decided  
+**Chosen:** Option A, send reset emails to unverified accounts and mark the email verified when the reset completes.
 
 This changes F-02-07 and F-02-08 in the accounts plan.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Send reset emails to unverified accounts, and mark the email verified when the reset completes (recommended).** | Receiving the email proves ownership. The reset already signs out everyone else. Small change. | The owner takes over an account whose name, username and content someone else chose. |
+| **A. Send reset emails to unverified accounts, and mark the email verified when the reset completes (chosen).** | Receiving the email proves ownership. The reset already signs out everyone else. Small change. | The owner takes over an account whose name, username and content someone else chose. |
 | B. Delete unverified accounts after a set time. | Frees the address with no action from the owner. | The owner must wait; honest users could lose an account. |
 | C. Let a new signup replace an unverified account. | A clean start for the owner. | Anyone could wipe an unverified user's account by signing up with their email. |
 
