@@ -1,9 +1,9 @@
 # BUG-07: Uploaded photos can appear sideways or with a black background
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** Medium  
 **Module:** profile  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -18,7 +18,7 @@ Posts (feature 05) will reuse this code, so it should be fixed before then.
 
 ## How to reproduce
 
-Not confirmed yet. Upload a JPEG with EXIF orientation 6, and a PNG with a transparent background.
+Upload a JPEG with EXIF orientation 6, and a PNG with a transparent background.
 
 ## Proposed fix
 
@@ -41,7 +41,7 @@ Two small choices:
 
 ## Acceptance criteria
 
-- [ ] All 8 orientations come out upright, with correct stored width and height.
-- [ ] Transparent images get the chosen background, whether or not they are resized.
-- [ ] Malformed EXIF does not fail the upload or crash the API.
-- [ ] The output still contains no EXIF or GPS data.
+- [x] All 8 orientations come out upright, with correct stored width and height.
+- [x] Transparent images get the chosen background, whether or not they are resized.
+- [x] Malformed EXIF does not fail the upload or crash the API.
+- [x] The output still contains no EXIF or GPS data.

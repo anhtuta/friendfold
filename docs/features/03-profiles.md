@@ -224,9 +224,10 @@ RustFS in Compose (phase 3, image `rustfs/rustfs:1.0.3`): API **9000**, console 
 1. `MaxBytesReader` at 5 MiB (avatar) or 10 MiB (cover) + small multipart overhead; oversize → 413.
 2. Read into a bounded buffer. Sniff `http.DetectContentType` on the first 512 bytes; allow only `image/jpeg`, `image/png`, `image/webp`.
 3. `image.DecodeConfig` for dimensions; enforce pixel/edge caps; then `image.Decode` with `image`, `image/jpeg`, `image/png`, and `golang.org/x/image/webp`.
-4. Resize with `golang.org/x/image/draw` (CatmullRom) if long edge exceeds the cap; never upscale.
-5. Encode JPEG quality 85 (stdlib). Re-encode **always**, even when the input is already JPEG — that is the EXIF/GPS strip.
-6. Mint key, `Put`, write DB, delete previous key.
+4. Resize with `golang.org/x/image/draw` (CatmullRom) if long edge exceeds the cap; never upscale. Transparent areas become white.
+5. Apply the JPEG EXIF orientation (all 8 values) after resizing, to save memory. Stored width and height are those of the upright image. Missing or malformed EXIF means no rotation.
+6. Encode JPEG quality 85 (stdlib). Re-encode **always**, even when the input is already JPEG — that is the EXIF/GPS strip.
+7. Mint key, `Put`, write DB, delete previous key.
 
 p95 target for upload (excluding client transfer) is 1 s ([00](../00-project-overview.md)). If in-request transcode exceeds that under load, move to a worker in a **new ADR**; do not silently add a queue in this feature.
 

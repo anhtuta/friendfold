@@ -61,12 +61,18 @@ func transcodeImage(raw []byte, maxLong int) (transcoded, error) {
 	if err != nil {
 		return transcoded{}, fmt.Errorf("%w", ErrInvalidImage)
 	}
+	orientation := exifOrientation(raw)
 	nw, nh := fitLongEdge(cfg.Width, cfg.Height, maxLong)
 	out := src
-	if nw != cfg.Width || nh != cfg.Height {
+	if nw != cfg.Width || nh != cfg.Height || orientation != orientationNormal || !isOpaque(src) {
+		// JPEG has no transparency, so draw onto white. Turn the image only once
+		// it is small, to keep memory down.
 		dst := image.NewRGBA(image.Rect(0, 0, nw, nh))
+		draw.Draw(dst, dst.Bounds(), image.White, image.Point{}, draw.Src)
 		draw.CatmullRom.Scale(dst, dst.Bounds(), src, src.Bounds(), draw.Over, nil)
-		out = dst
+		upright := orient(dst, orientation)
+		nw, nh = upright.Bounds().Dx(), upright.Bounds().Dy()
+		out = upright
 	}
 
 	var buf bytes.Buffer
@@ -74,6 +80,11 @@ func transcodeImage(raw []byte, maxLong int) (transcoded, error) {
 		return transcoded{}, fmt.Errorf("profile jpeg encode: %w", err)
 	}
 	return transcoded{JPEG: buf.Bytes(), Width: nw, Height: nh}, nil
+}
+
+func isOpaque(img image.Image) bool {
+	o, ok := img.(interface{ Opaque() bool })
+	return ok && o.Opaque()
 }
 
 func fitLongEdge(w, h, maxLong int) (int, int) {
