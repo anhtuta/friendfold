@@ -30,7 +30,7 @@ Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR 
 
 ## Decisions
 
-Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0010**.
+Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0011**.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -43,6 +43,7 @@ Architecture Decision Records. Write a new one when a choice is expensive to rev
 | [0007](decisions/0007-tailwind-css.md) | Tailwind CSS for the Next.js app | Accepted |
 | [0008](decisions/0008-dark-theme.md) | Dark theme as the default look | Accepted |
 | [0009](decisions/0009-object-storage.md) | Object storage behind `ObjectStore` (fs / S3-compatible) | Accepted |
+| [0010](decisions/0010-symmetric-friendships-and-blocks.md) | Dual-row friendships and one-way blocks (mutual hide) | Accepted |
 
 ## Agent rules
 

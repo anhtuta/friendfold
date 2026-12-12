@@ -157,3 +157,64 @@ export const photoTypeHint = "JPEG, PNG, or WebP. Avatars up to 5 MB, covers up 
 export const photoTypeRejected = "Use a JPEG, PNG, or WebP image.";
 
 export const photoTooLarge = "That file is too large.";
+
+export const addFriendLabel = "Add friend";
+
+export const requestedLabel = "Requested";
+
+export const cancelRequestLabel = "Cancel request";
+
+export const acceptFriendLabel = "Accept";
+
+export const declineFriendLabel = "Decline";
+
+export const friendsStatusLabel = "Friends";
+
+export const unfriendLabel = "Unfriend";
+
+export const unfriendConfirm = "Remove this friend?";
+
+export const unfriendKeepLabel = "Keep friend";
+
+export const friendSignInPrompt = "Sign in to add friends.";
+
+export const friendsNavLabel = "Friends";
+
+export const friendsHeading = "Friends";
+
+export const friendsTabLabel = "Friends";
+
+export const incomingTabLabel = "Incoming";
+
+export const outgoingTabLabel = "Outgoing";
+
+export const friendsEmpty = "No friends yet.";
+
+export const incomingEmpty = "No incoming requests.";
+
+export const outgoingEmpty = "No outgoing requests.";
+
+export const loadMoreLabel = "Load more";
+
+export const profileFriendsSignIn = "Sign in to see this person's friends.";
+
+export const profileFriendsEmpty = "No friends to show.";
+
+export function profileFriendsHeading(count: number): string {
+  return count === 1 ? "1 friend" : `${count} friends`;
+}
+
+export const blockLabel = "Block";
+
+export const blockConfirm =
+  "Block this person? You will no longer see each other's profiles.";
+
+export const blockKeepLabel = "Don't block";
+
+export const unblockLabel = "Unblock";
+
+export const blocksHeading = "Blocked people";
+
+export const blocksEmpty = "You have not blocked anyone.";
+
+export const blocksSettingsLink = "Blocked people";

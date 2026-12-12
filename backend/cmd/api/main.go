@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/anhtuta/friendfold/backend/internal/auth"
+	"github.com/anhtuta/friendfold/backend/internal/friend"
 	"github.com/anhtuta/friendfold/backend/internal/platform/blob"
 	"github.com/anhtuta/friendfold/backend/internal/platform/config"
 	"github.com/anhtuta/friendfold/backend/internal/platform/db"
@@ -158,17 +159,39 @@ func run() int {
 
 	// Profile uses the same session cookie. Display name stays on users and is
 	// updated through profileAccounts so this module does not SELECT auth
-	// tables. BlockChecker is a no-op until feature 04.
+	// tables. BlockChecker is friend.Service.Blocked (one direction; profile
+	// still checks both in denyIfBlocked).
+	profileStore := profile.NewStore(pools.Write)
+	friendSvc := friend.NewService(
+		friend.NewStore(pools.Write),
+		friendPeople{
+			profiles:   profileStore,
+			users:      authStore,
+			publicBase: cfg.MediaPublicBaseURL,
+		},
+		friend.NoopEvents{},
+		gen,
+		limiter,
+		logger,
+	)
 	profile.NewHandler(
 		profile.NewService(
-			profile.NewStore(pools.Write),
+			profileStore,
 			profileAccounts{users: authStore},
-			profile.NoopBlocks{},
+			friendSvc,
 			rdb.Cmdable(),
 			limiter,
 			cfg.MediaPublicBaseURL,
 			logger,
 		).WithMedia(blobs, gen),
+		sessStore,
+		cfg.WebOrigin,
+	).Mount(mux)
+
+	// Friend graphs, requests, and blocks. People cards are loaded through
+	// friendPeople so this module does not SELECT profile or auth tables.
+	friend.NewHandler(
+		friendSvc,
 		sessStore,
 		cfg.WebOrigin,
 	).Mount(mux)

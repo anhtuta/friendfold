@@ -13,6 +13,13 @@ export type ForgotPasswordRequest = components["schemas"]["ForgotPasswordRequest
 export type ResetPasswordRequest = components["schemas"]["ResetPasswordRequest"];
 export type ChangePasswordRequest = components["schemas"]["ChangePasswordRequest"];
 export type ErrorEnvelope = components["schemas"]["ErrorEnvelope"];
+export type Relationship = components["schemas"]["Relationship"];
+export type FriendRequest = components["schemas"]["FriendRequest"];
+export type FriendList = components["schemas"]["FriendList"];
+export type FriendListItem = components["schemas"]["FriendListItem"];
+export type FriendRequestList = components["schemas"]["FriendRequestList"];
+export type BlockedList = components["schemas"]["BlockedList"];
+export type BlockedUser = components["schemas"]["BlockedUser"];
 
 export async function apiFetch(
   path: string,
@@ -121,4 +128,142 @@ export async function deleteProfileImage(
     throw new Error(await readErrorMessage(res));
   }
   return (await res.json()) as MeProfile;
+}
+
+export async function fetchRelationship(
+  username: string,
+): Promise<Relationship | null> {
+  const res = await apiFetch(
+    `/v1/users/${encodeURIComponent(username)}/relationship`,
+  );
+  if (res.status === 401 || res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as Relationship;
+}
+
+export async function sendFriendRequest(username: string): Promise<FriendRequest> {
+  const res = await apiFetch("/v1/friend-requests", {
+    method: "POST",
+    body: JSON.stringify({ username }),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as FriendRequest;
+}
+
+export async function acceptFriendRequest(id: string): Promise<FriendRequest> {
+  return mutateFriendRequest(id, "accept");
+}
+
+export async function declineFriendRequest(id: string): Promise<FriendRequest> {
+  return mutateFriendRequest(id, "decline");
+}
+
+export async function cancelFriendRequest(id: string): Promise<FriendRequest> {
+  return mutateFriendRequest(id, "cancel");
+}
+
+async function mutateFriendRequest(
+  id: string,
+  action: "accept" | "decline" | "cancel",
+): Promise<FriendRequest> {
+  const res = await apiFetch(`/v1/friend-requests/${encodeURIComponent(id)}/${action}`, {
+    method: "POST",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as FriendRequest;
+}
+
+export async function unfriendUser(userId: string): Promise<void> {
+  const res = await apiFetch(`/v1/friends/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+}
+
+export async function fetchMyFriends(cursor?: string): Promise<FriendList> {
+  const query = new URLSearchParams();
+  if (cursor) {
+    query.set("cursor", cursor);
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  const res = await apiFetch(`/v1/friends${suffix}`);
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as FriendList;
+}
+
+export async function fetchFriendRequests(
+  box: "incoming" | "outgoing",
+  cursor?: string,
+): Promise<FriendRequestList> {
+  const query = new URLSearchParams({ box });
+  if (cursor) {
+    query.set("cursor", cursor);
+  }
+  const res = await apiFetch(`/v1/friend-requests?${query.toString()}`);
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as FriendRequestList;
+}
+
+export async function fetchUserFriends(
+  username: string,
+  cursor?: string,
+): Promise<FriendList> {
+  const query = new URLSearchParams();
+  if (cursor) {
+    query.set("cursor", cursor);
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  const res = await apiFetch(
+    `/v1/users/${encodeURIComponent(username)}/friends${suffix}`,
+  );
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as FriendList;
+}
+
+export async function fetchBlocks(cursor?: string): Promise<BlockedList> {
+  const query = new URLSearchParams();
+  if (cursor) {
+    query.set("cursor", cursor);
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  const res = await apiFetch(`/v1/blocks${suffix}`);
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as BlockedList;
+}
+
+export async function blockUser(username: string): Promise<void> {
+  const res = await apiFetch("/v1/blocks", {
+    method: "POST",
+    body: JSON.stringify({ username }),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+}
+
+export async function unblockUser(userId: string): Promise<void> {
+  const res = await apiFetch(`/v1/blocks/${encodeURIComponent(userId)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
 }
