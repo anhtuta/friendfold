@@ -222,18 +222,11 @@ func run() int {
 			return 1
 		}
 	case <-ctx.Done():
-		// Drain in-flight requests instead of closing sockets immediately.
+		// Drain in-flight requests and mail instead of dropping them.
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if err := srv.Shutdown(shutdownCtx); err != nil {
+		if err := shutdown(shutdownCtx, srv, mailer, mailCancel); err != nil {
 			logger.Error("shutdown", slog.String("error", err.Error()))
-			mailCancel()
-			_ = mailer.Shutdown(shutdownCtx)
-			return 1
-		}
-		mailCancel()
-		if err := mailer.Shutdown(shutdownCtx); err != nil {
-			logger.Error("mail shutdown", slog.String("error", err.Error()))
 			return 1
 		}
 	}

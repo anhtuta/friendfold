@@ -1,9 +1,9 @@
 # BUG-05: Shutdown cancels emails that are being sent
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** Medium  
 **Module:** platform  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -17,7 +17,7 @@ The accounts plan says the API "waits for in-flight sends on SIGINT/SIGTERM".
 
 ## How to reproduce
 
-Not confirmed yet. Use a slow sender, enqueue a message, then shut down.
+Use a slow sender, enqueue a message, then shut down.
 
 ## Proposed fix
 
@@ -27,5 +27,5 @@ Not confirmed yet. Use a slow sender, enqueue a message, then shut down.
 
 ## Acceptance criteria
 
-- [ ] A send in progress at shutdown completes if it fits in the budget.
-- [ ] Shutdown still ends on time when a send hangs.
+- [x] A send in progress at shutdown completes if it fits in the budget.
+- [x] Shutdown still ends on time when a send hangs.
