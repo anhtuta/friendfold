@@ -94,8 +94,9 @@ export interface paths {
          *     `friendfold_session` cookie.
          *
          *     Unknown email and wrong password both return 401 `invalid_credentials`
-         *     with the same body (no user enumeration). Rate limited per IP and per
-         *     email hash. Unknown JSON fields are rejected.
+         *     with the same body (no user enumeration). Rate limited per IP, per email
+         *     hash and IP together, and (with a higher limit) per email hash.
+         *     Unknown JSON fields are rejected.
          */
         post: operations["loginUser"];
         delete?: never;

@@ -1,9 +1,9 @@
 # BUG-10: A stranger can keep someone locked out of login
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** Medium  
 **Module:** auth, platform  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -16,7 +16,7 @@ Login attempts are limited per email address as well as per IP. Attempts by anyo
 
 ## How to reproduce
 
-Not confirmed yet. Exceed the per-email limit from one IP, then log in with the correct password from another.
+Exceed the per-email limit from one IP, then log in with the correct password from another.
 
 ## Proposed fix
 
@@ -38,7 +38,7 @@ Do BUG-01 first: both options rely on seeing the visitor's real IP.
 
 ## Acceptance criteria
 
-- [ ] Failed attempts from one IP do not block the owner on another IP.
-- [ ] Repeated guessing against one email is still limited across IPs.
-- [ ] Rejected attempts do not extend the block, and `Retry-After` is accurate.
-- [ ] The limits in [02-accounts.md](../features/02-accounts.md) are updated.
+- [x] Failed attempts from one IP do not block the owner on another IP.
+- [x] Repeated guessing against one email is still limited across IPs.
+- [x] Rejected attempts do not extend the block, and `Retry-After` is accurate.
+- [x] The limits in [02-accounts.md](../features/02-accounts.md) are updated.

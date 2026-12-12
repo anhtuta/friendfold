@@ -11,8 +11,9 @@ import (
 	"github.com/redis/go-redis/v9"
 )
 
-// Lua: drop expired members, add this event, expire the key, return
-// {allowed (1/0), retry_after_seconds}.
+// Lua: drop expired members, then add this event if there is room. Returns
+// {allowed (1/0), retry_after_seconds}. Rejected events are not recorded, so
+// retrying cannot extend a block and retry_after stays accurate.
 var slidingScript = redis.NewScript(`
 local key = KEYS[1]
 local now = tonumber(ARGV[1])
@@ -20,20 +21,13 @@ local window_ms = tonumber(ARGV[2])
 local limit = tonumber(ARGV[3])
 local member = ARGV[4]
 redis.call('ZREMRANGEBYSCORE', key, 0, now - window_ms)
-redis.call('ZADD', key, now, member)
-local count = redis.call('ZCARD', key)
-redis.call('PEXPIRE', key, window_ms)
-if count > limit then
+if redis.call('ZCARD', key) >= limit then
   local oldest = redis.call('ZRANGE', key, 0, 0, 'WITHSCORES')
-  local retry = math.ceil(window_ms / 1000)
-  if oldest[2] then
-    retry = math.ceil((tonumber(oldest[2]) + window_ms - now) / 1000)
-    if retry < 1 then
-      retry = 1
-    end
-  end
-  return {0, retry}
+  local retry = math.ceil((tonumber(oldest[2]) + window_ms - now) / 1000)
+  return {0, math.max(retry, 1)}
 end
+redis.call('ZADD', key, now, member)
+redis.call('PEXPIRE', key, window_ms)
 return {1, 0}
 `)
 
@@ -54,8 +48,8 @@ type Result struct {
 	RetryAfter time.Duration
 }
 
-// Allow records one event at key and returns whether it is inside limit
-// over window. Keys should already include the namespace, e.g.
+// Allow returns whether one more event at key fits inside limit over window,
+// and records it if so. Keys should already include the namespace, e.g.
 // rate:auth:login:ip:203.0.113.9
 func (l *Limiter) Allow(ctx context.Context, key string, limit int, window time.Duration) (Result, error) {
 	if limit <= 0 {

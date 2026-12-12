@@ -23,7 +23,8 @@ const (
 	maxDisplayRunes  = 80
 	registerIPLimit  = 5
 	registerEmailLim = 3
-	loginLimit       = 10
+	loginLimit       = 10  // per IP, and per email and IP together
+	loginEmailLimit  = 100 // per email from anywhere
 	verifyIPLimit    = 20
 	resendLimit      = 3
 	forgotIPLimit    = 5
@@ -141,7 +142,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (SessionUser, 
 // Login authenticates email+password. Unknown email and bad password are the
 // same ErrInvalidCredentials.
 func (s *Service) Login(ctx context.Context, in LoginInput) (SessionUser, error) {
-	if err := s.hitLimit(ctx, "login", in.IP, in.Email, loginLimit, loginLimit); err != nil {
+	if err := s.hitLoginLimits(ctx, in.IP, in.Email); err != nil {
 		return SessionUser{}, err
 	}
 	email, err := normalizeEmail(in.Email)
@@ -439,25 +440,33 @@ func (s *Service) startSession(ctx context.Context, userID int64, userAgent, ip 
 	return sid, nil
 }
 
-func (s *Service) hitLimit(ctx context.Context, action, ip, email string, ipLimit, emailLimit int) error {
-	if s.limiter == nil {
+// hitLoginLimits checks the narrowest limits first. Attempts they reject never
+// reach the per-email count, so one address cannot use that up and lock the
+// owner out.
+func (s *Service) hitLoginLimits(ctx context.Context, ip, email string) error {
+	if err := s.hitLimit(ctx, "login", ip, "", loginLimit, 0); err != nil {
+		return err
+	}
+	if strings.TrimSpace(email) == "" {
 		return nil
 	}
+	hash := emailHash(email)
 	if ip != "" {
-		res, err := s.limiter.Allow(ctx, "rate:auth:"+action+":ip:"+ip, ipLimit, authWindow)
-		if err != nil {
-			s.logger.Error("auth rate limit", slog.String("error", err.Error()), slog.String("action", action))
-		} else if !res.Allowed {
-			return RateLimitError{RetryAfter: res.RetryAfter}
+		if err := s.allow(ctx, "login", "email_ip:"+hash+":"+ip, loginLimit); err != nil {
+			return err
+		}
+	}
+	return s.allow(ctx, "login", "email:"+hash, loginEmailLimit)
+}
+
+func (s *Service) hitLimit(ctx context.Context, action, ip, email string, ipLimit, emailLimit int) error {
+	if ip != "" {
+		if err := s.allow(ctx, action, "ip:"+ip, ipLimit); err != nil {
+			return err
 		}
 	}
 	if strings.TrimSpace(email) != "" {
-		res, err := s.limiter.Allow(ctx, "rate:auth:"+action+":email:"+emailHash(email), emailLimit, authWindow)
-		if err != nil {
-			s.logger.Error("auth rate limit", slog.String("error", err.Error()), slog.String("action", action))
-		} else if !res.Allowed {
-			return RateLimitError{RetryAfter: res.RetryAfter}
-		}
+		return s.allow(ctx, action, "email:"+emailHash(email), emailLimit)
 	}
 	return nil
 }
@@ -466,10 +475,18 @@ func (s *Service) hitLimitUser(ctx context.Context, action, ip string, userID in
 	if err := s.hitLimit(ctx, action, ip, "", limit, 0); err != nil {
 		return err
 	}
-	if s.limiter == nil || userID == 0 {
+	if userID == 0 {
 		return nil
 	}
-	res, err := s.limiter.Allow(ctx, "rate:auth:"+action+":user:"+strconv.FormatInt(userID, 10), limit, authWindow)
+	return s.allow(ctx, action, "user:"+strconv.FormatInt(userID, 10), limit)
+}
+
+// allow counts one attempt. Redis errors are logged and let the request through.
+func (s *Service) allow(ctx context.Context, action, subject string, limit int) error {
+	if s.limiter == nil {
+		return nil
+	}
+	res, err := s.limiter.Allow(ctx, "rate:auth:"+action+":"+subject, limit, authWindow)
 	if err != nil {
 		s.logger.Error("auth rate limit", slog.String("error", err.Error()), slog.String("action", action))
 		return nil

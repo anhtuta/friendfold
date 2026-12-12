@@ -69,3 +69,37 @@ func TestAllowRejectsBadArgs(t *testing.T) {
 		t.Fatal("expected error for window 0")
 	}
 }
+
+func TestRejectedAttemptsDoNotExtendTheBlock(t *testing.T) {
+	t.Parallel()
+	l := testLimiter(t)
+	ctx := context.Background()
+	start := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
+	at := func(offset time.Duration) Result {
+		t.Helper()
+		l.now = func() time.Time { return start.Add(offset) }
+		res, err := l.Allow(ctx, "k", 2, time.Minute)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res
+	}
+	at(0)
+	at(10 * time.Second)
+	for s := 20; s < 60; s += 5 {
+		res := at(time.Duration(s) * time.Second)
+		if res.Allowed {
+			t.Fatalf("allowed at %ds", s)
+		}
+		// The first attempt leaves the window at 60s, whatever happens in between.
+		if want := time.Duration(60-s) * time.Second; res.RetryAfter != want {
+			t.Fatalf("RetryAfter at %ds = %s, want %s", s, res.RetryAfter, want)
+		}
+	}
+	if !at(60 * time.Second).Allowed {
+		t.Fatal("still blocked after the Retry-After it was given")
+	}
+	if at(61 * time.Second).Allowed {
+		t.Fatal("the attempt at 10s should still count")
+	}
+}

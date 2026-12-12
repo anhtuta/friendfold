@@ -15,7 +15,7 @@ BUG-01 to BUG-13 came from a code review in December 2026. Each file says whethe
 | [BUG-07](07-image-orientation-and-transparency.md) | Uploaded photos can appear sideways or with a black background | Medium | profile | Decided | Fixed |
 | [BUG-08](08-image-upload-memory.md) | Simultaneous image uploads can exhaust memory | Medium | profile | Decided | Fixed |
 | [BUG-09](09-network-error-looks-like-logout.md) | A network error looks like being logged out | Medium | web | Decided | Open |
-| [BUG-10](10-login-lockout-by-stranger.md) | A stranger can keep someone locked out of login | Medium | auth, platform | Decided | Open |
+| [BUG-10](10-login-lockout-by-stranger.md) | A stranger can keep someone locked out of login | Medium | auth, platform | Decided | Fixed |
 | [BUG-11](11-session-survives-password-change.md) | An old-password login can survive a password change | Medium | auth | Decided | Open |
 | [BUG-12](12-logged-out-session-returns.md) | A logged-out session can come back | Low | platform | — | Open |
 | [BUG-13](13-unverified-email-squatting.md) | Someone can claim your email address and you cannot get it back | Medium | auth | Decided | Open |
