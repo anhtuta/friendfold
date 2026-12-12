@@ -1,9 +1,9 @@
 # BUG-08: Simultaneous image uploads can exhaust memory
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** Medium  
 **Module:** profile  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -17,7 +17,7 @@ Password hashing has the same kind of cost and is already capped, in [`auth/pass
 
 ## How to reproduce
 
-Not confirmed yet. Upload several maximum-size PNGs in parallel and watch process memory.
+Upload several maximum-size PNGs in parallel and watch process memory.
 
 ## Proposed fix
 
@@ -40,6 +40,6 @@ What should happen when all slots are busy?
 
 ## Acceptance criteria
 
-- [ ] No more than the configured number of images are decoded at once (test).
-- [ ] A cancelled request releases its place.
-- [ ] OpenAPI and the profiles plan describe the busy response.
+- [x] No more than the configured number of images are decoded at once (test).
+- [x] A cancelled request releases its place.
+- [x] OpenAPI and the profiles plan describe the busy response.

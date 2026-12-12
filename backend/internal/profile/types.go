@@ -18,6 +18,7 @@ var (
 	ErrForbidden        = errors.New("profile: forbidden")
 	ErrInvalidImage     = errors.New("profile: invalid image")
 	ErrTooLarge         = errors.New("profile: payload too large")
+	ErrMediaBusy        = errors.New("profile: image processing busy")
 )
 
 const (

@@ -164,6 +164,7 @@ All paths under `/v1`. JSON `camelCase`. IDs are decimal strings. Mutating `/v1/
 | 409 | `username_cooldown` | 14-day rule |
 | 413 | `payload_too_large` | Oversize body / file |
 | 429 | `rate_limited` | Redis window; `Retry-After` |
+| 503 | `media_busy` | Upload only: no image-processing slot became free within 10 s; nothing was saved |
 
 CORS: allow `GET, HEAD, POST, PATCH, DELETE, OPTIONS` from `WEB_ORIGIN` (today POST-only). Credentials stay true.
 
@@ -220,6 +221,8 @@ RustFS in Compose (phase 3, image `rustfs/rustfs:1.0.3`): API **9000**, console 
 `GET /v1/ready` does not ping RustFS or the disk.
 
 ### Processing pipeline (in `internal/profile`, in-request)
+
+Steps 3–6 hold a lot of memory, so each API process runs at most **2** at once. An upload waits up to 10 seconds for a slot, then gets 503 `media_busy`. It stops waiting if the client disconnects.
 
 1. `MaxBytesReader` at 5 MiB (avatar) or 10 MiB (cover) + small multipart overhead; oversize → 413.
 2. Read into a bounded buffer. Sniff `http.DetectContentType` on the first 512 bytes; allow only `image/jpeg`, `image/png`, `image/webp`.

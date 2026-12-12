@@ -1134,6 +1134,16 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description Too many images are being processed; nothing was saved, try again shortly */
+        MediaBusy: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
     };
     parameters: {
         /**
@@ -1537,6 +1547,7 @@ export interface operations {
             403: components["responses"]["OriginMismatch"];
             413: components["responses"]["PayloadTooLarge"];
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["MediaBusy"];
         };
     };
     deleteMyAvatar: {
@@ -1591,6 +1602,7 @@ export interface operations {
             403: components["responses"]["OriginMismatch"];
             413: components["responses"]["PayloadTooLarge"];
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["MediaBusy"];
         };
     };
     deleteMyCover: {

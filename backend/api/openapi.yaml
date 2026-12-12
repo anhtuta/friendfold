@@ -594,6 +594,8 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/MediaBusy"
     delete:
       operationId: deleteMyAvatar
       tags:
@@ -659,6 +661,8 @@ paths:
           $ref: "#/components/responses/PayloadTooLarge"
         "429":
           $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/MediaBusy"
     delete:
       operationId: deleteMyCover
       tags:
@@ -1741,6 +1745,21 @@ components:
                 error:
                   code: payload_too_large
                   message: File is too large
+    MediaBusy:
+      description: Too many images are being processed; nothing was saved, try again shortly
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            busy:
+              value:
+                error:
+                  code: media_busy
+                  message: We are processing a lot of images right now. Try again in a moment
   schemas:
     HealthResponse:
       type: object

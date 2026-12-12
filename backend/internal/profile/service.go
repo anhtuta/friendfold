@@ -57,6 +57,10 @@ type Service struct {
 	blobs      blob.Store
 	ids        idGen
 	now        func() time.Time
+
+	transcode     func(raw []byte, maxLong int) (transcoded, error)
+	transcodeSem  chan struct{}
+	transcodeWait time.Duration
 }
 
 // NewService wires dependencies. rdb, limiter, blocks, and logger may be nil.
@@ -80,6 +84,10 @@ func NewService(repo repo, accounts accounts, blocks blocks, rdb redis.Cmdable, 
 		logger:     logger,
 		publicBase: publicBase,
 		now:        time.Now,
+
+		transcode:     transcodeImage,
+		transcodeSem:  make(chan struct{}, maxTranscodes),
+		transcodeWait: transcodeMaxWait,
 	}
 }
 

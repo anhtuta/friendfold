@@ -250,6 +250,8 @@ func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_image", "Image is not a supported JPEG, PNG, or WebP")
 	case errors.Is(err, ErrTooLarge):
 		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "File is too large")
+	case errors.Is(err, ErrMediaBusy):
+		httpx.WriteError(w, http.StatusServiceUnavailable, "media_busy", "We are processing a lot of images right now. Try again in a moment")
 	default:
 		httpx.WriteInternalError(w, r, err)
 	}
