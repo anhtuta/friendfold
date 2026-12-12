@@ -1,9 +1,9 @@
 # BUG-06: A failed profile save still changes some fields
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** Medium  
 **Module:** profile  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -17,7 +17,7 @@ The name lives in `users` (auth module) and the rest in `profiles`, so a single 
 
 ## How to reproduce
 
-Not confirmed yet. Send a `PATCH /v1/me/profile` with a new name and a username that is already taken, then read the profile.
+Send a `PATCH /v1/me/profile` with a new name and a username that is already taken, then read the profile.
 
 ## Proposed fix
 
@@ -29,6 +29,6 @@ A database outage between writes could still save part of the change. That is ac
 
 ## Acceptance criteria
 
-- [ ] A taken, reserved, invalid or cooling-down username leaves name and bio unchanged.
-- [ ] An invalid bio leaves the name unchanged.
-- [ ] The cache is cleared after a partial write.
+- [x] A taken, reserved, invalid or cooling-down username leaves name and bio unchanged.
+- [x] An invalid bio leaves the name unchanged.
+- [x] The cache is cleared after a partial write.
