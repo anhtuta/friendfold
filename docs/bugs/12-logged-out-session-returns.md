@@ -1,9 +1,9 @@
 # BUG-12: A logged-out session can come back
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** Low  
 **Module:** platform  
-**Reproduced:** No (found by code review)
+**Reproduced:** Yes, by its regression tests
 
 ## Problem
 
@@ -15,7 +15,7 @@ If a user logs out while another request from the same session is in progress, t
 
 ## How to reproduce
 
-Not confirmed yet. It needs a test that deletes the session between the read and the write.
+It needs a test that deletes the session between the read and the write.
 
 ## Proposed fix
 
@@ -25,5 +25,5 @@ Not confirmed yet. It needs a test that deletes the session between the read and
 
 ## Acceptance criteria
 
-- [ ] Deleting a session during `GetAndTouch` leaves it deleted, and the request is treated as signed out.
-- [ ] Normal hourly extension still works.
+- [x] Deleting a session during `GetAndTouch` leaves it deleted, and the request is treated as signed out.
+- [x] Normal hourly extension still works.

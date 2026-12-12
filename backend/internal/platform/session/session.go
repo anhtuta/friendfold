@@ -73,8 +73,12 @@ func (s *Store) CreateAt(ctx context.Context, rec Record, gen int64) (string, er
 	rec.TouchedAt = now
 	rec.UserAgent = truncate(rec.UserAgent, maxUserAgent)
 	rec.Generation = gen
-	if err := s.set(ctx, id, rec, TTL); err != nil {
+	body, err := encode(rec)
+	if err != nil {
 		return "", err
+	}
+	if err := s.rdb.Set(ctx, keyPrefix+id, body, TTL).Err(); err != nil {
+		return "", fmt.Errorf("session set: %w", err)
 	}
 	return id, nil
 }
@@ -117,8 +121,17 @@ func (s *Store) GetAndTouch(ctx context.Context, id string) (Record, error) {
 		return rec, nil
 	}
 	rec.TouchedAt = now
-	if err := s.set(ctx, id, rec, TTL); err != nil {
+	body, err := encode(rec)
+	if err != nil {
 		return Record{}, err
+	}
+	// Only if the key still exists: a logout since the read must stay a logout.
+	found, err := s.rdb.SetXX(ctx, keyPrefix+id, body, TTL).Result()
+	if err != nil {
+		return Record{}, fmt.Errorf("session touch: %w", err)
+	}
+	if !found {
+		return Record{}, ErrNotFound
 	}
 	return rec, nil
 }
@@ -161,15 +174,12 @@ func genKey(userID int64) string {
 	return genPrefix + strconv.FormatInt(userID, 10)
 }
 
-func (s *Store) set(ctx context.Context, id string, rec Record, ttl time.Duration) error {
+func encode(rec Record) ([]byte, error) {
 	body, err := json.Marshal(rec)
 	if err != nil {
-		return fmt.Errorf("session encode: %w", err)
+		return nil, fmt.Errorf("session encode: %w", err)
 	}
-	if err := s.rdb.Set(ctx, keyPrefix+id, body, ttl).Err(); err != nil {
-		return fmt.Errorf("session set: %w", err)
-	}
-	return nil
+	return body, nil
 }
 
 func newID() (string, error) {
