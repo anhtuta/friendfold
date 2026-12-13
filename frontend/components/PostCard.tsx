@@ -2,9 +2,10 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { Post } from "@/lib/api/client";
-import { postEditedLabel } from "@/lib/copy";
+import { photoByAlt, postEditedLabel } from "@/lib/copy";
 
 import { Avatar } from "./Avatar";
+import { PostPhotos } from "./PostPhotos";
 import { PostTime } from "./PostTime";
 import { PrivacyIcon } from "./PrivacyIcon";
 
@@ -57,6 +58,10 @@ export function PostCard({ post, menu, children }: PostCardProps) {
           {post.body}
         </p>
       ) : null)}
+      <PostPhotos
+        photos={post.photos}
+        alt={post.body.trim() !== "" ? post.body : photoByAlt(author.displayName)}
+      />
     </article>
   );
 }
