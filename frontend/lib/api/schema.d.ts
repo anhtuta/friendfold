@@ -690,6 +690,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a post
+         * @description Creates a text post by the caller. `body` is plain text, at most 5000
+         *     Unicode code points after trimming; line breaks and tabs are allowed,
+         *     other control characters are rejected, and CRLF is stored as LF. An
+         *     empty body is rejected. `privacy` defaults to `friends`.
+         *
+         *     The caller must have a username (409 `username_required`). An
+         *     unverified email is allowed. Rate limited per user: 10 per hour and
+         *     50 per day; invalid requests do not count. Origin must match
+         *     `WEB_ORIGIN`. Unknown JSON fields are rejected.
+         */
+        post: operations["createPost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/posts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get one post
+         * @description Returns a post the viewer may see. Session cookie is optional.
+         *
+         *     `public` posts are visible to everyone, `friends` posts to the author
+         *     and their friends, and `onlyMe` posts to the author only. A blocked
+         *     pair (either direction) sees nothing of each other.
+         *
+         *     A missing, deleted, or hidden post returns 404 `not_found` with the
+         *     same body in every case. Rate limited per user, or per IP when
+         *     signed out.
+         */
+        get: operations["getPost"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a post
+         * @description The author deletes the post. It returns 404 from then on. Anyone
+         *     other than the author, and any missing or already deleted post, gets
+         *     404 `not_found`. Rate limited per user (shared with edits). Origin
+         *     must match `WEB_ORIGIN`.
+         */
+        delete: operations["deletePost"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a post
+         * @description The author changes `body`, `privacy`, or both. At least one field is
+         *     required. `editedAt` is set only when the stored body changes; a
+         *     privacy-only change leaves it as it was. The body follows the same
+         *     rules as create and cannot become empty.
+         *
+         *     Anyone other than the author, and any missing or deleted post, gets
+         *     404 `not_found`. Rate limited per user (edits and deletes share 60 per
+         *     15 minutes). Origin must match `WEB_ORIGIN`. Unknown JSON fields are
+         *     rejected.
+         */
+        patch: operations["updatePost"];
+        trace?: never;
+    };
+    "/v1/users/{username}/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Posts on a profile
+         * @description Cursor-paginated posts by `{username}` that the viewer may see,
+         *     newest first. Session cookie is optional; visibility follows the same
+         *     rules as `GET /v1/posts/{id}`.
+         *
+         *     Unknown usernames, deleted accounts, and blocked-either-way pairs
+         *     return 404 `not_found`. Default `limit` 20, maximum 50. `nextCursor`
+         *     is null on the last page. Rate limited per user, or per IP when
+         *     signed out.
+         */
+        get: operations["listUserPosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/media/{key}": {
         parameters: {
             query?: never;
@@ -923,6 +1025,44 @@ export interface components {
             items: components["schemas"]["BlockedUser"][];
             nextCursor: string | null;
         };
+        /**
+         * @description `public`: everyone. `friends`: the author and their friends.
+         *     `onlyMe`: the author only.
+         * @enum {string}
+         */
+        PostPrivacy: "public" | "friends" | "onlyMe";
+        /**
+         * @description Plain text. At most 5000 Unicode code points after trimming (the
+         *     server counts code points; `maxLength` here is a byte-safe upper
+         *     bound). Line breaks and tabs are allowed; other control characters
+         *     are rejected.
+         */
+        PostBody: string;
+        Post: {
+            id: components["schemas"]["SnowflakeId"];
+            author: components["schemas"]["FriendUser"];
+            body: string;
+            privacy: components["schemas"]["PostPrivacy"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Set when the body last changed. Privacy changes do not set it.
+             */
+            editedAt: string | null;
+        };
+        PostList: {
+            items: components["schemas"]["Post"][];
+            nextCursor: string | null;
+        };
+        CreatePostRequest: {
+            body: components["schemas"]["PostBody"];
+            privacy?: components["schemas"]["PostPrivacy"];
+        };
+        PatchPostRequest: {
+            body?: components["schemas"]["PostBody"];
+            privacy?: components["schemas"]["PostPrivacy"];
+        };
     };
     responses: {
         /** @description Application error using the shared envelope */
@@ -1150,6 +1290,30 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /**
+         * @description The post is missing, deleted, or hidden from the viewer, the caller
+         *     is not the author (edit and delete), or the user is unknown or
+         *     blocked either way. Same body in every case (no existence leak).
+         */
+        PostNotFound: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description The caller must choose a username before posting */
+        PostUsernameRequired: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
     };
     parameters: {
         /**
@@ -1167,6 +1331,11 @@ export interface components {
          * @example 193848201234567891
          */
         FriendRequestIdPath: components["schemas"]["SnowflakeId"];
+        /**
+         * @description Decimal Snowflake post id.
+         * @example 193848201234567893
+         */
+        PostIdPath: components["schemas"]["SnowflakeId"];
         /** @description Opaque cursor from the previous page's `nextCursor`. */
         Cursor: string;
         /** @description Page size. Default 20, maximum 50. */
@@ -2040,6 +2209,165 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["OriginMismatch"];
             404: components["responses"]["FriendNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    createPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostRequest"];
+            };
+        };
+        responses: {
+            /** @description Post created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            409: components["responses"]["PostUsernameRequired"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getPost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake post id.
+                 * @example 193848201234567893
+                 */
+                id: components["parameters"]["PostIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Post */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            404: components["responses"]["PostNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    deletePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake post id.
+                 * @example 193848201234567893
+                 */
+                id: components["parameters"]["PostIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Post deleted */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["PostNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    updatePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake post id.
+                 * @example 193848201234567893
+                 */
+                id: components["parameters"]["PostIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchPostRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated post */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Post"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["PostNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listUserPosts: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page's `nextCursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 50. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description 3–20 characters `[A-Za-z0-9_]`. Stored and compared lowercase.
+                 * @example minh
+                 */
+                username: components["parameters"]["UsernamePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Posts page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            404: components["responses"]["PostNotFound"];
             429: components["responses"]["RateLimited"];
         };
     };

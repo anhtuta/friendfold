@@ -16,8 +16,8 @@ info:
     with `cookieAuth` (cookie `friendfold_session`).
 
     Mutating `/v1/auth/*`, `/v1/me/profile*`, `/v1/friend-requests*`,
-    `/v1/friends*`, and `/v1/blocks*` requests must send `Origin` matching
-    `WEB_ORIGIN`. Login and register send credentials in the JSON body, then
+    `/v1/friends*`, `/v1/blocks*`, and `/v1/posts*` requests must send
+    `Origin` matching `WEB_ORIGIN`. Login and register send credentials in the JSON body, then
     set the session cookie. Logout and other cookie-authenticated writes also
     require Origin.
 
@@ -35,6 +35,8 @@ tags:
     description: Username, display name, bio, avatar, and cover. Public profiles and own-profile edits.
   - name: friend
     description: Friend requests, friendships, relationship status, and blocks.
+  - name: post
+    description: Text posts with privacy, edits, deletes, permalinks, and profile timelines.
 security: []
 paths:
   /v1/health:
@@ -1280,6 +1282,232 @@ paths:
           $ref: "#/components/responses/FriendNotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /v1/posts:
+    post:
+      operationId: createPost
+      tags:
+        - post
+      summary: Create a post
+      description: |
+        Creates a text post by the caller. `body` is plain text, at most 5000
+        Unicode code points after trimming; line breaks and tabs are allowed,
+        other control characters are rejected, and CRLF is stored as LF. An
+        empty body is rejected. `privacy` defaults to `friends`.
+
+        The caller must have a username (409 `username_required`). An
+        unverified email is allowed. Rate limited per user: 10 per hour and
+        50 per day; invalid requests do not count. Origin must match
+        `WEB_ORIGIN`. Unknown JSON fields are rejected.
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreatePostRequest"
+            examples:
+              friends:
+                value:
+                  body: Coffee with Lan this morning.
+                  privacy: friends
+      responses:
+        "201":
+          description: Post created
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+              examples:
+                created:
+                  $ref: "#/components/examples/PostFriends"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "409":
+          $ref: "#/components/responses/PostUsernameRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/posts/{id}:
+    get:
+      operationId: getPost
+      tags:
+        - post
+      summary: Get one post
+      description: |
+        Returns a post the viewer may see. Session cookie is optional.
+
+        `public` posts are visible to everyone, `friends` posts to the author
+        and their friends, and `onlyMe` posts to the author only. A blocked
+        pair (either direction) sees nothing of each other.
+
+        A missing, deleted, or hidden post returns 404 `not_found` with the
+        same body in every case. Rate limited per user, or per IP when
+        signed out.
+      security:
+        - {}
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostIdPath"
+      responses:
+        "200":
+          description: Post
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+              examples:
+                post:
+                  $ref: "#/components/examples/PostFriends"
+        "404":
+          $ref: "#/components/responses/PostNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    patch:
+      operationId: updatePost
+      tags:
+        - post
+      summary: Edit a post
+      description: |
+        The author changes `body`, `privacy`, or both. At least one field is
+        required. `editedAt` is set only when the stored body changes; a
+        privacy-only change leaves it as it was. The body follows the same
+        rules as create and cannot become empty.
+
+        Anyone other than the author, and any missing or deleted post, gets
+        404 `not_found`. Rate limited per user (edits and deletes share 60 per
+        15 minutes). Origin must match `WEB_ORIGIN`. Unknown JSON fields are
+        rejected.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchPostRequest"
+            examples:
+              privacy:
+                value:
+                  privacy: public
+              body:
+                value:
+                  body: Coffee with Lan this morning!
+      responses:
+        "200":
+          description: Updated post
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Post"
+              examples:
+                edited:
+                  $ref: "#/components/examples/PostEdited"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/PostNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    delete:
+      operationId: deletePost
+      tags:
+        - post
+      summary: Delete a post
+      description: |
+        The author deletes the post. It returns 404 from then on. Anyone
+        other than the author, and any missing or already deleted post, gets
+        404 `not_found`. Rate limited per user (shared with edits). Origin
+        must match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostIdPath"
+      responses:
+        "204":
+          description: Post deleted
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/PostNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/users/{username}/posts:
+    get:
+      operationId: listUserPosts
+      tags:
+        - post
+      summary: Posts on a profile
+      description: |
+        Cursor-paginated posts by `{username}` that the viewer may see,
+        newest first. Session cookie is optional; visibility follows the same
+        rules as `GET /v1/posts/{id}`.
+
+        Unknown usernames, deleted accounts, and blocked-either-way pairs
+        return 404 `not_found`. Default `limit` 20, maximum 50. `nextCursor`
+        is null on the last page. Rate limited per user, or per IP when
+        signed out.
+      security:
+        - {}
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/UsernamePath"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Posts page
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostList"
+              examples:
+                page:
+                  value:
+                    items:
+                      - id: "193848201234567893"
+                        author:
+                          id: "193848201234567890"
+                          username: minh
+                          displayName: Minh
+                          avatarUrl: null
+                        body: Coffee with Lan this morning.
+                        privacy: friends
+                        createdAt: "2026-12-13T08:00:00Z"
+                        editedAt: null
+                    nextCursor: null
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/PostNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /v1/media/{key}:
     get:
       operationId: getMediaObject
@@ -1326,6 +1554,31 @@ paths:
         "404":
           $ref: "#/components/responses/ProfileNotFound"
 components:
+  examples:
+    PostFriends:
+      value:
+        id: "193848201234567893"
+        author:
+          id: "193848201234567890"
+          username: minh
+          displayName: Minh
+          avatarUrl: null
+        body: Coffee with Lan this morning.
+        privacy: friends
+        createdAt: "2026-12-13T08:00:00Z"
+        editedAt: null
+    PostEdited:
+      value:
+        id: "193848201234567893"
+        author:
+          id: "193848201234567890"
+          username: minh
+          displayName: Minh
+          avatarUrl: null
+        body: Coffee with Lan this morning!
+        privacy: friends
+        createdAt: "2026-12-13T08:00:00Z"
+        editedAt: "2026-12-13T08:05:00Z"
   parameters:
     UsernamePath:
       name: username
@@ -1352,6 +1605,14 @@ components:
       schema:
         $ref: "#/components/schemas/SnowflakeId"
       example: "193848201234567891"
+    PostIdPath:
+      name: id
+      in: path
+      required: true
+      description: Decimal Snowflake post id.
+      schema:
+        $ref: "#/components/schemas/SnowflakeId"
+      example: "193848201234567893"
     Cursor:
       name: cursor
       in: query
@@ -1766,6 +2027,39 @@ components:
                 error:
                   code: media_busy
                   message: We are processing a lot of images right now. Try again in a moment
+    PostNotFound:
+      description: |
+        The post is missing, deleted, or hidden from the viewer, the caller
+        is not the author (edit and delete), or the user is unknown or
+        blocked either way. Same body in every case (no existence leak).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            missing:
+              value:
+                error:
+                  code: not_found
+                  message: Resource not found
+    PostUsernameRequired:
+      description: The caller must choose a username before posting
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            usernameRequired:
+              value:
+                error:
+                  code: username_required
+                  message: Choose a username before posting
   schemas:
     HealthResponse:
       type: object
@@ -2278,3 +2572,85 @@ components:
             - string
             - "null"
           maxLength: 256
+    PostPrivacy:
+      type: string
+      enum:
+        - public
+        - friends
+        - onlyMe
+      description: |
+        `public`: everyone. `friends`: the author and their friends.
+        `onlyMe`: the author only.
+    PostBody:
+      type: string
+      maxLength: 20000
+      description: |
+        Plain text. At most 5000 Unicode code points after trimming (the
+        server counts code points; `maxLength` here is a byte-safe upper
+        bound). Line breaks and tabs are allowed; other control characters
+        are rejected.
+    Post:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - author
+        - body
+        - privacy
+        - createdAt
+        - editedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/SnowflakeId"
+        author:
+          $ref: "#/components/schemas/FriendUser"
+        body:
+          type: string
+          maxLength: 20000
+        privacy:
+          $ref: "#/components/schemas/PostPrivacy"
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Set when the body last changed. Privacy changes do not set it.
+    PostList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Post"
+        nextCursor:
+          type:
+            - string
+            - "null"
+          maxLength: 256
+    CreatePostRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body
+      properties:
+        body:
+          $ref: "#/components/schemas/PostBody"
+        privacy:
+          $ref: "#/components/schemas/PostPrivacy"
+    PatchPostRequest:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        body:
+          $ref: "#/components/schemas/PostBody"
+        privacy:
+          $ref: "#/components/schemas/PostPrivacy"
