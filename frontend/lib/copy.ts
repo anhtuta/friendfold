@@ -121,7 +121,29 @@ export const currentPasswordLabel = "Current password";
 
 export const profileNavLabel = "Profile";
 
-export const profilePostsEmpty = "Posts will show up here.";
+export const profilePostsEmpty = "No posts yet.";
+
+export const postsHeading = "Posts";
+
+export const postsLoadError = "Could not load posts.";
+
+export const postEditedLabel = "Edited";
+
+export const postPrivacyLabels = {
+  public: "Public",
+  friends: "Friends",
+  onlyMe: "Only me",
+} as const;
+
+export const postNotFoundHeading = "Post not found";
+
+export const postNotFoundBody =
+  "This post does not exist, or you can't see it.";
+
+export const postRateLimitedHeading = "Too many posts opened";
+
+export const postRateLimitedBody =
+  "You have opened a lot of posts. Try again in a few minutes.";
 
 export const profileNotFoundHeading = "Profile not found";
 

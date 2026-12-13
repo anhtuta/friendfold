@@ -1,6 +1,6 @@
 # Feature 05: Posts
 
-**Status:** In progress (phase 3)  
+**Status:** In progress (phase 4)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -300,7 +300,7 @@ Acceptance:
 
 ### Phase 4 — Post card, permalink and profile timeline
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
