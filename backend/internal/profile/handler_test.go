@@ -16,6 +16,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	httpx "github.com/anhtuta/friendfold/backend/internal/platform/http"
+	"github.com/anhtuta/friendfold/backend/internal/platform/imaging"
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
 )
 
@@ -158,7 +159,7 @@ func TestHandlerUsernameCooldownHTTP(t *testing.T) {
 func testMediaHandler(t *testing.T) (http.Handler, *session.Store, *memAccounts) {
 	t.Helper()
 	svc, _, acct, _ := testProfileService(t)
-	svc.WithMedia(newMemBlob(), &seqIDs{})
+	svc.WithMedia(newMemBlob(), &seqIDs{}, imaging.NewProcessor(imaging.DefaultSlots, imaging.DefaultWait))
 	sess := session.NewStore(svc.cache.rdb)
 	h := NewHandler(svc, sess, "http://localhost:3000")
 	r := chi.NewRouter()

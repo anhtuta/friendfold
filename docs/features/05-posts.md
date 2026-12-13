@@ -1,6 +1,6 @@
 # Feature 05: Posts
 
-**Status:** In progress (phase 5)  
+**Status:** In progress (phase 6)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -329,7 +329,7 @@ Acceptance:
 
 ### Phase 6 — Move image processing to `platform`
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -337,8 +337,8 @@ Work:
 
 Acceptance:
 
-- [ ] Existing avatar and cover tests pass, including orientation, transparency and `media_busy`.
-- [ ] One shared limit covers every caller.
+- [x] Existing avatar and cover tests pass, including orientation, transparency and `media_busy`.
+- [x] One shared limit covers every caller.
 
 ### Phase 7 — Photo contract and migration
 
