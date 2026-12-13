@@ -19,6 +19,21 @@ type Post struct {
 	DeletedAt pgtype.Timestamptz
 }
 
+type PostMedia struct {
+	ID         int64
+	AuthorID   int64
+	PostID     pgtype.Int8
+	SortOrder  pgtype.Int4
+	FeedKey    string
+	FeedWidth  int32
+	FeedHeight int32
+	FullKey    string
+	FullWidth  int32
+	FullHeight int32
+	Bytes      int32
+	CreatedAt  pgtype.Timestamptz
+}
+
 type User struct {
 	ID              int64
 	Email           string

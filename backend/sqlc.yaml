@@ -50,9 +50,13 @@ sql:
     schema:
       - db/migrations/00002_users.sql
       - db/migrations/00006_posts.sql
+      - db/migrations/00007_post_media.sql
     gen:
       go:
         package: sqlc
         out: internal/post/sqlc
         sql_package: pgx/v5
         emit_empty_slices: true
+        # Keep the model named PostMedia, not PostMedium.
+        inflection_exclude_table_names:
+          - post_media
