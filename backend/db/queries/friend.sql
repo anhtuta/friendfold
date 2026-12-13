@@ -23,10 +23,11 @@ WHERE from_user_id = $1
   AND to_user_id = $2
   AND status = 'pending';
 
--- name: UpdateFriendRequestStatus :one
+-- name: RespondToPendingRequest :one
 UPDATE friend_requests
 SET status = $2, responded_at = $3
 WHERE id = $1
+  AND status = 'pending'
 RETURNING id, from_user_id, to_user_id, status, created_at, responded_at;
 
 -- name: CancelPendingBetween :exec

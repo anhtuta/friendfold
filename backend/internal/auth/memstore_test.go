@@ -145,6 +145,7 @@ func (m *memStore) ConsumeResetAndSetPassword(_ context.Context, hash []byte, pa
 			return 0, ErrInvalidResetToken
 		}
 		u.PasswordHash = passwordHash
+		u.EmailVerified = true
 		m.byID[u.ID] = u
 		m.byEmail[u.Email] = u
 		return t.UserID, nil
@@ -152,14 +153,14 @@ func (m *memStore) ConsumeResetAndSetPassword(_ context.Context, hash []byte, pa
 	return 0, ErrInvalidResetToken
 }
 
-func (m *memStore) UpdatePasswordHash(_ context.Context, userID int64, passwordHash string, now time.Time) error {
+func (m *memStore) ReplacePasswordHash(_ context.Context, userID int64, oldHash, newHash string, now time.Time) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	u, ok := m.byID[userID]
-	if !ok {
+	if !ok || u.PasswordHash != oldHash {
 		return ErrNotFound
 	}
-	u.PasswordHash = passwordHash
+	u.PasswordHash = newHash
 	_ = now
 	m.byID[u.ID] = u
 	m.byEmail[u.Email] = u

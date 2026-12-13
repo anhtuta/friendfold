@@ -242,3 +242,38 @@ func fakeSMTPSession(conn net.Conn) string {
 		}
 	}
 }
+
+func TestSMTPSendRequiresStartTLS(t *testing.T) {
+	t.Parallel()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	got := make(chan string, 1)
+	go func() {
+		conn, err := ln.Accept()
+		if err != nil {
+			got <- ""
+			return
+		}
+		defer conn.Close()
+		got <- fakeSMTPSession(conn) // does not advertise STARTTLS
+	}()
+
+	host, portStr, _ := net.SplitHostPort(ln.Addr().String())
+	port, _ := strconv.Atoi(portStr)
+	s := &SMTP{Host: host, Port: port, From: "friendfold@localhost", StartTLS: true}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	err = s.Send(ctx, Message{To: "minh@example.com", Subject: "Reset", Body: "example-reset-token"})
+	if err == nil {
+		t.Error("Send succeeded without TLS")
+	}
+	session := <-got
+	for _, leaked := range []string{"MAIL FROM", "minh@example.com", "example-reset-token"} {
+		if strings.Contains(session, leaked) {
+			t.Errorf("sent %q in plaintext", leaked)
+		}
+	}
+}

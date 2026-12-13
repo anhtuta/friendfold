@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 
@@ -20,8 +21,14 @@ import {
 export type AuthState = {
   user: User | null;
   profile: MeProfile | null;
+  /** Whether we know if the user is signed in. Pages must not redirect before. */
   ready: boolean;
+  /** The last attempt to find out failed. `refresh` tries again. */
+  connectionFailed: boolean;
+  /** The user is known, but their profile could not be loaded. */
+  profileFailed: boolean;
   refresh: () => Promise<void>;
+  /** Rejects, and keeps the user signed in, if the server did not confirm it. */
   logout: () => Promise<void>;
 };
 
@@ -39,74 +46,85 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<MeProfile | null>(null);
   const [ready, setReady] = useState(false);
+  const [connectionFailed, setConnectionFailed] = useState(false);
+  const [profileFailed, setProfileFailed] = useState(false);
+  // Only the newest load or logout may change the state.
+  const latest = useRef(0);
+  const signedIn = useRef(false);
+
+  const apply = useCallback((nextUser: User | null) => {
+    signedIn.current = nextUser !== null;
+    setUser(nextUser);
+    setProfile((prev) => (prev?.id === nextUser?.id ? prev : null));
+    setProfileFailed(false);
+    setConnectionFailed(false);
+    setReady(true);
+  }, []);
 
   const refresh = useCallback(async () => {
+    const run = ++latest.current;
+    let nextUser: User | null;
     try {
-      const next = await fetchCurrentUser();
-      setUser(next);
-      if (!next) {
-        setProfile(null);
+      nextUser = await fetchCurrentUser();
+    } catch {
+      // Not a 401, so this says nothing about being signed out. Keep a user we
+      // already know; otherwise we cannot tell.
+      if (run === latest.current && !signedIn.current) {
+        setReady(false);
+        setConnectionFailed(true);
+      }
+      return;
+    }
+    if (run !== latest.current) {
+      return;
+    }
+    apply(nextUser);
+    if (!nextUser) {
+      return;
+    }
+    try {
+      const nextProfile = await fetchMyProfile();
+      if (run !== latest.current) {
         return;
       }
-      try {
-        setProfile(await fetchMyProfile());
-      } catch {
-        setProfile(null);
+      if (nextProfile) {
+        setProfile(nextProfile);
+      } else {
+        apply(null); // the session ended in between
       }
     } catch {
-      setUser(null);
-      setProfile(null);
+      if (run === latest.current) {
+        setProfileFailed(true);
+      }
     }
-  }, []);
+  }, [apply]);
 
   const logout = useCallback(async () => {
-    await apiFetch("/v1/auth/logout", { method: "POST" });
-    setUser(null);
-    setProfile(null);
-  }, []);
+    const res = await apiFetch("/v1/auth/logout", { method: "POST" });
+    if (!res.ok && res.status !== 401) {
+      throw new Error("logout failed");
+    }
+    latest.current++;
+    apply(null);
+  }, [apply]);
 
   useEffect(() => {
-    let cancelled = false;
     (async () => {
-      try {
-        const next = await fetchCurrentUser();
-        if (cancelled) {
-          return;
-        }
-        setUser(next);
-        if (!next) {
-          setProfile(null);
-          return;
-        }
-        try {
-          const me = await fetchMyProfile();
-          if (!cancelled) {
-            setProfile(me);
-          }
-        } catch {
-          if (!cancelled) {
-            setProfile(null);
-          }
-        }
-      } catch {
-        if (!cancelled) {
-          setUser(null);
-          setProfile(null);
-        }
-      } finally {
-        if (!cancelled) {
-          setReady(true);
-        }
-      }
+      await refresh();
     })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  }, [refresh]);
 
   const value = useMemo(
-    () => ({ user, profile, ready, refresh, logout }),
-    [user, profile, ready, refresh, logout],
+    () => ({
+      user,
+      profile,
+      ready,
+      connectionFailed,
+      profileFailed,
+      refresh,
+      logout,
+    }),
+    [user, profile, ready, connectionFailed, profileFailed, refresh, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

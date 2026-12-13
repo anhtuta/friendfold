@@ -337,15 +337,16 @@ func TestForgotResetChangeRoundTrip(t *testing.T) {
 		"termsAccepted":true
 	}`, nil)
 	cookie := sessionCookie(t, reg)
+	verifyToken := tokenFromMail(t, mailer.last())
 	unknown := doJSON(t, h, http.MethodPost, "/v1/auth/password/forgot", `{"email":"nobody@example.com"}`, nil)
 	if unknown.Code != http.StatusAccepted || unknown.Body.Len() != 0 {
 		t.Fatalf("unknown forgot: %d %q", unknown.Code, unknown.Body.String())
 	}
 	unverified := doJSON(t, h, http.MethodPost, "/v1/auth/password/forgot", `{"email":"minh@example.com"}`, nil)
-	if unverified.Code != http.StatusAccepted {
+	if unverified.Code != http.StatusAccepted || unverified.Body.Len() != 0 {
 		t.Fatalf("unverified forgot: %d %s", unverified.Code, unverified.Body.String())
 	}
-	verify := doJSON(t, h, http.MethodPost, "/v1/auth/verify-email", `{"token":"`+tokenFromMail(t, mailer.last())+`"}`, nil)
+	verify := doJSON(t, h, http.MethodPost, "/v1/auth/verify-email", `{"token":"`+verifyToken+`"}`, nil)
 	if verify.Code != http.StatusNoContent {
 		t.Fatalf("verify: %d %s", verify.Code, verify.Body.String())
 	}

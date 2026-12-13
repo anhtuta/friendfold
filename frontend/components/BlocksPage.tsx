@@ -6,7 +6,6 @@ import { useCallback, useEffect, useState } from "react";
 
 import { fetchBlocks, unblockUser, type BlockedUser } from "@/lib/api/client";
 import {
-  authLoadingLabel,
   blocksEmpty,
   blocksHeading,
   genericAuthError,
@@ -14,6 +13,7 @@ import {
   unblockLabel,
 } from "@/lib/copy";
 
+import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 
@@ -79,7 +79,7 @@ export function BlocksPage() {
   if (!ready || !user) {
     return (
       <main className="mx-auto max-w-xl px-6 py-16">
-        <p className="text-sm text-muted">{authLoadingLabel}</p>
+        <AuthPending />
       </main>
     );
   }

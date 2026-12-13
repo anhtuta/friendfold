@@ -20,14 +20,36 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: friendfold
+          POSTGRES_PASSWORD: friendfold
+          POSTGRES_DB: friendfold
+        ports:
+          - "5432:5432"
+        options: >-
+          --health-cmd "pg_isready -U friendfold -d friendfold"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 20
     env:
       CGO_ENABLED: "0"
+      # Throwaway CI database. Each store test creates its own database on it.
+      TEST_DATABASE_URL: postgres://friendfold:friendfold@127.0.0.1:5432/friendfold?sslmode=disable
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version: "1.24.x"
           cache-dependency-path: backend/go.sum
+      - name: migrations up, down, up
+        run: |
+          goose() { go run github.com/pressly/goose/v3/cmd/goose@v3.24.3 -dir db/migrations postgres "$TEST_DATABASE_URL" "$@"; }
+          goose up
+          goose down-to 0
+          goose up
       - name: go test
         run: go test ./...
       - name: go build

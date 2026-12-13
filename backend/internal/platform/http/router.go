@@ -5,7 +5,6 @@ import (
 	"log/slog"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/config"
 )
@@ -14,9 +13,10 @@ import (
 // additional routes on the returned mux in cmd/api.
 func NewRouter(cfg config.Config, logger *slog.Logger, ready ReadyDeps) *chi.Mux {
 	r := chi.NewRouter()
-	r.Use(middleware.Recoverer)
 	r.Use(RequestID)
+	r.Use(TrustProxies(cfg.TrustedProxies))
 	r.Use(AccessLog(logger))
+	r.Use(Recover)
 	r.Use(CORS(cfg.WebOrigin))
 
 	r.Get("/v1/health", Health)

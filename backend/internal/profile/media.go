@@ -8,8 +8,16 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
+	"time"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/blob"
+)
+
+const (
+	// One decoded image can need about 320 MB (40M pixels, 16-bit), so only a
+	// few may be in memory at once.
+	maxTranscodes    = 2
+	transcodeMaxWait = 10 * time.Second
 )
 
 // UploadImage transcodes file bytes and stores them as the owner's avatar or cover.
@@ -41,7 +49,7 @@ func (s *Service) UploadImage(ctx context.Context, userID int64, ip, kind string
 		return Me{}, err
 	}
 
-	tc, err := transcodeImage(raw, maxLong)
+	tc, err := s.transcodeBounded(ctx, raw, maxLong)
 	if err != nil {
 		return Me{}, err
 	}
@@ -153,6 +161,22 @@ func (s *Service) OpenObject(ctx context.Context, key string) (io.ReadCloser, st
 		return nil, "", fmt.Errorf("profile media get: %w", err)
 	}
 	return rc, ct, nil
+}
+
+// transcodeBounded waits for a free slot, then transcodes. It returns
+// ErrMediaBusy when none frees up in time, and stops waiting if ctx ends.
+func (s *Service) transcodeBounded(ctx context.Context, raw []byte, maxLong int) (transcoded, error) {
+	timer := time.NewTimer(s.transcodeWait)
+	defer timer.Stop()
+	select {
+	case s.transcodeSem <- struct{}{}:
+	case <-ctx.Done():
+		return transcoded{}, fmt.Errorf("profile transcode wait: %w", ctx.Err())
+	case <-timer.C:
+		return transcoded{}, ErrMediaBusy
+	}
+	defer func() { <-s.transcodeSem }()
+	return s.transcode(raw, maxLong)
 }
 
 func kindLimits(kind string) (maxLong, maxBytes, limit int) {

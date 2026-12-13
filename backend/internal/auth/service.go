@@ -23,7 +23,8 @@ const (
 	maxDisplayRunes  = 80
 	registerIPLimit  = 5
 	registerEmailLim = 3
-	loginLimit       = 10
+	loginLimit       = 10  // per IP, and per email and IP together
+	loginEmailLimit  = 100 // per email from anywhere
 	verifyIPLimit    = 20
 	resendLimit      = 3
 	forgotIPLimit    = 5
@@ -31,6 +32,10 @@ const (
 	resetIPLimit     = 20
 	changeLimit      = 5
 	authWindow       = 15 * time.Minute
+
+	revokeTries      = 3
+	revokeRetryDelay = 100 * time.Millisecond
+	revokeTimeout    = 3 * time.Second
 )
 
 type limiter interface {
@@ -39,6 +44,8 @@ type limiter interface {
 
 type sessions interface {
 	Create(ctx context.Context, rec session.Record) (string, error)
+	CreateAt(ctx context.Context, rec session.Record, gen int64) (string, error)
+	Generation(ctx context.Context, userID int64) (int64, error)
 	GetAndTouch(ctx context.Context, id string) (session.Record, error)
 	Delete(ctx context.Context, id string) error
 	BumpGeneration(ctx context.Context, userID int64) (int64, error)
@@ -141,7 +148,7 @@ func (s *Service) Register(ctx context.Context, in RegisterInput) (SessionUser, 
 // Login authenticates email+password. Unknown email and bad password are the
 // same ErrInvalidCredentials.
 func (s *Service) Login(ctx context.Context, in LoginInput) (SessionUser, error) {
-	if err := s.hitLimit(ctx, "login", in.IP, in.Email, loginLimit, loginLimit); err != nil {
+	if err := s.hitLoginLimits(ctx, in.IP, in.Email); err != nil {
 		return SessionUser{}, err
 	}
 	email, err := normalizeEmail(in.Email)
@@ -157,7 +164,7 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (SessionUser, error)
 	if in.Password == "" {
 		return SessionUser{}, ValidationError{Msg: "password is required"}
 	}
-	u, err := s.users.ByEmail(ctx, email)
+	u, gen, err := s.loginUser(ctx, email)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			_ = s.hasher.CompareDummy(ctx, in.Password)
@@ -172,12 +179,37 @@ func (s *Service) Login(ctx context.Context, in LoginInput) (SessionUser, error)
 	if !ok {
 		return SessionUser{}, ErrInvalidCredentials
 	}
-	sid, err := s.startSession(ctx, u.ID, in.UserAgent, in.IP)
+	sid, err := s.startSessionAt(ctx, u.ID, in.UserAgent, in.IP, gen)
 	if err != nil {
 		return SessionUser{}, err
 	}
 	u.PasswordHash = ""
 	return SessionUser{User: u, SessionID: sid}, nil
+}
+
+// loginUser loads the user and their session generation, reading the generation
+// BEFORE the password hash. A login that saw the old hash then holds an old
+// generation, so the revoke that follows a password change ends it.
+//
+// The first lookup only finds the user ID. Unknown emails take the same steps,
+// so they do not answer faster.
+func (s *Service) loginUser(ctx context.Context, email string) (User, int64, error) {
+	found, err := s.users.ByEmail(ctx, email)
+	if err != nil && !errors.Is(err, ErrNotFound) {
+		return User{}, 0, err
+	}
+	gen, err := s.sessions.Generation(ctx, found.ID)
+	if err != nil {
+		return User{}, 0, fmt.Errorf("auth login generation: %w", err)
+	}
+	u, err := s.users.ByEmail(ctx, email)
+	if err != nil {
+		return User{}, 0, err
+	}
+	if u.ID != found.ID { // the address changed hands in between
+		return User{}, 0, ErrNotFound
+	}
+	return u, gen, nil
 }
 
 // Logout revokes the session. Missing sessions succeed (idempotent).
@@ -262,7 +294,8 @@ func (s *Service) issueAndEnqueueVerify(ctx context.Context, u User) error {
 }
 
 // ForgotPassword always succeeds for a well-formed email. Mail is sent only
-// when a live verified user exists.
+// when a live user exists. The email need not be verified: whoever controls the
+// inbox can take the account back from someone who signed up with it.
 func (s *Service) ForgotPassword(ctx context.Context, email, ip string) error {
 	if err := s.hitLimit(ctx, "forgot", ip, email, forgotIPLimit, forgotEmailLim); err != nil {
 		return err
@@ -278,17 +311,14 @@ func (s *Service) ForgotPassword(ctx context.Context, email, ip string) error {
 		}
 		return err
 	}
-	if !u.EmailVerified {
-		return nil
-	}
 	if err := s.issueAndEnqueueReset(ctx, u); err != nil {
 		s.logger.Error("auth reset email enqueue", slog.String("error", err.Error()), slog.Int64("user_id", u.ID))
 	}
 	return nil
 }
 
-// ResetPassword consumes a reset token, revokes every session, and writes a
-// new argon2id hash. No session is created.
+// ResetPassword consumes a reset token, revokes every session, writes a new
+// argon2id hash, and marks the email verified. No session is created.
 func (s *Service) ResetPassword(ctx context.Context, token, newPassword, ip string) error {
 	if err := s.hitLimit(ctx, "reset", ip, "", resetIPLimit, 0); err != nil {
 		return err
@@ -312,13 +342,37 @@ func (s *Service) ResetPassword(ctx context.Context, token, newPassword, ip stri
 	if _, err := s.sessions.BumpGeneration(ctx, u.ID); err != nil {
 		return fmt.Errorf("auth reset bump: %w", err)
 	}
-	_, err = s.users.ConsumeResetAndSetPassword(ctx, hash, encoded, now)
-	return err
+	if _, err := s.users.ConsumeResetAndSetPassword(ctx, hash, encoded, now); err != nil {
+		return err
+	}
+	s.revokeAfterSave(ctx, u.ID)
+	return nil
+}
+
+// revokeAfterSave ends sessions that logged in with the old password between
+// the first revoke and the save. The password is already changed, so a failure
+// is retried and logged but does not fail the request, and a client that
+// disconnects does not stop it. ok is false when every try failed.
+func (s *Service) revokeAfterSave(ctx context.Context, userID int64) (gen int64, ok bool) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), revokeTimeout)
+	defer cancel()
+	var err error
+	for try := 0; try < revokeTries; try++ {
+		if try > 0 {
+			time.Sleep(revokeRetryDelay)
+		}
+		if gen, err = s.sessions.BumpGeneration(ctx, userID); err == nil {
+			return gen, true
+		}
+	}
+	s.logger.Error("auth revoke after password save", slog.String("error", err.Error()), slog.Int64("user_id", userID))
+	return 0, false
 }
 
 // ChangePassword updates the password for the session's user. When a hash
-// already exists, currentPassword must match. All sessions are revoked and a
-// new one is returned for this device.
+// already exists, currentPassword must match, and must still be the password
+// when the new one is saved. All sessions are revoked and a new one is returned
+// for this device.
 func (s *Service) ChangePassword(ctx context.Context, sessionID, currentPassword, newPassword, ip, userAgent string) (string, error) {
 	rec, err := s.sessions.GetAndTouch(ctx, sessionID)
 	if err != nil {
@@ -359,13 +413,22 @@ func (s *Service) ChangePassword(ctx context.Context, sessionID, currentPassword
 	if err != nil {
 		return "", err
 	}
-	if _, err := s.sessions.BumpGeneration(ctx, u.ID); err != nil {
+	gen, err := s.sessions.BumpGeneration(ctx, u.ID)
+	if err != nil {
 		return "", fmt.Errorf("auth change bump: %w", err)
 	}
-	if err := s.users.UpdatePasswordHash(ctx, u.ID, encoded, s.now().UTC()); err != nil {
+	if err := s.users.ReplacePasswordHash(ctx, u.ID, u.PasswordHash, encoded, s.now().UTC()); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			// A reset or another change saved first, so the password checked
+			// above is no longer the current one.
+			return "", ErrInvalidCredentials
+		}
 		return "", err
 	}
-	return s.startSession(ctx, u.ID, userAgent, ip)
+	if latest, ok := s.revokeAfterSave(ctx, u.ID); ok {
+		gen = latest
+	}
+	return s.startSessionAt(ctx, u.ID, userAgent, ip, gen)
 }
 
 func (s *Service) issueAndEnqueueReset(ctx context.Context, u User) error {
@@ -439,25 +502,46 @@ func (s *Service) startSession(ctx context.Context, userID int64, userAgent, ip 
 	return sid, nil
 }
 
-func (s *Service) hitLimit(ctx context.Context, action, ip, email string, ipLimit, emailLimit int) error {
-	if s.limiter == nil {
+// startSessionAt is startSession with a generation read earlier.
+func (s *Service) startSessionAt(ctx context.Context, userID int64, userAgent, ip string, gen int64) (string, error) {
+	sid, err := s.sessions.CreateAt(ctx, session.Record{
+		UserID:    userID,
+		UserAgent: userAgent,
+		IP:        ip,
+	}, gen)
+	if err != nil {
+		return "", fmt.Errorf("auth session: %w", err)
+	}
+	return sid, nil
+}
+
+// hitLoginLimits checks the narrowest limits first. Attempts they reject never
+// reach the per-email count, so one address cannot use that up and lock the
+// owner out.
+func (s *Service) hitLoginLimits(ctx context.Context, ip, email string) error {
+	if err := s.hitLimit(ctx, "login", ip, "", loginLimit, 0); err != nil {
+		return err
+	}
+	if strings.TrimSpace(email) == "" {
 		return nil
 	}
+	hash := emailHash(email)
 	if ip != "" {
-		res, err := s.limiter.Allow(ctx, "rate:auth:"+action+":ip:"+ip, ipLimit, authWindow)
-		if err != nil {
-			s.logger.Error("auth rate limit", slog.String("error", err.Error()), slog.String("action", action))
-		} else if !res.Allowed {
-			return RateLimitError{RetryAfter: res.RetryAfter}
+		if err := s.allow(ctx, "login", "email_ip:"+hash+":"+ip, loginLimit); err != nil {
+			return err
+		}
+	}
+	return s.allow(ctx, "login", "email:"+hash, loginEmailLimit)
+}
+
+func (s *Service) hitLimit(ctx context.Context, action, ip, email string, ipLimit, emailLimit int) error {
+	if ip != "" {
+		if err := s.allow(ctx, action, "ip:"+ip, ipLimit); err != nil {
+			return err
 		}
 	}
 	if strings.TrimSpace(email) != "" {
-		res, err := s.limiter.Allow(ctx, "rate:auth:"+action+":email:"+emailHash(email), emailLimit, authWindow)
-		if err != nil {
-			s.logger.Error("auth rate limit", slog.String("error", err.Error()), slog.String("action", action))
-		} else if !res.Allowed {
-			return RateLimitError{RetryAfter: res.RetryAfter}
-		}
+		return s.allow(ctx, action, "email:"+emailHash(email), emailLimit)
 	}
 	return nil
 }
@@ -466,10 +550,18 @@ func (s *Service) hitLimitUser(ctx context.Context, action, ip string, userID in
 	if err := s.hitLimit(ctx, action, ip, "", limit, 0); err != nil {
 		return err
 	}
-	if s.limiter == nil || userID == 0 {
+	if userID == 0 {
 		return nil
 	}
-	res, err := s.limiter.Allow(ctx, "rate:auth:"+action+":user:"+strconv.FormatInt(userID, 10), limit, authWindow)
+	return s.allow(ctx, action, "user:"+strconv.FormatInt(userID, 10), limit)
+}
+
+// allow counts one attempt. Redis errors are logged and let the request through.
+func (s *Service) allow(ctx context.Context, action, subject string, limit int) error {
+	if s.limiter == nil {
+		return nil
+	}
+	res, err := s.limiter.Allow(ctx, "rate:auth:"+action+":"+subject, limit, authWindow)
 	if err != nil {
 		s.logger.Error("auth rate limit", slog.String("error", err.Error()), slog.String("action", action))
 		return nil

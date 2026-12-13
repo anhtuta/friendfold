@@ -94,8 +94,9 @@ export interface paths {
          *     `friendfold_session` cookie.
          *
          *     Unknown email and wrong password both return 401 `invalid_credentials`
-         *     with the same body (no user enumeration). Rate limited per IP and per
-         *     email hash. Unknown JSON fields are rejected.
+         *     with the same body (no user enumeration). Rate limited per IP, per email
+         *     hash and IP together, and (with a higher limit) per email hash.
+         *     Unknown JSON fields are rejected.
          */
         post: operations["loginUser"];
         delete?: never;
@@ -215,7 +216,7 @@ export interface paths {
          * Request a password reset email
          * @description Always returns 202 for a well-formed email so callers cannot tell
          *     whether the address exists or is verified. A reset mail is enqueued
-         *     **only** when a live user exists and `email_verified_at` is set.
+         *     **only** when a live user exists. The email need not be verified.
          *
          *     Issues a single-use `reset_password` token (1 hour TTL, SHA-256
          *     stored). A new request invalidates unused tokens of that purpose.
@@ -243,7 +244,8 @@ export interface paths {
         /**
          * Set a new password with a reset token
          * @description Consumes a single-use `reset_password` token, writes a new argon2id
-         *     hash, and revokes **all** sessions for that user. Public: the token
+         *     hash, marks the email verified (the token proves access to the
+         *     inbox), and revokes **all** sessions for that user. Public: the token
          *     is the capability. No session cookie is set; the user signs in
          *     afterward.
          *
@@ -276,6 +278,10 @@ export interface paths {
          *     required and must match (wrong → 401 `invalid_credentials`). When
          *     `password_hash` is NULL (Google-only account, phase 4), omit
          *     `currentPassword` to add a password.
+         *
+         *     If a reset or another change saves a password while this request is
+         *     in progress, nothing is saved and the response is 401
+         *     `invalid_credentials`. All sessions, including this one, have ended.
          *
          *     On success, every existing session is revoked and a new session
          *     cookie is set for this device (204). Other devices must sign in
@@ -1134,6 +1140,16 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /** @description Too many images are being processed; nothing was saved, try again shortly */
+        MediaBusy: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
     };
     parameters: {
         /**
@@ -1537,6 +1553,7 @@ export interface operations {
             403: components["responses"]["OriginMismatch"];
             413: components["responses"]["PayloadTooLarge"];
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["MediaBusy"];
         };
     };
     deleteMyAvatar: {
@@ -1591,6 +1608,7 @@ export interface operations {
             403: components["responses"]["OriginMismatch"];
             413: components["responses"]["PayloadTooLarge"];
             429: components["responses"]["RateLimited"];
+            503: components["responses"]["MediaBusy"];
         };
     };
     deleteMyCover: {

@@ -67,7 +67,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 	out, err := h.svc.Send(r.Context(), sessionUserID(r), body.Username, httpx.ClientIP(r))
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	status := http.StatusOK
@@ -80,7 +80,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) listRequests(w http.ResponseWriter, r *http.Request) {
 	limit, err := parseLimit(r.URL.Query().Get("limit"))
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	page, err := h.svc.ListRequests(
@@ -91,7 +91,7 @@ func (h *Handler) listRequests(w http.ResponseWriter, r *http.Request) {
 		limit,
 	)
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	items := make([]requestJSON, 0, len(page.Items))
@@ -119,12 +119,12 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) respond(w http.ResponseWriter, r *http.Request, fn func(context.Context, int64, int64) (Request, error)) {
 	id, err := parseSnowflake(chi.URLParam(r, "id"))
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	out, err := fn(r.Context(), sessionUserID(r), id)
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	writeRequest(w, http.StatusOK, out)
@@ -145,12 +145,12 @@ func (h *Handler) listUserFriends(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) writeFriendPage(w http.ResponseWriter, r *http.Request, load func(context.Context, int32) (FriendPage, error)) {
 	limit, err := parseLimit(r.URL.Query().Get("limit"))
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	page, err := load(r.Context(), limit)
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	items := make([]friendItemJSON, 0, len(page.Items))
@@ -167,11 +167,11 @@ func (h *Handler) writeFriendPage(w http.ResponseWriter, r *http.Request, load f
 func (h *Handler) unfriend(w http.ResponseWriter, r *http.Request) {
 	peerID, err := parseSnowflake(chi.URLParam(r, "userId"))
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	if err := h.svc.Unfriend(r.Context(), sessionUserID(r), peerID); err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -180,12 +180,12 @@ func (h *Handler) unfriend(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) listBlocks(w http.ResponseWriter, r *http.Request) {
 	limit, err := parseLimit(r.URL.Query().Get("limit"))
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	page, err := h.svc.ListBlocks(r.Context(), sessionUserID(r), r.URL.Query().Get("cursor"), limit)
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	items := make([]blockItemJSON, 0, len(page.Items))
@@ -206,7 +206,7 @@ func (h *Handler) block(w http.ResponseWriter, r *http.Request) {
 	}
 	item, err := h.svc.Block(r.Context(), sessionUserID(r), body.Username)
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, blockItemJSONFrom(item))
@@ -215,11 +215,11 @@ func (h *Handler) block(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) unblock(w http.ResponseWriter, r *http.Request) {
 	peerID, err := parseSnowflake(chi.URLParam(r, "userId"))
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	if err := h.svc.Unblock(r.Context(), sessionUserID(r), peerID); err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
@@ -228,7 +228,7 @@ func (h *Handler) unblock(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) relationship(w http.ResponseWriter, r *http.Request) {
 	out, err := h.svc.Relationship(r.Context(), sessionUserID(r), chi.URLParam(r, "username"))
 	if err != nil {
-		h.writeErr(w, err)
+		h.writeErr(w, r, err)
 		return
 	}
 	body := relationshipJSON{Status: out.Status, FriendCount: out.FriendCount}
@@ -256,7 +256,7 @@ func (h *Handler) requireSession(next http.Handler) http.Handler {
 	})
 }
 
-func (h *Handler) writeErr(w http.ResponseWriter, err error) {
+func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	var ve ValidationError
 	if errors.As(err, &ve) {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", ve.Msg)
@@ -282,7 +282,7 @@ func (h *Handler) writeErr(w http.ResponseWriter, err error) {
 	case errors.Is(err, ErrUnauthenticated):
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
 	default:
-		httpx.WriteError(w, http.StatusInternalServerError, "internal_error", "Internal error")
+		httpx.WriteInternalError(w, r, err)
 	}
 }
 

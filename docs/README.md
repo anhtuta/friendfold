@@ -28,6 +28,13 @@ Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR 
 | 08 | Notifications | [features/08-notifications.md](features/08-notifications.md) | Yes |
 | 09 | Safety basics | [features/09-safety-basics.md](features/09-safety-basics.md) | Yes (report); admin review is staff-only |
 
+## Bugs and tech debt
+
+| Doc | What it is |
+| --- | --- |
+| [bugs/README.md](bugs/README.md) | Known defects (`BUG-NN`), one file each, with severity, decision and status. Template: [_TEMPLATE.md](bugs/_TEMPLATE.md) |
+| [tech-debt.md](tech-debt.md) | Weak patterns and missing infrastructure (`TD-NN`) |
+
 ## Decisions
 
 Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0011**.

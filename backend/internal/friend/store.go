@@ -18,7 +18,9 @@ type repo interface {
 	InsertRequest(ctx context.Context, r Request) (Request, error)
 	RequestByID(ctx context.Context, id int64) (Request, error)
 	PendingByPair(ctx context.Context, fromID, toID int64) (Request, error)
-	UpdateRequestStatus(ctx context.Context, id int64, status string, at time.Time) (Request, error)
+	// RespondToPending moves a request out of pending. ErrNotFound means it is
+	// missing or another request already answered it.
+	RespondToPending(ctx context.Context, id int64, status string, at time.Time) (Request, error)
 	CancelPendingBetween(ctx context.Context, a, b int64, at time.Time) error
 	CountPendingOutgoing(ctx context.Context, fromID int64) (int, error)
 	ListIncoming(ctx context.Context, toID int64, limit int32) ([]Request, error)
@@ -112,14 +114,14 @@ func (s *Store) PendingByPair(ctx context.Context, fromID, toID int64) (Request,
 	return requestFromRow(row), nil
 }
 
-func (s *Store) UpdateRequestStatus(ctx context.Context, id int64, status string, at time.Time) (Request, error) {
-	row, err := s.q.UpdateFriendRequestStatus(ctx, sqlc.UpdateFriendRequestStatusParams{
+func (s *Store) RespondToPending(ctx context.Context, id int64, status string, at time.Time) (Request, error) {
+	row, err := s.q.RespondToPendingRequest(ctx, sqlc.RespondToPendingRequestParams{
 		ID:          id,
 		Status:      status,
 		RespondedAt: pgTime(at),
 	})
 	if err != nil {
-		return Request{}, mapNotFound(err, "friend update request")
+		return Request{}, mapNotFound(err, "friend respond to request")
 	}
 	return requestFromRow(row), nil
 }

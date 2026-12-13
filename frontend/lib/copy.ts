@@ -37,6 +37,20 @@ export const signedInPrefix = "Signed in as";
 
 export const authLoadingLabel = "Loading account";
 
+export const headerNotConnected = "Not connected";
+
+export const connectionErrorHeading = "Could not connect";
+
+export const connectionErrorBody =
+  "We could not reach Friendfold. Check your connection and try again.";
+
+export const profileLoadFailed = "We could not load your profile.";
+
+export const retryLabel = "Retry";
+
+export const signOutFailed =
+  "We could not sign you out. You are still signed in. Try again.";
+
 export const genericAuthError = "Something went wrong. Try again.";
 
 export const healthHeading = "API status";
@@ -73,7 +87,7 @@ export const forgotPasswordHeading = "Forgot your password?";
 export const forgotPasswordSubmit = "Send reset link";
 
 export const forgotPasswordSent =
-  "If that email is verified on Friendfold, we sent a reset link.";
+  "If that email has a Friendfold account, we sent a reset link.";
 
 export const forgotPasswordLink = "Forgot password?";
 
@@ -113,6 +127,11 @@ export const profileNotFoundHeading = "Profile not found";
 
 export const profileNotFoundBody =
   "This username is not on Friendfold.";
+
+export const profileRateLimitedHeading = "Too many profile views";
+
+export const profileRateLimitedBody =
+  "You have opened a lot of profiles. Try again in a few minutes.";
 
 export const profileHandlePrefix = "@";
 

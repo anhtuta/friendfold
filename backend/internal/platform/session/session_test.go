@@ -195,3 +195,29 @@ func TestBumpGenerationTwice(t *testing.T) {
 		t.Fatalf("second bump: n=%d err=%v", n, err)
 	}
 }
+
+func TestGetAndTouchDoesNotRestoreADeletedSession(t *testing.T) {
+	t.Parallel()
+	s, mr := testStore(t)
+	ctx := context.Background()
+	start := time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC)
+	s.now = func() time.Time { return start }
+	id, err := s.Create(ctx, Record{UserID: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// GetAndTouch reads the clock between its read and its write, so this logs
+	// out exactly in the middle.
+	s.now = func() time.Time {
+		if err := s.Delete(ctx, id); err != nil {
+			t.Errorf("Delete: %v", err)
+		}
+		return start.Add(TouchMinAge + time.Minute)
+	}
+	if _, err := s.GetAndTouch(ctx, id); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("err = %v, want ErrNotFound", err)
+	}
+	if mr.Exists("session:" + id) {
+		t.Fatal("the logged-out session came back")
+	}
+}

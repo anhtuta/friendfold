@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 
 import { apiFetch, readErrorMessage } from "@/lib/api/client";
 import {
-  authLoadingLabel,
   changePasswordHeading,
   changePasswordSubmit,
   changePasswordSuccess,
@@ -16,6 +15,7 @@ import {
   passwordMismatch,
 } from "@/lib/copy";
 
+import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
 
 const fieldClass =
@@ -69,7 +69,7 @@ export function ChangePasswordForm() {
   if (!ready || !user) {
     return (
       <main className="mx-auto flex min-h-[calc(100vh-4rem)] max-w-xl flex-col justify-center gap-4 px-6 py-16">
-        <p className="text-sm text-muted">{authLoadingLabel}</p>
+        <AuthPending />
       </main>
     );
   }

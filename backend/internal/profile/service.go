@@ -57,6 +57,10 @@ type Service struct {
 	blobs      blob.Store
 	ids        idGen
 	now        func() time.Time
+
+	transcode     func(raw []byte, maxLong int) (transcoded, error)
+	transcodeSem  chan struct{}
+	transcodeWait time.Duration
 }
 
 // NewService wires dependencies. rdb, limiter, blocks, and logger may be nil.
@@ -80,6 +84,10 @@ func NewService(repo repo, accounts accounts, blocks blocks, rdb redis.Cmdable, 
 		logger:     logger,
 		publicBase: publicBase,
 		now:        time.Now,
+
+		transcode:     transcodeImage,
+		transcodeSem:  make(chan struct{}, maxTranscodes),
+		transcodeWait: transcodeMaxWait,
 	}
 }
 
@@ -120,44 +128,50 @@ func (s *Service) PatchMe(ctx context.Context, in PatchInput) (Me, error) {
 	if err != nil {
 		return Me{}, err
 	}
-	oldUsername := rec.Username
 
+	// Check everything before writing anything, so a rejected field cannot leave
+	// the others saved.
+	var name, bio, username string
 	if in.DisplayName != nil {
-		name, err := normalizeDisplayName(*in.DisplayName)
-		if err != nil {
+		if name, err = normalizeDisplayName(*in.DisplayName); err != nil {
 			return Me{}, err
 		}
+	}
+	if in.Bio != nil {
+		if bio, err = normalizeBio(*in.Bio); err != nil {
+			return Me{}, err
+		}
+	}
+	if in.Username != nil {
+		if username, err = normalizeUsername(*in.Username); err != nil {
+			return Me{}, err
+		}
+	}
+	changeUsername := in.Username != nil && username != rec.Username
+	if changeUsername && !rec.UsernameChangedAt.IsZero() && now.Sub(rec.UsernameChangedAt) < usernameCooldown {
+		return Me{}, ErrUsernameCooldown
+	}
+
+	// Deferred so that a write failing halfway still clears what did change.
+	defer s.cache.invalidate(ctx, in.UserID, rec.Username, username)
+
+	// Username first: it is the only write a valid request can lose (taken).
+	if changeUsername {
+		if rec, err = s.repo.UpdateUsername(ctx, in.UserID, username, now); err != nil {
+			return Me{}, err
+		}
+	}
+	if in.Bio != nil {
+		if rec, err = s.repo.UpdateBio(ctx, in.UserID, bio, now); err != nil {
+			return Me{}, err
+		}
+	}
+	if in.DisplayName != nil {
 		if err := s.accounts.UpdateDisplayName(ctx, in.UserID, name, now); err != nil {
 			return Me{}, err
 		}
 		acct.DisplayName = name
 	}
-	if in.Bio != nil {
-		bio, err := normalizeBio(*in.Bio)
-		if err != nil {
-			return Me{}, err
-		}
-		rec, err = s.repo.UpdateBio(ctx, in.UserID, bio, now)
-		if err != nil {
-			return Me{}, err
-		}
-	}
-	if in.Username != nil {
-		name, err := normalizeUsername(*in.Username)
-		if err != nil {
-			return Me{}, err
-		}
-		if rec.Username != name {
-			if !rec.UsernameChangedAt.IsZero() && now.Sub(rec.UsernameChangedAt) < usernameCooldown {
-				return Me{}, ErrUsernameCooldown
-			}
-			rec, err = s.repo.UpdateUsername(ctx, in.UserID, name, now)
-			if err != nil {
-				return Me{}, err
-			}
-		}
-	}
-	s.cache.invalidate(ctx, in.UserID, oldUsername, rec.Username)
 	return s.toMe(acct, rec), nil
 }
 

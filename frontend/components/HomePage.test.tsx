@@ -11,6 +11,8 @@ function renderHome(user: AuthState["user"] = null) {
     user,
     profile: null,
     ready: true,
+    connectionFailed: false,
+    profileFailed: false,
     refresh: async () => {},
     logout: async () => {},
   };

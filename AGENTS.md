@@ -28,6 +28,8 @@ During implementation, any new open question or choice with multiple viable solu
 5. When you finish implementing a phase, set its status to **Done** in the plan in the same PR, even while the PR is still open (and update the doc's overall **Status** if the feature is fully done). Phase status is only **Not started** or **Done**. Never put PR links or numbers in plan docs.
 6. If you discover the plan is wrong, update the plan in the same PR as the code, or in a docs-only PR before coding further. Record cross-cutting choices as ADRs in `docs/decisions/`. New questions that appear mid-implementation still require owner confirmation before you pick a path.
 
+**Bugs and tech debt.** Known defects live in `docs/bugs/NN-name.md` (template: `docs/bugs/_TEMPLATE.md`, index: `docs/bugs/README.md`) and are referred to as `BUG-NN`. Weak patterns that are not defects are rows in `docs/tech-debt.md` (`TD-NN`). Fix one per PR, with a regression test for a bug, and update its status in the same PR. Bug status is `Open`, `Fixed`, or `Won't fix` (owner only); tech debt status is `Open` or `Done`. Do not start a fix while its decision is **Proposed** or it still needs an owner decision. If you find an unrelated bug while working, document it instead of fixing it in the same PR. Never put PR links in these docs. The repo is public: no working attack steps, secrets, or user data.
+
 New work starts by reading:
 
 - [docs/00-project-overview.md](docs/00-project-overview.md)

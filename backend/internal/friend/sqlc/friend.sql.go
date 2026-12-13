@@ -603,21 +603,22 @@ func (q *Queries) ListOutgoingPendingAfter(ctx context.Context, arg ListOutgoing
 	return items, nil
 }
 
-const updateFriendRequestStatus = `-- name: UpdateFriendRequestStatus :one
+const respondToPendingRequest = `-- name: RespondToPendingRequest :one
 UPDATE friend_requests
 SET status = $2, responded_at = $3
 WHERE id = $1
+  AND status = 'pending'
 RETURNING id, from_user_id, to_user_id, status, created_at, responded_at
 `
 
-type UpdateFriendRequestStatusParams struct {
+type RespondToPendingRequestParams struct {
 	ID          int64
 	Status      string
 	RespondedAt pgtype.Timestamptz
 }
 
-func (q *Queries) UpdateFriendRequestStatus(ctx context.Context, arg UpdateFriendRequestStatusParams) (FriendRequest, error) {
-	row := q.db.QueryRow(ctx, updateFriendRequestStatus, arg.ID, arg.Status, arg.RespondedAt)
+func (q *Queries) RespondToPendingRequest(ctx context.Context, arg RespondToPendingRequestParams) (FriendRequest, error) {
+	row := q.db.QueryRow(ctx, respondToPendingRequest, arg.ID, arg.Status, arg.RespondedAt)
 	var i FriendRequest
 	err := row.Scan(
 		&i.ID,

@@ -3,6 +3,7 @@ package mail
 import (
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"net"
 	"net/smtp"
@@ -18,6 +19,8 @@ type SMTP struct {
 	Username string
 	Password string
 	From     string
+	// StartTLS requires an encrypted connection; Send fails if the server
+	// does not offer it.
 	StartTLS bool
 }
 
@@ -56,11 +59,13 @@ func (s *SMTP) Send(ctx context.Context, msg Message) error {
 	defer func() { _ = client.Close() }()
 
 	if s.StartTLS {
-		if ok, _ := client.Extension("STARTTLS"); ok {
-			tlsCfg := &tls.Config{ServerName: s.Host, MinVersion: tls.VersionTLS12}
-			if err := client.StartTLS(tlsCfg); err != nil {
-				return fmt.Errorf("mail smtp starttls: %w", err)
-			}
+		// Never fall back to plaintext: messages carry one-time tokens.
+		if ok, _ := client.Extension("STARTTLS"); !ok {
+			return errors.New("mail smtp starttls: required but not offered by server")
+		}
+		tlsCfg := &tls.Config{ServerName: s.Host, MinVersion: tls.VersionTLS12}
+		if err := client.StartTLS(tlsCfg); err != nil {
+			return fmt.Errorf("mail smtp starttls: %w", err)
 		}
 	}
 	if strings.TrimSpace(s.Username) != "" {

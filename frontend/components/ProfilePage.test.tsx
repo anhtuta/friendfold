@@ -30,6 +30,8 @@ const anonymous: AuthState = {
   user: null,
   profile: null,
   ready: true,
+  connectionFailed: false,
+  profileFailed: false,
   refresh: async () => {},
   logout: async () => {},
 };

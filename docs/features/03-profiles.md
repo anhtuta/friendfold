@@ -50,7 +50,7 @@ Every account has a profile people can recognize: a unique username, display nam
 | F-03-02 | Reserved usernames (exact, lowercase): `admin`, `support`, `help`, `friendfold`, `settings`, `setting`, `api`, `u`, `me`, `login`, `logout`, `signup`, `register`, `health`, `ready`, `onboarding`, `username`, `profile`, `profiles`, `account`, `accounts`, `auth`, `oauth`, `google`, `password`, `reset`, `verify`, `email`, `null`, `undefined`, `www`, `mail`, `static`, `assets`, `media`, `about`, `privacy`, `terms`, `legal`, `safety`, `moderation`, `mod`, `root`, `system`, `status`. Reject with 400 `username_reserved`. |
 | F-03-03 | Username is **changeable** with a **14-day cooldown** after each successful set (including the first claim). A no-op PATCH of the same username does not refresh the cooldown. Too soon → 409 `username_cooldown` (not 429; 429 is the Redis limiter). |
 | F-03-04 | Signed-in users with a null username are sent to `/onboarding/username` before `/`, `/settings/*`, and `/change-password`. `/login`, `/signup`, `/verify-email`, `/forgot-password`, `/reset-password`, `/health`, `/onboarding/username`, and `/u/{username}` stay reachable. |
-| F-03-05 | `PATCH /v1/me/profile` updates `displayName`, `bio`, and/or `username`. Unknown JSON fields are rejected. Avatar and cover are **not** in this body. |
+| F-03-05 | `PATCH /v1/me/profile` updates `displayName`, `bio`, and/or `username`. Unknown JSON fields are rejected. Every field is checked before any is written, so a rejected field leaves the others unchanged. Avatar and cover are **not** in this body. |
 | F-03-06 | Display name: trim, 1–80 Unicode runes, no control characters (same bound as register). Empty after trim → 400 `validation_error`. Auth `GET /v1/auth/me` stays in sync via an `Account` interface (`UpdateDisplayName`). |
 | F-03-07 | Bio: trim, 0–160 Unicode runes, no control characters (including newlines). Empty bio is allowed and stored as `''`. |
 | F-03-08 | `GET /v1/me/profile` returns the owner payload: public fields plus `email`, `emailVerified`, and `usernameChangedAt` (nullable RFC 3339). Creates a `profiles` row if missing (lazy). |
@@ -61,7 +61,7 @@ Every account has a profile people can recognize: a unique username, display nam
 | F-03-13 | `POST /v1/me/profile/avatar` and `.../cover` are `multipart/form-data` with field `file`. Success **200** returns the updated `MeProfile`. `DELETE` of avatar or cover **200** returns `MeProfile` with that URL null. |
 | F-03-14 | Default avatar is **UI-only** (initials from display name) when `avatarUrl` is null. No stock image is stored. Cover absence is a solid empty banner. |
 | F-03-15 | `alt` on avatar and cover uses the display name (cover: `{displayName}'s cover photo`). Initials avatar has an accessible name. |
-| F-03-16 | Rate limits (Redis sliding window, 15 min, **fail-open** like auth): PATCH 30/user; avatar POST 10/user; cover POST 10/user; public GET 120/IP. |
+| F-03-16 | Rate limits (Redis sliding window, 15 min, **fail-open** like auth): PATCH 30/user; avatar POST 10/user; cover POST 10/user; public GET 120/IP. `/u/{username}` is rendered by the Next.js server, which passes the visitor's `X-Forwarded-For` along. The API uses it only when the Next.js server is in `TRUSTED_PROXIES` ([client IP rule](02-accounts.md)). A 429 shows a "try again later" message. |
 
 ## Data model
 
@@ -164,6 +164,7 @@ All paths under `/v1`. JSON `camelCase`. IDs are decimal strings. Mutating `/v1/
 | 409 | `username_cooldown` | 14-day rule |
 | 413 | `payload_too_large` | Oversize body / file |
 | 429 | `rate_limited` | Redis window; `Retry-After` |
+| 503 | `media_busy` | Upload only: no image-processing slot became free within 10 s; nothing was saved |
 
 CORS: allow `GET, HEAD, POST, PATCH, DELETE, OPTIONS` from `WEB_ORIGIN` (today POST-only). Credentials stay true.
 
@@ -221,12 +222,15 @@ RustFS in Compose (phase 3, image `rustfs/rustfs:1.0.3`): API **9000**, console 
 
 ### Processing pipeline (in `internal/profile`, in-request)
 
+Steps 3–6 hold a lot of memory, so each API process runs at most **2** at once. An upload waits up to 10 seconds for a slot, then gets 503 `media_busy`. It stops waiting if the client disconnects.
+
 1. `MaxBytesReader` at 5 MiB (avatar) or 10 MiB (cover) + small multipart overhead; oversize → 413.
 2. Read into a bounded buffer. Sniff `http.DetectContentType` on the first 512 bytes; allow only `image/jpeg`, `image/png`, `image/webp`.
 3. `image.DecodeConfig` for dimensions; enforce pixel/edge caps; then `image.Decode` with `image`, `image/jpeg`, `image/png`, and `golang.org/x/image/webp`.
-4. Resize with `golang.org/x/image/draw` (CatmullRom) if long edge exceeds the cap; never upscale.
-5. Encode JPEG quality 85 (stdlib). Re-encode **always**, even when the input is already JPEG — that is the EXIF/GPS strip.
-6. Mint key, `Put`, write DB, delete previous key.
+4. Resize with `golang.org/x/image/draw` (CatmullRom) if long edge exceeds the cap; never upscale. Transparent areas become white.
+5. Apply the JPEG EXIF orientation (all 8 values) after resizing, to save memory. Stored width and height are those of the upright image. Missing or malformed EXIF means no rotation.
+6. Encode JPEG quality 85 (stdlib). Re-encode **always**, even when the input is already JPEG — that is the EXIF/GPS strip.
+7. Mint key, `Put`, write DB, delete previous key.
 
 p95 target for upload (excluding client transfer) is 1 s ([00](../00-project-overview.md)). If in-request transcode exceeds that under load, move to a worker in a **new ADR**; do not silently add a queue in this feature.
 
@@ -239,7 +243,7 @@ Dark theme tokens only (`background`, `foreground`, `muted`, `subtle`, `accent`,
 | Route or component | Responsibility |
 | --- | --- |
 | `/u/[username]` | Cover, avatar, display name, `@username`, bio, posts slot (empty copy). 404 state for missing users. Public (no login required). |
-| `/settings/profile` | Edit display name, bio, username (show cooldown). Session required. |
+| `/settings/profile` | Edit display name, bio, username (show cooldown). Session required. If the profile fails to load, shows an error with a Retry button. |
 | `/onboarding/username` | Required username pick; session required. |
 | `Avatar` | Image or initials; `alt` / accessible name = display name. |
 | `CoverPhoto` | Image or empty banner; `alt` as in F-03-15. |

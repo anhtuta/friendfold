@@ -1,0 +1,120 @@
+package friend
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"github.com/anhtuta/friendfold/backend/internal/platform/dbtest"
+)
+
+var storeNow = time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
+
+// testStore returns a store over a fresh database holding users 1..users.
+func testStore(t *testing.T, users int64) *Store {
+	t.Helper()
+	pool := dbtest.New(t)
+	for id := int64(1); id <= users; id++ {
+		dbtest.InsertUser(t, pool, id, fmt.Sprintf("user%d@example.com", id))
+	}
+	return NewStore(pool)
+}
+
+func insertPending(t *testing.T, s *Store, id, from, to int64, at time.Time) {
+	t.Helper()
+	if _, err := s.InsertRequest(context.Background(), Request{
+		ID: id, FromUserID: from, ToUserID: to, Status: StatusPending, CreatedAt: at,
+	}); err != nil {
+		t.Fatalf("InsertRequest: %v", err)
+	}
+}
+
+func TestStoreRequests(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := testStore(t, 4)
+	insertPending(t, s, 10, 2, 1, storeNow)
+	insertPending(t, s, 11, 3, 1, storeNow) // same time: id breaks the tie
+	insertPending(t, s, 12, 4, 1, storeNow.Add(time.Minute))
+
+	// A duplicate pending pair returns the existing row.
+	dup, err := s.InsertRequest(ctx, Request{ID: 99, FromUserID: 2, ToUserID: 1, Status: StatusPending, CreatedAt: storeNow})
+	if err != nil || dup.ID != 10 {
+		t.Fatalf("duplicate = %+v, %v", dup, err)
+	}
+
+	first, err := s.ListIncoming(ctx, 1, 2)
+	if err != nil || len(first) != 2 || first[0].ID != 12 || first[1].ID != 11 {
+		t.Fatalf("first page = %+v, %v", first, err)
+	}
+	next, err := s.ListIncomingAfter(ctx, 1, first[1].CreatedAt, first[1].ID, 2)
+	if err != nil || len(next) != 1 || next[0].ID != 10 {
+		t.Fatalf("next page = %+v, %v", next, err)
+	}
+
+	if err := s.CancelPendingBetween(ctx, 1, 2, storeNow); err != nil {
+		t.Fatalf("CancelPendingBetween: %v", err)
+	}
+	if got, err := s.RequestByID(ctx, 10); err != nil || got.Status != StatusCancelled || !got.HasResponded {
+		t.Fatalf("cancelled = %+v, %v", got, err)
+	}
+	if n, err := s.CountPendingOutgoing(ctx, 2); err != nil || n != 0 {
+		t.Fatalf("pending = %d, %v", n, err)
+	}
+}
+
+func TestStoreFriendshipsAndBlocks(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := testStore(t, 2)
+	for range 2 { // inserting twice is a no-op
+		if err := s.InsertFriendship(ctx, 1, 2, storeNow); err != nil {
+			t.Fatalf("InsertFriendship: %v", err)
+		}
+		if _, err := s.InsertBlock(ctx, 1, 2, storeNow); err != nil {
+			t.Fatalf("InsertBlock: %v", err)
+		}
+	}
+	if n, err := s.CountFriends(ctx, 1); err != nil || n != 1 {
+		t.Fatalf("friends = %d, %v", n, err)
+	}
+	if err := s.DeleteFriendshipPair(ctx, 2, 1); err != nil {
+		t.Fatalf("DeleteFriendshipPair: %v", err)
+	}
+	if ok, err := s.AreFriends(ctx, 1, 2); err != nil || ok {
+		t.Fatalf("AreFriends = %v, %v", ok, err)
+	}
+	if ok, err := s.Blocked(ctx, 1, 2); err != nil || !ok {
+		t.Fatalf("Blocked = %v, %v", ok, err)
+	}
+	if ok, err := s.Blocked(ctx, 2, 1); err != nil || ok {
+		t.Fatalf("reverse Blocked = %v, %v", ok, err)
+	}
+	if err := s.DeleteBlock(ctx, 1, 2); err != nil {
+		t.Fatalf("DeleteBlock: %v", err)
+	}
+	if err := s.DeleteBlock(ctx, 1, 2); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("second DeleteBlock err = %v", err)
+	}
+}
+
+func TestStoreInTxRollsBack(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := testStore(t, 2)
+	boom := errors.New("boom")
+	err := s.InTx(ctx, func(tx repo) error {
+		if err := tx.InsertFriendship(ctx, 1, 2, storeNow); err != nil {
+			return err
+		}
+		return boom
+	})
+	if !errors.Is(err, boom) {
+		t.Fatalf("err = %v", err)
+	}
+	if ok, err := s.AreFriends(ctx, 1, 2); err != nil || ok {
+		t.Fatalf("AreFriends after rollback = %v, %v", ok, err)
+	}
+}

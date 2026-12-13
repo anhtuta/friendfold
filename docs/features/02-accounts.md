@@ -48,8 +48,8 @@ A person can create a Friendfold account with email and password or with Google,
 | F-02-04 | `POST /v1/auth/logout` revokes the current session. |
 | F-02-05 | `GET /v1/auth/me` returns the current user (id, email, emailVerified, displayName). |
 | F-02-06 | Google: `GET /v1/auth/google/start` returns the authorization URL (or 302); `GET /v1/auth/google/callback` upserts `oauth_accounts`, creates user if needed, starts session. |
-| F-02-07 | Verification email contains a single-use token (≥ 32 bytes, stored hashed, 24h TTL). `POST /v1/auth/verify-email` marks `email_verified_at`. Unverified users can still use the product in MVP. Password reset **does** require a verified email, or we send the reset only if the email exists **and** is verified — still no enumeration (phase 3). |
-| F-02-08 | Password reset: request always returns 202; if the email exists and is verified, send a link. Token 1 hour TTL, single use. Completing reset revokes **all** sessions. |
+| F-02-07 | Verification email contains a single-use token (≥ 32 bytes, stored hashed, 24h TTL). `POST /v1/auth/verify-email` marks `email_verified_at`. Unverified users can still use the product in MVP. Password reset does **not** require a verified email (F-02-08). |
+| F-02-08 | Password reset: request always returns 202; if a live account has that email, verified or not, send a link. Token 1 hour TTL, single use. Completing reset marks the email verified and revokes **all** sessions, so the inbox owner can take back an address someone else signed up with. |
 | F-02-09 | Sessions: opaque ID in cookie `friendfold_session`, Redis key `session:{id}` → `{userId, createdAt, userAgent, ip}`, TTL 30 days, sliding refresh at most once per hour on authenticated requests. |
 | F-02-10 | Cookie flags: `HttpOnly; Secure; SameSite=Lax; Path=/`. `Secure` off only when `COOKIE_SECURE=false` (local HTTP). |
 | F-02-11 | Age gate: date of birth collected at sign-up, must be **13+**. Store `date_of_birth` as `date` (personal data — minimize access). |
@@ -139,7 +139,7 @@ Redis:
 | `GET` | `/v1/auth/google/callback` | public | Finish OAuth, set cookie, redirect to web (phase 4) |
 | `POST` | `/v1/auth/verify-email` | public | Body: `{ token }`. 204 on success. Unknown, expired, consumed, and malformed tokens all 400 `invalid_token` (empty token is 400 `validation_error`). |
 | `POST` | `/v1/auth/resend-verification` | user | Invalidate unused `verify_email` tokens, issue a new one, enqueue mail. 204 even if already verified (no-op, no email). |
-| `POST` | `/v1/auth/password/forgot` | public | Body: `{ email }`. Always **202** for well-formed email (unknown, unverified, verified, deleted). Sends a reset mail **only** if the live user exists **and** `email_verified_at` is set. Origin required. |
+| `POST` | `/v1/auth/password/forgot` | public | Body: `{ email }`. Always **202** for well-formed email (unknown, unverified, verified, deleted). Sends a reset mail **only** if the live user exists; the email need not be verified. Origin required. |
 | `POST` | `/v1/auth/password/reset` | public | Body: `{ token, newPassword }`. Consumes a `reset_password` token, writes a new argon2id hash, revokes **all** sessions. 204. Unknown/expired/consumed/wrong-purpose tokens are 400 `invalid_token` (empty token is 400 `validation_error`). No session is created; the user signs in afterward. |
 | `POST` | `/v1/auth/password/change` | user | Body: `{ currentPassword?, newPassword }`. When `password_hash` is set, `currentPassword` is required and must match (wrong → 401 `invalid_credentials`). When `password_hash` is NULL (Google-only, phase 4), omit `currentPassword` to add a password. Revokes all sessions then issues a new session cookie on this device. 204. |
 
@@ -157,7 +157,7 @@ CSRF: mutating `/v1/auth/*` that rely on cookies require Origin matching `WEB_OR
 | `/reset-password?token=` | New password + confirm. Missing/invalid token shows an error; success sends the user to `/login`. |
 | `/change-password` | Signed-in form: current password + new password. Link from the header when a session exists. Google-only add-password UI waits for phase 4. |
 | `/verify-email?token=` | Reads `token` from the query, `POST /v1/auth/verify-email`, then redirects home on 204. Missing/invalid token shows an error; already-signed-in users refresh `GET /me` so the banner clears. |
-| `AuthProvider` / layout gate | Redirect anonymous users away from `(main)` once that group exists |
+| `AuthProvider` / layout gate | Redirect anonymous users away from `(main)` once that group exists. Only a 401 means signed out. If the first load fails any other way, protected pages show "Could not connect" with a Retry button and do not redirect; a later failure keeps the user already loaded. Sign out clears the user only on 204 or 401, otherwise the header shows an error. |
 | Header `Sign in` / `Sign out` / `Change password` | Change password is phase 3, signed-in only. |
 | `UnverifiedEmailBanner` | Shown on the root chrome when `user && !user.emailVerified`: "Check your email" plus resend. |
 
@@ -211,8 +211,8 @@ Decisions / deviations (phase 1):
 - **Mutating `/v1/auth/*` require `Origin` matching `WEB_ORIGIN`**, including register/login (not only cookie-authenticated writes). Browser `fetch` always sends Origin; curl must pass `-H Origin: …`.
 - Email column is `TEXT` stored lowercased (no `citext` extension). Unique `(email) WHERE deleted_at IS NULL`.
 - **`COOKIE_SECURE`:** explicit `true`/`false` overrides. When unset, `Secure` follows `WEB_ORIGIN` (`https` → true, `http` → false) so local `go run` works without a `.env`.
-- **Client IP** for rate limits is `RemoteAddr` only. `X-Forwarded-For` is not trusted until a reverse-proxy config exists.
-- Rate limiter is a Redis sliding window in `internal/platform/ratelimit` (ZSET + Lua). Auth keys: `rate:auth:{action}:{ip}` and `rate:auth:{action}:{emailHash}`. Limits (phase 1): register 5/15min per IP and 3/15min per email hash; login 10/15min per IP and per email hash.
+- **Client IP** for rate limits is `RemoteAddr`, unless that peer is listed in `TRUSTED_PROXIES`. Then it is the first address from the right of `X-Forwarded-For` that is not a trusted proxy. From any other peer the header is ignored. Empty by default. See [deployment-local.md](../deployment/deployment-local.md#client-ip-behind-a-proxy).
+- Rate limiter is a Redis sliding window in `internal/platform/ratelimit` (ZSET + Lua). Auth keys: `rate:auth:{action}:{ip}` and `rate:auth:{action}:{emailHash}`. Limits (phase 1): register 5/15min per IP and 3/15min per email hash; login 10/15min per IP, 10/15min per email hash and IP together, and 100/15min per email hash from anywhere, so one stranger cannot lock the owner out. Rejected attempts are not recorded, so retrying does not extend a block.
 - argon2id PHC encoding `$argon2id$v=19$m=19456,t=2,p=1$…` (19 MiB, time 2, parallelism 1). Hashing runs on a bounded worker pool sized to `GOMAXPROCS`. Rate-limit Redis errors are logged and **fail open**; session Redis errors fail the request. Go request/response structs match the OpenAPI field names (codegen still deferred; health/ready `const` schemas were a poor fit for oapi-codegen in foundation).
 
 ### Phase 2 — Email verification
@@ -262,15 +262,15 @@ Work:
 
 - Reuse `auth_tokens.purpose = reset_password` (table and CHECK already shipped in phase 2). No new migration.
 - Reuse `internal/platform/mail` + Mailpit. Link is `{WEB_ORIGIN}/reset-password?token=`. Plain text. SMTP/queue failure on forgot still returns 202 (same as register: do not fail the HTTP status; the user can request again).
-- `POST /v1/auth/password/forgot` always 202 for a well-formed email. Issue + send **only** when the live user exists and `email_verified_at` is set (F-02-08). Unknown, unverified, and deleted addresses get the same 202 and no mail. A verified Google-only row (`password_hash` NULL) still gets a reset mail so reset can set a password.
+- `POST /v1/auth/password/forgot` always 202 for a well-formed email. Issue + send **only** when the live user exists (F-02-08), verified or not. Unknown and deleted addresses get the same 202 and no mail. A Google-only row (`password_hash` NULL) still gets a reset mail so reset can set a password.
 - Reset token: 32 random bytes, unpadded base64url, SHA-256 stored, **1 hour** TTL, single use. Issuing a new `reset_password` token invalidates unused tokens of that purpose (existing `IssueToken` tx).
-- `POST /v1/auth/password/reset` hashes the new password on the argon2id pool **before** consume, bumps session generation, then in one Postgres transaction consumes the `reset_password` token and writes `password_hash`. Wrong-purpose tokens (`verify_email`) are 400 `invalid_token`. No session cookie is set.
+- `POST /v1/auth/password/reset` hashes the new password on the argon2id pool **before** consume, bumps session generation, then in one Postgres transaction consumes the `reset_password` token, writes `password_hash` and sets `email_verified_at`. Wrong-purpose tokens (`verify_email`) are 400 `invalid_token`. No session cookie is set.
 - `POST /v1/auth/password/change` (session): when `password_hash` is set, `currentPassword` is required and compared (wrong → 401 `invalid_credentials`, dummy argon2 when the user row is missing after session). When `password_hash` is NULL, omit `currentPassword` to **add** a password (Google-only path; no OAuth in this phase). Then bump generation, update hash, create a **new** session and set the cookie (this device stays signed in; others die).
 - Origin on all three POSTs. No passwords, tokens, or session IDs in logs.
 
 Acceptance:
 
-- [x] Forgot always 202 for eligible, unknown, and unverified addresses; mail is sent only for a live verified user.
+- [x] Forgot always 202 for eligible, unknown, and unverified addresses; mail is sent only for a live user.
 - [x] Forgot is rate limited per IP and per email hash; 429 does not encode whether the email exists.
 - [x] Reset with a valid token writes a new argon2id hash; the old password fails login.
 - [x] Expired, reused, empty, malformed, and `verify_email`-purpose tokens are 400 (`invalid_token` or `validation_error` for empty) with the same public body.
@@ -287,12 +287,13 @@ Decisions / deviations (phase 3):
 
 - **No new tables.** `reset_password` purpose, unique unused `(user_id, purpose)`, and hashed `token_hash` already exist. sqlc gains `UpdatePasswordHash` only.
 - **Forgot is 202, not 204.** Matches F-02-08. The body is empty. Well-formedness errors (empty/invalid email, bad JSON) stay 400 `validation_error` — that does not enumerate accounts. Origin mismatch stays 403.
-- **Unverified addresses get no mail.** F-02-07 / F-02-08: reset is a verified-email capability. Returning 202 still hides whether the address exists or is unverified.
-- **Google-only / NULL password on forgot:** if the user is verified but `password_hash` is NULL, still send a reset (reset **sets** a password). That is the unauthenticated add-password path after OAuth exists. Until phase 4 there is no such row in production; tests may insert one.
+- **Unverified accounts get reset mail too.** Receiving it proves who owns the inbox, so completing the reset sets `email_verified_at` in the same transaction as the new hash. Otherwise someone could claim an address they do not own and its owner could neither sign up nor reset. Returning 202 still hides whether the address exists or is unverified.
+- **Google-only / NULL password on forgot:** if `password_hash` is NULL, still send a reset (reset **sets** a password). That is the unauthenticated add-password path after OAuth exists. Until phase 4 there is no such row in production; tests may insert one.
 - **Token TTL:** 1 hour, hardcoded (`resetTTL`), not env. Same 32-byte unpadded base64url + SHA-256 helper as verify.
 - **Session revoke = generation, not a Redis SET of session ids.** Each session record stores `generation` (JSON `gen`) copied from `session_gen:{userId}` (missing key = 0) at `Create`. `Get` / `GetAndTouch` compare to the current generation; mismatch is `ErrNotFound` and the stale key is deleted. `BumpGeneration` is `INCR`. Dead keys expire with the 30-day TTL. This avoids `SCAN` and a secondary index that would leak ids when sessions expire. **No ADR** — Redis sessions were accepted in [0003](../decisions/0003-postgres-redis.md); generation is how F-02-08 is implemented.
-- **Order for reset (security over UX):** (1) validate token shape, (2) hash new password on the bounded argon2id pool, (3) `BumpGeneration`, (4) Postgres tx: consume `reset_password` token + `UpdatePasswordHash`. If (3) fails, return 500 and leave the token unused. If (4) fails after (3), the user is signed out everywhere and the token remains usable — they retry. Never consume/write the hash if revoke did not succeed.
-- **Order for change:** verify current password (argon2id pool), hash new, `BumpGeneration`, update hash, `Create` a new session, set cookie. If `Create` fails after bump+update, return 500; the user signs in with the new password (all sessions already dead).
+- **Order for reset (security over UX):** (1) validate token shape, (2) hash new password on the bounded argon2id pool, (3) `BumpGeneration`, (4) Postgres tx: consume `reset_password` token + `UpdatePasswordHash`, (5) `BumpGeneration` again, which ends a login that used the old password between (3) and (4). If (3) fails, return 500 and leave the token unused. If (4) fails after (3), the user is signed out everywhere and the token remains usable — they retry. If (5) fails, retry briefly, then log an error and return success: the password is already changed and (3) ended the earlier sessions. Never consume/write the hash if the first revoke did not succeed.
+- **Order for change:** verify current password (argon2id pool), hash new, `BumpGeneration`, update hash only if the stored hash is still the one that was verified (one `UPDATE`), `BumpGeneration` again (same failure rule as reset), `CreateAt` a new session in that generation, set cookie. If `Create` fails after bump+update, return 500; the user signs in with the new password (all sessions already dead). If a reset or another change saved first, save nothing, create no session and return 401 `invalid_credentials`; every device then signs in with the password that was saved.
+- **Login reads the session generation before the password hash** and creates the session in that generation. A login that checked the old password therefore holds an old generation and is ended by the second revoke.
 - **Change keeps this device.** Reset does **not** sign the user in. OWASP “invalidate existing sessions after password change” is the bump; the new cookie is only for the authenticated change call.
 - **Add-password (Google-only):** API supports it now so phase 4 does not change the contract. No Google UI, no `oauth_accounts`. Frontend `/change-password` always shows current-password (every phase-1/2 user has a hash).
 - **Rate limits** (15 min, fail-open like phase 1–2): forgot **5/IP** and **3/email hash**; reset **20/IP**; change **5/IP** and **5/user id**. Forgot 429 is the same for every address.

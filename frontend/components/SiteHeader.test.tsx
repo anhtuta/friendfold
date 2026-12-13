@@ -21,6 +21,8 @@ function renderHeader(state: Partial<AuthState> = {}) {
     user: state.user ?? null,
     profile: state.profile ?? null,
     ready: state.ready ?? true,
+    connectionFailed: false,
+    profileFailed: false,
     refresh: state.refresh ?? (async () => {}),
     logout,
   };

@@ -1,14 +1,17 @@
 "use client";
 
 import Link from "next/link";
+import { useState } from "react";
 
 import {
   authLoadingLabel,
   changePasswordLink,
+  headerNotConnected,
   productName,
   profileNavLabel,
   settingsNavLabel,
   signInLabel,
+  signOutFailed,
   signOutLabel,
   signUpLabel,
   friendsNavLabel,
@@ -16,9 +19,24 @@ import {
 } from "@/lib/copy";
 
 import { useAuth } from "./AuthProvider";
+import { RetryButton } from "./RetryButton";
 
 export function SiteHeader() {
-  const { user, profile, ready, logout } = useAuth();
+  const { user, profile, ready, connectionFailed, logout } = useAuth();
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState(false);
+
+  async function onSignOut() {
+    setSigningOut(true);
+    setSignOutError(false);
+    try {
+      await logout();
+    } catch {
+      setSignOutError(true);
+    } finally {
+      setSigningOut(false);
+    }
+  }
 
   return (
     <header className="border-b border-border">
@@ -30,7 +48,12 @@ export function SiteHeader() {
           {productName}
         </Link>
         <nav aria-label="Account" className="flex items-center gap-4 text-sm">
-          {!ready ? (
+          {connectionFailed ? (
+            <>
+              <span className="text-subtle">{headerNotConnected}</span>
+              <RetryButton className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60" />
+            </>
+          ) : !ready ? (
             <span className="text-subtle">{authLoadingLabel}</span>
           ) : user ? (
             <>
@@ -67,10 +90,11 @@ export function SiteHeader() {
               </Link>
               <button
                 type="button"
+                disabled={signingOut}
                 onClick={() => {
-                  void logout();
+                  void onSignOut();
                 }}
-                className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
               >
                 {signOutLabel}
               </button>
@@ -93,6 +117,11 @@ export function SiteHeader() {
           )}
         </nav>
       </div>
+      {user && signOutError ? (
+        <p role="alert" className="mx-auto max-w-xl px-6 pb-4 text-sm text-danger">
+          {signOutFailed}
+        </p>
+      ) : null}
     </header>
   );
 }

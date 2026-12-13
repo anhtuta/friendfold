@@ -34,6 +34,8 @@ const signedIn: AuthState = {
     usernameChangedAt: "2026-11-17T12:00:00Z",
   },
   ready: true,
+  connectionFailed: false,
+  profileFailed: false,
   refresh: async () => {},
   logout: async () => {},
 };

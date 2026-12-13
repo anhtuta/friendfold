@@ -38,6 +38,8 @@ function renderGate(state: Partial<AuthState> = {}) {
     },
     profile: state.profile === undefined ? me : state.profile,
     ready: state.ready ?? true,
+    connectionFailed: false,
+    profileFailed: false,
     refresh: state.refresh ?? (async () => {}),
     logout: state.logout ?? (async () => {}),
   };
