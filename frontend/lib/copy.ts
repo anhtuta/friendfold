@@ -170,6 +170,59 @@ export const postNotFoundHeading = "Post not found";
 export const postNotFoundBody =
   "This post does not exist, or you can't see it.";
 
+export const addPhotosLabel = "Add photos";
+
+export const postPhotoHint = "Up to 10 photos. JPEG, PNG, or WebP, up to 10 MB each.";
+
+export const postPhotoLimit = "A post can have at most 10 photos.";
+
+export const photoUploadingLabel = "Uploading…";
+
+export const photoFailedLabel = "Failed";
+
+export const retryPhotoLabel = "Retry";
+
+export const photosPendingHint =
+  "Wait for photos to finish uploading, or remove the ones that failed.";
+
+export function removePhotoLabel(n: number): string {
+  return `Remove photo ${n}`;
+}
+
+export function retryPhotoAriaLabel(n: number): string {
+  return `Retry photo ${n}`;
+}
+
+export function draftPhotoAlt(n: number): string {
+  return `Selected photo ${n}`;
+}
+
+export function photoFailedMessage(n: number, message: string): string {
+  return `Photo ${n}: ${message}`;
+}
+
+export function photoByAlt(displayName: string): string {
+  return `Photo by ${displayName}`;
+}
+
+export function openPhotoLabel(n: number, total: number): string {
+  return `Open photo ${n} of ${total}`;
+}
+
+export function photoViewerLabel(n: number, total: number): string {
+  return `Photo ${n} of ${total}`;
+}
+
+export function morePhotosLabel(count: number): string {
+  return `+${count}`;
+}
+
+export const closePhotoLabel = "Close";
+
+export const previousPhotoLabel = "Previous photo";
+
+export const nextPhotoLabel = "Next photo";
+
 export const postRateLimitedHeading = "Too many posts opened";
 
 export const postRateLimitedBody =

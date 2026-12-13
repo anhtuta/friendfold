@@ -27,7 +27,8 @@ export function PostEditor({ post, onSaved, onCancel }: PostEditorProps) {
   const [privacy, setPrivacy] = useState<PostPrivacy>(post.privacy);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const empty = body.trim() === "";
+  // A photo post may have no text; a text post must keep some.
+  const empty = body.trim() === "" && post.photos.length === 0;
 
   async function save() {
     const patch: { body?: string; privacy?: PostPrivacy } = {};

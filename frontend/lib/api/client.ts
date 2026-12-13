@@ -326,3 +326,50 @@ export async function deletePost(id: string): Promise<void> {
     throw new Error(await readErrorMessage(res));
   }
 }
+
+/** A failed API call with its `error.code`, for callers that react to it. */
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string | null;
+
+  constructor(message: string, status: number, code: string | null) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+async function readApiError(res: Response): Promise<ApiError> {
+  let message = genericAuthError;
+  let code: string | null = null;
+  try {
+    const body = (await res.json()) as ErrorEnvelope;
+    message = body.error?.message || message;
+    code = body.error?.code || null;
+  } catch {
+    // Keep the generic copy.
+  }
+  return new ApiError(message, res.status, code);
+}
+
+/** Uploads one photo for a post that is not written yet. */
+export async function uploadPostMedia(file: File): Promise<PostPhoto> {
+  const data = new FormData();
+  data.append("file", file);
+  const res = await apiFetch("/v1/post-media", { method: "POST", body: data });
+  if (!res.ok) {
+    throw await readApiError(res);
+  }
+  return (await res.json()) as PostPhoto;
+}
+
+/** Removes an uploaded photo from a draft. A photo already gone is fine. */
+export async function deletePostMedia(id: string): Promise<void> {
+  const res = await apiFetch(`/v1/post-media/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok && res.status !== 404) {
+    throw await readApiError(res);
+  }
+}
