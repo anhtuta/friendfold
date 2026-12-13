@@ -116,3 +116,33 @@ func TestStoreResetToken(t *testing.T) {
 		t.Fatalf("reused reset err = %v", err)
 	}
 }
+
+func TestStoreReplacePasswordHash(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s, u := testStoreUser(t) // starts with "old-hash"
+	steps := []struct {
+		name     string
+		old, new string
+		wantErr  error
+		want     string
+	}{
+		{"a stale hash changes nothing", "stale-hash", "x", ErrNotFound, "old-hash"},
+		{"expecting no password changes nothing", "", "x", ErrNotFound, "old-hash"},
+		{"the current hash is replaced", "old-hash", "new-hash", nil, "new-hash"},
+		{"the password is removed", "new-hash", "", nil, ""},
+		{"a hash does not match no password", "new-hash", "x", ErrNotFound, ""},
+		{"a password is added when there is none", "", "added-hash", nil, "added-hash"},
+	}
+	for _, step := range steps { // each step continues from the previous one
+		if err := s.ReplacePasswordHash(ctx, u.ID, step.old, step.new, storeNow); !errors.Is(err, step.wantErr) {
+			t.Fatalf("%s: err = %v, want %v", step.name, err, step.wantErr)
+		}
+		if got, err := s.ByID(ctx, u.ID); err != nil || got.PasswordHash != step.want {
+			t.Fatalf("%s: hash = %q, %v, want %q", step.name, got.PasswordHash, err, step.want)
+		}
+	}
+	if err := s.ReplacePasswordHash(ctx, 99, "", "x", storeNow); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("missing user err = %v", err)
+	}
+}

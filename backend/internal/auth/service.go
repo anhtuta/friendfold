@@ -370,8 +370,9 @@ func (s *Service) revokeAfterSave(ctx context.Context, userID int64) (gen int64,
 }
 
 // ChangePassword updates the password for the session's user. When a hash
-// already exists, currentPassword must match. All sessions are revoked and a
-// new one is returned for this device.
+// already exists, currentPassword must match, and must still be the password
+// when the new one is saved. All sessions are revoked and a new one is returned
+// for this device.
 func (s *Service) ChangePassword(ctx context.Context, sessionID, currentPassword, newPassword, ip, userAgent string) (string, error) {
 	rec, err := s.sessions.GetAndTouch(ctx, sessionID)
 	if err != nil {
@@ -416,7 +417,12 @@ func (s *Service) ChangePassword(ctx context.Context, sessionID, currentPassword
 	if err != nil {
 		return "", fmt.Errorf("auth change bump: %w", err)
 	}
-	if err := s.users.UpdatePasswordHash(ctx, u.ID, encoded, s.now().UTC()); err != nil {
+	if err := s.users.ReplacePasswordHash(ctx, u.ID, u.PasswordHash, encoded, s.now().UTC()); err != nil {
+		if errors.Is(err, ErrNotFound) {
+			// A reset or another change saved first, so the password checked
+			// above is no longer the current one.
+			return "", ErrInvalidCredentials
+		}
 		return "", err
 	}
 	if latest, ok := s.revokeAfterSave(ctx, u.ID); ok {

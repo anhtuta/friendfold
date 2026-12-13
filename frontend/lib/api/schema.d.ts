@@ -279,6 +279,10 @@ export interface paths {
          *     `password_hash` is NULL (Google-only account, phase 4), omit
          *     `currentPassword` to add a password.
          *
+         *     If a reset or another change saves a password while this request is
+         *     in progress, nothing is saved and the response is 401
+         *     `invalid_credentials`. All sessions, including this one, have ended.
+         *
          *     On success, every existing session is revoked and a new session
          *     cookie is set for this device (204). Other devices must sign in
          *     again.

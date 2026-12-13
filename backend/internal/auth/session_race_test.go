@@ -56,15 +56,16 @@ func (h *hookRepo) ConsumeResetAndSetPassword(ctx context.Context, hash []byte, 
 	return h.memStore.ConsumeResetAndSetPassword(ctx, hash, pw, now)
 }
 
-func (h *hookRepo) UpdatePasswordHash(ctx context.Context, id int64, pw string, now time.Time) error {
+func (h *hookRepo) ReplacePasswordHash(ctx context.Context, id int64, oldHash, newHash string, now time.Time) error {
 	h.beforeSave()
-	return h.memStore.UpdatePasswordHash(ctx, id, pw, now)
+	return h.memStore.ReplacePasswordHash(ctx, id, oldHash, newHash, now)
 }
 
 type raceFixture struct {
 	svc      *Service
 	sessions *hookSessions
 	repo     *hookRepo
+	mail     *recordingMail
 	// setPassword changes the password by reset or change, and returns this
 	// device's new session ("" for a reset).
 	setPassword func() (string, error)
@@ -85,6 +86,7 @@ func newRaceFixture(t *testing.T, how string) *raceFixture {
 		svc:      svc,
 		sessions: &hookSessions{Store: svc.sessions.(*session.Store)},
 		repo:     &hookRepo{memStore: users, beforeSave: func() {}},
+		mail:     mail,
 	}
 	svc.sessions, svc.users = f.sessions, f.repo
 	if how == "change" {
@@ -217,5 +219,32 @@ func TestSecondRevokeSurvivesADisconnect(t *testing.T) {
 	}
 	if _, ok := f.svc.revokeAfterSave(ctx, u.ID); !ok {
 		t.Fatal("the revoke gave up because the client disconnected")
+	}
+}
+
+func TestChangeDoesNotOverwriteAResetThatJustFinished(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	const resetPassword = "the-password-from-the-reset"
+	f := newRaceFixture(t, "change")
+	if err := f.svc.ForgotPassword(ctx, raceEmail, ""); err != nil {
+		t.Fatal(err)
+	}
+	token := tokenFromMail(t, f.mail.last())
+	f.repo.beforeSave = func() {
+		f.repo.beforeSave = func() {} // the reset saves a password too
+		if err := f.svc.ResetPassword(ctx, token, resetPassword, ""); err != nil {
+			t.Errorf("reset: %v", err)
+		}
+	}
+	sid, err := f.setPassword()
+	if !errors.Is(err, ErrInvalidCredentials) || sid != "" {
+		t.Errorf("change = %q, %v, want no session and ErrInvalidCredentials", sid, err)
+	}
+	if _, err := f.svc.Login(ctx, LoginInput{Email: raceEmail, Password: resetPassword}); err != nil {
+		t.Errorf("the password from the reset must work: %v", err)
+	}
+	if _, err := f.svc.Login(ctx, LoginInput{Email: raceEmail, Password: raceNewPassword}); !errors.Is(err, ErrInvalidCredentials) {
+		t.Errorf("the password from the change must not work: %v", err)
 	}
 }

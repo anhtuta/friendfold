@@ -258,6 +258,34 @@ func (q *Queries) MarkEmailVerified(ctx context.Context, arg MarkEmailVerifiedPa
 	return result.RowsAffected(), nil
 }
 
+const replacePasswordHash = `-- name: ReplacePasswordHash :execrows
+UPDATE users
+SET password_hash = $1, updated_at = $2
+WHERE id = $3
+  AND deleted_at IS NULL
+  AND password_hash IS NOT DISTINCT FROM $4
+`
+
+type ReplacePasswordHashParams struct {
+	NewHash   pgtype.Text
+	UpdatedAt pgtype.Timestamptz
+	ID        int64
+	OldHash   pgtype.Text
+}
+
+func (q *Queries) ReplacePasswordHash(ctx context.Context, arg ReplacePasswordHashParams) (int64, error) {
+	result, err := q.db.Exec(ctx, replacePasswordHash,
+		arg.NewHash,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.OldHash,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const updateDisplayName = `-- name: UpdateDisplayName :execrows
 UPDATE users
 SET display_name = $2, updated_at = $3

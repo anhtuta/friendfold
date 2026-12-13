@@ -614,7 +614,11 @@ func TestChangeAddPasswordWhenHashEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Register: %v", err)
 	}
-	if err := users.UpdatePasswordHash(ctx, out.User.ID, "", svc.now()); err != nil {
+	u, err := users.ByID(ctx, out.User.ID)
+	if err != nil {
+		t.Fatalf("ByID: %v", err)
+	}
+	if err := users.ReplacePasswordHash(ctx, u.ID, u.PasswordHash, "", svc.now()); err != nil {
 		t.Fatalf("clear hash: %v", err)
 	}
 	var ve ValidationError

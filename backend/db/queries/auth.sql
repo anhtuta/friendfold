@@ -73,6 +73,13 @@ UPDATE users
 SET password_hash = $2, updated_at = $3
 WHERE id = $1 AND deleted_at IS NULL;
 
+-- name: ReplacePasswordHash :execrows
+UPDATE users
+SET password_hash = sqlc.arg(new_hash), updated_at = sqlc.arg(updated_at)
+WHERE id = sqlc.arg(id)
+  AND deleted_at IS NULL
+  AND password_hash IS NOT DISTINCT FROM sqlc.narg(old_hash);
+
 -- name: UpdateDisplayName :execrows
 UPDATE users
 SET display_name = $2, updated_at = $3

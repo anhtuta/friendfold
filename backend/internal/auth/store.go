@@ -21,7 +21,7 @@ type accountRepo interface {
 	ConsumeVerifyToken(ctx context.Context, hash []byte, now time.Time) (userID int64, err error)
 	LiveResetUser(ctx context.Context, hash []byte, now time.Time) (User, error)
 	ConsumeResetAndSetPassword(ctx context.Context, hash []byte, passwordHash string, now time.Time) (userID int64, err error)
-	UpdatePasswordHash(ctx context.Context, userID int64, passwordHash string, now time.Time) error
+	ReplacePasswordHash(ctx context.Context, userID int64, oldHash, newHash string, now time.Time) error
 	UpdateDisplayName(ctx context.Context, userID int64, displayName string, now time.Time) error
 }
 
@@ -200,14 +200,21 @@ func (s *Store) ConsumeResetAndSetPassword(ctx context.Context, hash []byte, pas
 	return userID, nil
 }
 
-// UpdatePasswordHash writes a new argon2id hash for a live user.
-func (s *Store) UpdatePasswordHash(ctx context.Context, userID int64, passwordHash string, now time.Time) error {
-	if err := s.q.UpdatePasswordHash(ctx, sqlc.UpdatePasswordHashParams{
-		ID:           userID,
-		PasswordHash: pgtype.Text{String: passwordHash, Valid: passwordHash != ""},
-		UpdatedAt:    pgTime(now),
-	}); err != nil {
-		return fmt.Errorf("auth update password: %w", err)
+// ReplacePasswordHash writes a new argon2id hash for a live user, but only if
+// the stored hash is still oldHash ("" means no password). Otherwise it changes
+// nothing and returns ErrNotFound.
+func (s *Store) ReplacePasswordHash(ctx context.Context, userID int64, oldHash, newHash string, now time.Time) error {
+	n, err := s.q.ReplacePasswordHash(ctx, sqlc.ReplacePasswordHashParams{
+		ID:        userID,
+		OldHash:   pgtype.Text{String: oldHash, Valid: oldHash != ""},
+		NewHash:   pgtype.Text{String: newHash, Valid: newHash != ""},
+		UpdatedAt: pgTime(now),
+	})
+	if err != nil {
+		return fmt.Errorf("auth replace password: %w", err)
+	}
+	if n == 0 {
+		return ErrNotFound
 	}
 	return nil
 }
