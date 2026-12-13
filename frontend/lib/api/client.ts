@@ -23,6 +23,7 @@ export type BlockedUser = components["schemas"]["BlockedUser"];
 export type Post = components["schemas"]["Post"];
 export type PostList = components["schemas"]["PostList"];
 export type PostPrivacy = components["schemas"]["PostPrivacy"];
+export type PostPhoto = components["schemas"]["PostPhoto"];
 export type CreatePostRequest = components["schemas"]["CreatePostRequest"];
 export type PatchPostRequest = components["schemas"]["PatchPostRequest"];
 
