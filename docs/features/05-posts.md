@@ -1,6 +1,6 @@
 # Feature 05: Posts
 
-**Status:** In progress (phase 7)  
+**Status:** In progress (phase 8)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -188,7 +188,7 @@ The timeline takes `limit` (default 20, max 50) and an opaque `cursor` over `(cr
 5. **Remove from a draft.** Delete the unattached row first, then its files. A photo being attached at the same moment is either attached or removed, never both.
 6. **Delete a post.** Set `deleted_at` first, then delete the files, then the `post_media` rows. If deleting a file fails, log it and keep that row so a later cleanup job can retry. The request still succeeds.
 
-`blob.ValidateKey` must accept the two new key formats and nothing else. Never log post photo keys.
+`blob.ValidateKey` must accept the two new key formats and nothing else. Never log post photo keys: request logs record `/v1/media/post/{token}/…`, and storage errors have the key replaced before they are logged.
 
 ## Module boundaries
 
@@ -356,7 +356,7 @@ Acceptance:
 
 ### Phase 8 — Photo backend
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -364,11 +364,11 @@ Work:
 
 Acceptance:
 
-- [ ] Posts with 1–10 photos keep their order. Photo-only posts work; 11 photos are rejected.
-- [ ] Attaching another user's, a used, or an expired photo fails and saves no post.
-- [ ] Two posts created at once cannot use the same photo.
-- [ ] A wrong file type is rejected, and stored photos contain no EXIF.
-- [ ] Deleting a post removes its files. A failed file deletion keeps the row and still returns 204.
+- [x] Posts with 1–10 photos keep their order. Photo-only posts work; 11 photos are rejected.
+- [x] Attaching another user's, a used, or an expired photo fails and saves no post.
+- [x] Two posts created at once cannot use the same photo.
+- [x] A wrong file type is rejected, and stored photos contain no EXIF.
+- [x] Deleting a post removes its files. A failed file deletion keeps the row and still returns 204.
 
 ### Phase 9 — Photo UI
 

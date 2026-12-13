@@ -17,6 +17,7 @@ const (
 	editLimit       = 60
 	readLimit       = 120
 	shortWindow     = 15 * time.Minute
+	oneHour         = time.Hour
 )
 
 type idGen interface {
@@ -66,6 +67,12 @@ type Service struct {
 	limiter limiter
 	logger  *slog.Logger
 	now     func() time.Time
+
+	// Photos; nil until WithMedia.
+	blobs      blobStore
+	images     imageProcessor
+	publicBase string
+	newToken   func() (string, error)
 }
 
 // NewService wires dependencies. events, limiter, and logger may be nil.
@@ -77,14 +84,15 @@ func NewService(repo repo, friends Friends, people People, events Events, ids id
 		events = NoopEvents{}
 	}
 	return &Service{
-		repo:    repo,
-		friends: friends,
-		people:  people,
-		events:  events,
-		ids:     ids,
-		limiter: limiter,
-		logger:  logger,
-		now:     time.Now,
+		repo:     repo,
+		friends:  friends,
+		people:   people,
+		events:   events,
+		ids:      ids,
+		limiter:  limiter,
+		logger:   logger,
+		now:      time.Now,
+		newToken: newPhotoToken,
 	}
 }
 
@@ -97,7 +105,10 @@ func (s *Service) Create(ctx context.Context, authorID int64, in CreateInput) (P
 	if err != nil {
 		return Post{}, err
 	}
-	if body == "" {
+	if err := checkMediaIDs(in.MediaIDs); err != nil {
+		return Post{}, err
+	}
+	if body == "" && len(in.MediaIDs) == 0 {
 		return Post{}, ValidationError{Msg: "post must not be empty"}
 	}
 	privacy := PrivacyFriends
@@ -128,13 +139,13 @@ func (s *Service) Create(ctx context.Context, authorID int64, in CreateInput) (P
 	if err != nil {
 		return Post{}, fmt.Errorf("post id: %w", err)
 	}
-	p, err := s.repo.Insert(ctx, Post{
-		ID:        id,
-		AuthorID:  authorID,
-		Body:      body,
-		Privacy:   privacy,
-		CreatedAt: s.now().UTC(),
-	})
+	now := s.now().UTC()
+	p := Post{ID: id, AuthorID: authorID, Body: body, Privacy: privacy, CreatedAt: now}
+	if len(in.MediaIDs) == 0 {
+		p, err = s.repo.Insert(ctx, p)
+	} else {
+		p, err = s.repo.InsertWithMedia(ctx, p, in.MediaIDs, now.Add(-UnattachedTTL))
+	}
 	if err != nil {
 		return Post{}, err
 	}
@@ -162,7 +173,11 @@ func (s *Service) Get(ctx context.Context, viewerID, id int64, ip string) (Post,
 	if p.Author, err = s.author(ctx, p.AuthorID); err != nil {
 		return Post{}, err
 	}
-	return p, nil
+	one := []Post{p}
+	if err := s.withPhotos(ctx, one); err != nil {
+		return Post{}, err
+	}
+	return one[0], nil
 }
 
 // CanView reports whether viewerID (0 = signed out) may see p.
@@ -220,6 +235,9 @@ func (s *Service) ListByAuthor(ctx context.Context, viewerID int64, username, cu
 	for i := range rows {
 		rows[i].Author = author
 	}
+	if err := s.withPhotos(ctx, rows); err != nil {
+		return Page{}, err
+	}
 	page.Items = rows
 	return page, nil
 }
@@ -239,9 +257,6 @@ func (s *Service) Update(ctx context.Context, viewerID, id int64, in PatchInput)
 		if body, err = normalizeBody(*in.Body); err != nil {
 			return Post{}, err
 		}
-		if body == "" {
-			return Post{}, ValidationError{Msg: "post must not be empty"}
-		}
 	}
 	if in.Privacy != nil {
 		if privacy, err = parsePrivacy(*in.Privacy); err != nil {
@@ -257,6 +272,15 @@ func (s *Service) Update(ctx context.Context, viewerID, id int64, in PatchInput)
 	}
 	if old.AuthorID != viewerID {
 		return Post{}, ErrNotFound
+	}
+	one := []Post{old}
+	if err := s.withPhotos(ctx, one); err != nil {
+		return Post{}, err
+	}
+	old = one[0]
+	// A photo post may have no text; a text post must keep some.
+	if in.Body != nil && body == "" && len(old.Photos) == 0 {
+		return Post{}, ValidationError{Msg: "post must not be empty"}
 	}
 	next := old
 	now := s.now().UTC()
@@ -276,6 +300,7 @@ func (s *Service) Update(ctx context.Context, viewerID, id int64, in PatchInput)
 	if err != nil {
 		return Post{}, err
 	}
+	updated.Photos = old.Photos
 	if updated.Author, err = s.author(ctx, updated.AuthorID); err != nil {
 		return Post{}, err
 	}
@@ -297,6 +322,9 @@ func (s *Service) Delete(ctx context.Context, viewerID, id int64) error {
 	if err != nil {
 		return err
 	}
+	// The post is gone first, so its photos are no longer listed anywhere;
+	// then the files go, so their URLs stop working (plan Q3).
+	s.deletePostFiles(ctx, p)
 	s.emit(ctx, "deleted", p, s.events.PostDeleted)
 	return nil
 }
@@ -377,6 +405,21 @@ func (s *Service) allow(ctx context.Context, key string, limit int, window time.
 	}
 	if !res.Allowed {
 		return RateLimitError{RetryAfter: res.RetryAfter}
+	}
+	return nil
+}
+
+// checkMediaIDs bounds the list and rejects repeats.
+func checkMediaIDs(ids []int64) error {
+	if len(ids) > MaxPhotos {
+		return ValidationError{Msg: "a post can have at most 10 photos"}
+	}
+	seen := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		if id <= 0 || seen[id] {
+			return ValidationError{Msg: "mediaIds must be distinct photo ids"}
+		}
+		seen[id] = true
 	}
 	return nil
 }

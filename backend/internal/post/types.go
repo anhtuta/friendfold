@@ -13,6 +13,14 @@ var (
 	ErrUnauthenticated  = errors.New("post: unauthenticated")
 	ErrUsernameRequired = errors.New("post: username required")
 	ErrRateLimited      = errors.New("post: rate limited")
+	// ErrInvalidMedia is a mediaId that is unknown, someone else's, already
+	// attached, or too old. The client is not told which.
+	ErrInvalidMedia  = errors.New("post: invalid media")
+	ErrMediaLimit    = errors.New("post: too many unattached photos")
+	ErrInvalidImage  = errors.New("post: invalid image")
+	ErrTooLarge      = errors.New("post: file too large")
+	ErrMediaBusy     = errors.New("post: image processing busy")
+	errMediaDisabled = errors.New("post: photo storage is not configured")
 )
 
 // Privacy values as stored. The API spells PrivacyOnlyMe as "onlyMe".
@@ -26,6 +34,17 @@ const (
 	MaxBodyRunes = 5000
 	DefaultLimit = 20
 	MaxLimit     = 50
+
+	// MaxPhotos is the most photos one post can have.
+	MaxPhotos = 10
+	// MaxPhotoBytes caps one upload before it is decoded.
+	MaxPhotoBytes = 10 << 20
+	// FeedLongEdge and FullLongEdge are the two stored sizes (never enlarged).
+	FeedLongEdge = 1080
+	FullLongEdge = 2048
+	// MaxUnattached photos from the last UnattachedTTL may wait for a post.
+	MaxUnattached = 20
+	UnattachedTTL = 24 * time.Hour
 )
 
 // ValidationError is a 400 validation_error.
@@ -65,6 +84,25 @@ type Post struct {
 	UpdatedAt time.Time
 	// EditedAt is zero when the body never changed.
 	EditedAt time.Time
+	// Photos are in display order. Empty for a text post.
+	Photos []Media
+}
+
+// Media is one post_media row: a photo stored in two sizes. PostID is 0
+// until the photo is attached.
+type Media struct {
+	ID         int64
+	AuthorID   int64
+	PostID     int64
+	SortOrder  int
+	FeedKey    string
+	FeedWidth  int
+	FeedHeight int
+	FullKey    string
+	FullWidth  int
+	FullHeight int
+	Bytes      int
+	CreatedAt  time.Time
 }
 
 // Page is a cursor page of posts.
@@ -77,6 +115,8 @@ type Page struct {
 type CreateInput struct {
 	Body    string
 	Privacy string
+	// MediaIDs are uploaded photos to attach, in display order.
+	MediaIDs []int64
 }
 
 // PatchInput is PATCH /v1/posts/{id}. A nil field is left unchanged.
