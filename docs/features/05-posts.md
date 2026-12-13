@@ -1,6 +1,6 @@
 # Feature 05: Posts
 
-**Status:** Not started  
+**Status:** In progress (phase 1)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -258,7 +258,7 @@ Each phase is **one PR**, merged in this order. Text posts are usable after phas
 
 ### Phase 1 — API contract for text posts
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
