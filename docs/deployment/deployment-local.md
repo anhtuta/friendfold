@@ -147,7 +147,7 @@ Names live in `.env.example`. Empty values fall back to these (see `backend/inte
 | `WEB_ORIGIN` | `http://localhost:3000` | API CORS allowlist; email links |
 | `TRUSTED_PROXIES` | empty (trust nobody) | API; see [Client IP behind a proxy](#client-ip-behind-a-proxy) |
 | `API_BASE_URL` | `http://localhost:8080` | Next.js server → API |
-| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8080` | Browser → API |
+| `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8080` | Browser → API. Fixed when the web app is built, so set it for `pnpm build`, not only `pnpm start` |
 | `SNOWFLAKE_WORKER_ID` | `1` (0–1023) | API |
 | `LOG_LEVEL` | `info` | API (`debug`/`info`/`warn`/`error`) |
 | `PGX_MAX_CONNS` | `10` (1–100) | API |

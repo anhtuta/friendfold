@@ -19,7 +19,7 @@ BUG-01 to BUG-13 came from a code review in December 2026. Each file says whethe
 | [BUG-11](11-session-survives-password-change.md) | An old-password login can survive a password change | Medium | auth | Decided | Fixed |
 | [BUG-12](12-logged-out-session-returns.md) | A logged-out session can come back | Low | platform | — | Fixed |
 | [BUG-13](13-unverified-email-squatting.md) | Someone can claim your email address and you cannot get it back | Medium | auth | Decided | Fixed |
-| [BUG-14](14-browser-api-url-ignored.md) | The browser ignores NEXT_PUBLIC_API_BASE_URL | High | web | — | Open |
+| [BUG-14](14-browser-api-url-ignored.md) | The browser ignores NEXT_PUBLIC_API_BASE_URL | High | web | — | Fixed |
 | [BUG-15](15-password-change-overwrites-reset.md) | A password change can overwrite a reset that just finished | Medium | auth | — | Open |
 
 ## Rules

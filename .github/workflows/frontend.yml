@@ -41,5 +41,14 @@ jobs:
         run: pnpm test
       - name: lint
         run: pnpm lint
+      # Not the default address, so the next step can tell the two apart.
       - name: build
+        env:
+          NEXT_PUBLIC_API_BASE_URL: https://api.ci.example
         run: pnpm build
+      - name: browser code uses the configured API address
+        run: |
+          if ! grep -rqF "https://api.ci.example" .next/static; then
+            echo "::error::NEXT_PUBLIC_API_BASE_URL is missing from the built browser code"
+            exit 1
+          fi

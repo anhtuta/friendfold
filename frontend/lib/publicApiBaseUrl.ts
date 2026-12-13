@@ -1,10 +1,13 @@
 const defaultPublicAPIBaseURL = "http://localhost:8080";
 const maxPublicAPIBaseURLLength = 200;
 
-type EnvMap = Record<string, string | undefined>;
-
-export function publicApiBaseUrl(env: EnvMap = process.env): string {
-  const raw = env.NEXT_PUBLIC_API_BASE_URL?.trim();
+// Next.js puts the value into browser code only where the source says
+// process.env.NEXT_PUBLIC_API_BASE_URL literally. Do not read it through a
+// variable or parameter: the browser would silently use the default.
+export function publicApiBaseUrl(
+  value: string | undefined = process.env.NEXT_PUBLIC_API_BASE_URL,
+): string {
+  const raw = value?.trim();
   if (raw === undefined || raw === "") {
     return defaultPublicAPIBaseURL;
   }
