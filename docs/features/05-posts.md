@@ -1,6 +1,6 @@
 # Feature 05: Posts
 
-**Status:** In progress (phase 6)  
+**Status:** In progress (phase 7)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -342,7 +342,7 @@ Acceptance:
 
 ### Phase 7 — Photo contract and migration
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -351,8 +351,8 @@ Work:
 
 Acceptance:
 
-- [ ] The spec passes lint and existing clients still work.
-- [ ] The migration runs up and down, and its constraints are tested.
+- [x] The spec passes lint and existing clients still work.
+- [x] The migration runs up and down, and its constraints are tested.
 
 ### Phase 8 — Photo backend
 

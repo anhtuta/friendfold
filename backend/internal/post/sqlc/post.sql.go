@@ -11,6 +11,100 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const attachMedia = `-- name: AttachMedia :execrows
+UPDATE post_media AS m
+SET post_id = $1,
+    sort_order = o.ord - 1
+FROM unnest($4::bigint[]) WITH ORDINALITY AS o (id, ord)
+WHERE m.id = o.id
+  AND m.author_id = $2
+  AND m.post_id IS NULL
+  AND m.created_at > $3
+`
+
+type AttachMediaParams struct {
+	PostID   pgtype.Int8
+	AuthorID int64
+	Since    pgtype.Timestamptz
+	MediaIds []int64
+}
+
+// Claims photos for a new post in the order of @media_ids. The caller runs
+// this in the post's transaction and rolls back unless every photo was
+// claimed. A concurrent claim of the same row waits for the other
+// transaction, then sees post_id set and skips it.
+func (q *Queries) AttachMedia(ctx context.Context, arg AttachMediaParams) (int64, error) {
+	result, err := q.db.Exec(ctx, attachMedia,
+		arg.PostID,
+		arg.AuthorID,
+		arg.Since,
+		arg.MediaIds,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const countRecentUnattachedMedia = `-- name: CountRecentUnattachedMedia :one
+SELECT count(*)
+FROM post_media
+WHERE author_id = $1
+  AND post_id IS NULL
+  AND created_at > $2
+`
+
+type CountRecentUnattachedMediaParams struct {
+	AuthorID int64
+	Since    pgtype.Timestamptz
+}
+
+func (q *Queries) CountRecentUnattachedMedia(ctx context.Context, arg CountRecentUnattachedMediaParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countRecentUnattachedMedia, arg.AuthorID, arg.Since)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const deletePostMediaRow = `-- name: DeletePostMediaRow :exec
+DELETE FROM post_media
+WHERE id = $1
+`
+
+// After a deleted post's files are gone. Rows whose files could not be
+// deleted are kept so a cleanup job can retry.
+func (q *Queries) DeletePostMediaRow(ctx context.Context, id int64) error {
+	_, err := q.db.Exec(ctx, deletePostMediaRow, id)
+	return err
+}
+
+const deleteUnattachedMedia = `-- name: DeleteUnattachedMedia :one
+DELETE FROM post_media
+WHERE id = $1
+  AND author_id = $2
+  AND post_id IS NULL
+RETURNING feed_key, full_key
+`
+
+type DeleteUnattachedMediaParams struct {
+	ID       int64
+	AuthorID int64
+}
+
+type DeleteUnattachedMediaRow struct {
+	FeedKey string
+	FullKey string
+}
+
+// Removes a draft photo. A photo attached at the same moment is either
+// attached (no row deleted here) or deleted (the attach claims fewer rows).
+func (q *Queries) DeleteUnattachedMedia(ctx context.Context, arg DeleteUnattachedMediaParams) (DeleteUnattachedMediaRow, error) {
+	row := q.db.QueryRow(ctx, deleteUnattachedMedia, arg.ID, arg.AuthorID)
+	var i DeleteUnattachedMediaRow
+	err := row.Scan(&i.FeedKey, &i.FullKey)
+	return i, err
+}
+
 const getLivePost = `-- name: GetLivePost :one
 SELECT id, author_id, body, privacy, created_at, updated_at, edited_at, deleted_at
 FROM posts
@@ -74,6 +168,69 @@ func (q *Queries) InsertPost(ctx context.Context, arg InsertPostParams) (Post, e
 		&i.UpdatedAt,
 		&i.EditedAt,
 		&i.DeletedAt,
+	)
+	return i, err
+}
+
+const insertPostMedia = `-- name: InsertPostMedia :one
+INSERT INTO post_media (
+    id,
+    author_id,
+    feed_key,
+    feed_width,
+    feed_height,
+    full_key,
+    full_width,
+    full_height,
+    bytes,
+    created_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+)
+RETURNING id, author_id, post_id, sort_order, feed_key, feed_width, feed_height, full_key, full_width, full_height, bytes, created_at
+`
+
+type InsertPostMediaParams struct {
+	ID         int64
+	AuthorID   int64
+	FeedKey    string
+	FeedWidth  int32
+	FeedHeight int32
+	FullKey    string
+	FullWidth  int32
+	FullHeight int32
+	Bytes      int32
+	CreatedAt  pgtype.Timestamptz
+}
+
+// An uploaded photo that is not attached to a post yet.
+func (q *Queries) InsertPostMedia(ctx context.Context, arg InsertPostMediaParams) (PostMedia, error) {
+	row := q.db.QueryRow(ctx, insertPostMedia,
+		arg.ID,
+		arg.AuthorID,
+		arg.FeedKey,
+		arg.FeedWidth,
+		arg.FeedHeight,
+		arg.FullKey,
+		arg.FullWidth,
+		arg.FullHeight,
+		arg.Bytes,
+		arg.CreatedAt,
+	)
+	var i PostMedia
+	err := row.Scan(
+		&i.ID,
+		&i.AuthorID,
+		&i.PostID,
+		&i.SortOrder,
+		&i.FeedKey,
+		&i.FeedWidth,
+		&i.FeedHeight,
+		&i.FullKey,
+		&i.FullWidth,
+		&i.FullHeight,
+		&i.Bytes,
+		&i.CreatedAt,
 	)
 	return i, err
 }
@@ -169,6 +326,46 @@ func (q *Queries) ListAuthorPostsAfter(ctx context.Context, arg ListAuthorPostsA
 			&i.UpdatedAt,
 			&i.EditedAt,
 			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMediaForPosts = `-- name: ListMediaForPosts :many
+SELECT id, author_id, post_id, sort_order, feed_key, feed_width, feed_height, full_key, full_width, full_height, bytes, created_at
+FROM post_media
+WHERE post_id = ANY($1::bigint[])
+ORDER BY post_id, sort_order
+`
+
+func (q *Queries) ListMediaForPosts(ctx context.Context, postIds []int64) ([]PostMedia, error) {
+	rows, err := q.db.Query(ctx, listMediaForPosts, postIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PostMedia{}
+	for rows.Next() {
+		var i PostMedia
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorID,
+			&i.PostID,
+			&i.SortOrder,
+			&i.FeedKey,
+			&i.FeedWidth,
+			&i.FeedHeight,
+			&i.FullKey,
+			&i.FullWidth,
+			&i.FullHeight,
+			&i.Bytes,
+			&i.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
