@@ -60,7 +60,7 @@ func logRequestError(r *http.Request, level slog.Level, msg string, attrs ...slo
 	attrs = append(attrs,
 		slog.String("request_id", RequestIDFrom(ctx)),
 		slog.String("method", r.Method),
-		slog.String("route", r.URL.Path),
+		slog.String("route", logRoute(r.URL.Path)),
 	)
 	if rl, ok := ctx.Value(requestLogKey{}).(*requestLog); ok && rl != nil {
 		logger = rl.logger
