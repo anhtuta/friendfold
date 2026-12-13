@@ -1,6 +1,7 @@
 import { productName, tagline } from "@/lib/copy";
 
 import { HomeAuthLinks } from "./HomeAuthLinks";
+import { HomeComposer } from "./HomeComposer";
 
 export function HomePage() {
   return (
@@ -10,6 +11,7 @@ export function HomePage() {
       </h1>
       <p className="text-lg text-muted">{tagline}</p>
       <HomeAuthLinks />
+      <HomeComposer />
     </main>
   );
 }

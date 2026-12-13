@@ -2,8 +2,18 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { loadMoreLabel, postsLoadError, profilePostsEmpty, retryLabel } from "@/lib/copy";
+import {
+  composerLabel,
+  loadMoreLabel,
+  postSubmitLabel,
+  postsLoadError,
+  profilePostsEmpty,
+  retryLabel,
+} from "@/lib/copy";
+import { lanAuth, minhAuth, signedOutAuth } from "@/lib/testAuth";
 import { makePost } from "@/lib/testPosts";
+
+import { AuthContext } from "./AuthProvider";
 
 import { ProfilePosts } from "./ProfilePosts";
 
@@ -27,10 +37,18 @@ function stubFetch(...responses: Response[]) {
   return fetchMock;
 }
 
+function renderPosts() {
+  return render(
+    <AuthContext.Provider value={signedOutAuth}>
+      <ProfilePosts username="minh" />
+    </AuthContext.Provider>,
+  );
+}
+
 describe("ProfilePosts", () => {
   it("shows the empty state", async () => {
     stubFetch(jsonResponse({ items: [], nextCursor: null }));
-    render(<ProfilePosts username="minh" />);
+    renderPosts();
     expect(await screen.findByText(profilePostsEmpty)).toBeInTheDocument();
   });
 
@@ -39,7 +57,7 @@ describe("ProfilePosts", () => {
       jsonResponse({ items: [makePost({ id: "2", body: "second" })], nextCursor: "example-cursor" }),
       jsonResponse({ items: [makePost({ id: "1", body: "first" })], nextCursor: null }),
     );
-    render(<ProfilePosts username="minh" />);
+    renderPosts();
     expect(await screen.findByText("second")).toBeInTheDocument();
     expect(String(fetchMock.mock.calls[0]?.[0])).toMatch(/\/v1\/users\/minh\/posts$/);
 
@@ -57,11 +75,42 @@ describe("ProfilePosts", () => {
       jsonResponse({ error: { code: "internal", message: "boom" } }, 500),
       jsonResponse({ items: [makePost()], nextCursor: null }),
     );
-    render(<ProfilePosts username="minh" />);
+    renderPosts();
     expect(await screen.findByText(postsLoadError)).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: retryLabel }));
     await waitFor(() => {
       expect(screen.getByText("Coffee with Lan this morning.")).toBeInTheDocument();
     });
+  });
+});
+
+describe("ProfilePosts on your own profile", () => {
+  it("adds a new post to the top", async () => {
+    stubFetch(
+      jsonResponse({ items: [makePost({ id: "1", body: "older" })], nextCursor: null }),
+      jsonResponse(makePost({ id: "2", body: "newer" }), 201),
+    );
+    render(
+      <AuthContext.Provider value={minhAuth}>
+        <ProfilePosts username="minh" />
+      </AuthContext.Provider>,
+    );
+    expect(await screen.findByText("older")).toBeInTheDocument();
+    await userEvent.type(screen.getByLabelText(composerLabel), "newer");
+    await userEvent.click(screen.getByRole("button", { name: postSubmitLabel }));
+    expect(await screen.findByText("newer")).toBeInTheDocument();
+    const order = screen.getAllByRole("article").map((a) => a.textContent);
+    expect(order[0]).toContain("newer");
+  });
+
+  it("has no composer on someone else's profile", async () => {
+    stubFetch(jsonResponse({ items: [], nextCursor: null }));
+    render(
+      <AuthContext.Provider value={lanAuth}>
+        <ProfilePosts username="minh" />
+      </AuthContext.Provider>,
+    );
+    expect(await screen.findByText(profilePostsEmpty)).toBeInTheDocument();
+    expect(screen.queryByLabelText(composerLabel)).not.toBeInTheDocument();
   });
 });

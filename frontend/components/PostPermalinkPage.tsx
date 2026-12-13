@@ -1,7 +1,7 @@
 import type { Post } from "@/lib/api/client";
 import { postNotFoundBody, postNotFoundHeading } from "@/lib/copy";
 
-import { PostCard } from "./PostCard";
+import { PermalinkPost } from "./PermalinkPost";
 
 type PostPermalinkPageProps = {
   /** null when the post is missing, deleted, or hidden from this viewer. */
@@ -20,7 +20,7 @@ export function PostPermalinkPage({ post }: PostPermalinkPageProps) {
   return (
     <main className="mx-auto max-w-xl px-6 py-10">
       <h1 className="sr-only">{`Post by ${post.author.displayName}`}</h1>
-      <PostCard post={post} />
+      <PermalinkPost post={post} />
     </main>
   );
 }
