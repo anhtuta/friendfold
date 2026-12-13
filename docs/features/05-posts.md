@@ -1,6 +1,6 @@
 # Feature 05: Posts
 
-**Status:** In progress (phase 1)  
+**Status:** In progress (phase 2)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -271,7 +271,7 @@ Acceptance:
 
 ### Phase 2 — `posts` migration and queries
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
