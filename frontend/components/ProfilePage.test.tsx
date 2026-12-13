@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }),
@@ -36,6 +36,23 @@ const anonymous: AuthState = {
   logout: async () => {},
 };
 
+beforeEach(() => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(
+      async () =>
+        new Response(JSON.stringify({ items: [], nextCursor: null }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+    ),
+  );
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 function renderProfile(profile: PublicProfile | null) {
   return render(
     <AuthContext.Provider value={anonymous}>
@@ -52,12 +69,16 @@ describe("ProfilePage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("@minh")).toBeInTheDocument();
     expect(screen.getByText("Into the fold of friends.")).toBeInTheDocument();
-    expect(screen.getByText(profilePostsEmpty)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Minh" })).toBeInTheDocument();
     expect(screen.queryByText(/minh@example.com/)).not.toBeInTheDocument();
     expect(screen.queryByText(/email/i)).not.toBeInTheDocument();
     expect(screen.getByText(friendSignInPrompt)).toBeInTheDocument();
     expect(screen.getByText(profileFriendsSignIn)).toBeInTheDocument();
+  });
+
+  it("lists posts, with an empty state", async () => {
+    renderProfile(minh);
+    expect(await screen.findByText(profilePostsEmpty)).toBeInTheDocument();
   });
 
   it("renders a 404 state for a missing user", () => {

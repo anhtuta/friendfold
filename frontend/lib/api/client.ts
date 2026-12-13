@@ -20,6 +20,9 @@ export type FriendListItem = components["schemas"]["FriendListItem"];
 export type FriendRequestList = components["schemas"]["FriendRequestList"];
 export type BlockedList = components["schemas"]["BlockedList"];
 export type BlockedUser = components["schemas"]["BlockedUser"];
+export type Post = components["schemas"]["Post"];
+export type PostList = components["schemas"]["PostList"];
+export type PostPrivacy = components["schemas"]["PostPrivacy"];
 
 export async function apiFetch(
   path: string,
@@ -266,4 +269,26 @@ export async function unblockUser(userId: string): Promise<void> {
   if (!res.ok) {
     throw new Error(await readErrorMessage(res));
   }
+}
+
+/** Posts by `username` that the viewer may see. null: the user is not found. */
+export async function fetchUserPosts(
+  username: string,
+  cursor?: string,
+): Promise<PostList | null> {
+  const query = new URLSearchParams();
+  if (cursor) {
+    query.set("cursor", cursor);
+  }
+  const suffix = query.size > 0 ? `?${query.toString()}` : "";
+  const res = await apiFetch(
+    `/v1/users/${encodeURIComponent(username)}/posts${suffix}`,
+  );
+  if (res.status === 404) {
+    return null;
+  }
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as PostList;
 }
