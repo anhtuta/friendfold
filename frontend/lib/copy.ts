@@ -135,6 +135,36 @@ export const postPrivacyLabels = {
   onlyMe: "Only me",
 } as const;
 
+export const composerLabel = "Write a post";
+
+export const composerPlaceholder = "What's on your mind?";
+
+export const privacySelectLabel = "Who can see this";
+
+export const postSubmitLabel = "Post";
+
+export const postSubmittingLabel = "Posting…";
+
+export const postCreatedMessage = "Your post is published.";
+
+export const viewPostLabel = "View post";
+
+export const postOptionsLabel = "Post options";
+
+export const editPostLabel = "Edit";
+
+export const deletePostLabel = "Delete";
+
+export const deletePostConfirm = "Delete this post? This can't be undone.";
+
+export const keepPostLabel = "Keep post";
+
+export const saveEditLabel = "Save";
+
+export const cancelEditLabel = "Cancel";
+
+export const editPostTextLabel = "Post text";
+
 export const postNotFoundHeading = "Post not found";
 
 export const postNotFoundBody =

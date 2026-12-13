@@ -1,6 +1,6 @@
 # Feature 05: Posts
 
-**Status:** In progress (phase 4)  
+**Status:** In progress (phase 5)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -314,7 +314,7 @@ Acceptance:
 
 ### Phase 5 — Composer, edit and delete
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
