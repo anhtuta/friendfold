@@ -4,7 +4,7 @@
 **Owner:** —  
 **Plan version:** 2
 
-> The owner confirmed all nine decisions below on 2026-12-13. [ADR 0011](../decisions/0011-post-photo-access.md) must be **Accepted** before phase 7 (the photo contract) starts. Phases 1–6 do not depend on it.
+> The owner confirmed all nine decisions below, the details they led to, and [ADR 0011](../decisions/0011-post-photo-access.md) on 2026-12-13. Implement phases in order.
 
 ## Goal
 
@@ -344,8 +344,6 @@ Acceptance:
 
 **Status:** Not started  
 
-Requires ADR 0011 to be Accepted.
-
 Work:
 
 - Add the `post-media` endpoints, `photos`, `mediaIds` and the new media key format to the spec.
@@ -397,7 +395,7 @@ Acceptance:
 
 ## Decisions
 
-The owner confirmed all nine on 2026-12-13, choosing the recommended option each time.
+The owner confirmed all nine on 2026-12-13, choosing the recommended option each time. The owner also confirmed these details: the 20-photo limit on recent unposted photos (F-05-11), the `/v1/post-media` path, requiring a username to post (F-05-12), 60 uploads per hour, and the link shown after posting from `/` (F-05-08).
 
 ### Q1 — Who can open a photo's URL?
 

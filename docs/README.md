@@ -51,7 +51,7 @@ Architecture Decision Records. Write a new one when a choice is expensive to rev
 | [0008](decisions/0008-dark-theme.md) | Dark theme as the default look | Accepted |
 | [0009](decisions/0009-object-storage.md) | Object storage behind `ObjectStore` (fs / S3-compatible) | Accepted |
 | [0010](decisions/0010-symmetric-friendships-and-blocks.md) | Dual-row friendships and one-way blocks (mutual hide) | Accepted |
-| [0011](decisions/0011-post-photo-access.md) | Post photos use unguessable public URLs | Proposed |
+| [0011](decisions/0011-post-photo-access.md) | Post photos use unguessable public URLs | Accepted |
 
 ## Agent rules
 

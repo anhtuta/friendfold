@@ -1,6 +1,6 @@
 # ADR 0011: Post photos use unguessable public URLs
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 - **Tags:** media, privacy, posts, storage, cdn
 
