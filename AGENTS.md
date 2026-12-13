@@ -94,7 +94,11 @@ Accepted ADRs already in the repo:
 - [0009](docs/decisions/0009-object-storage.md) — object storage behind an interface (fs / S3-compatible)
 - [0010](docs/decisions/0010-symmetric-friendships-and-blocks.md) — dual-row friendships and one-way blocks
 
-Next number is `0011`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
+Proposed, not yet accepted:
+
+- [0011](docs/decisions/0011-post-photo-access.md) — post photos use unguessable public URLs
+
+Next number is `0012`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
 
 ## (d) API contract first
 
