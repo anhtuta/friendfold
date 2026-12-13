@@ -8,6 +8,7 @@ import (
 	"image/color"
 	"image/gif"
 	"io"
+	"strings"
 	"sync"
 	"testing"
 
@@ -167,3 +168,39 @@ func TestReplaceAvatarDeletesPrevious(t *testing.T) {
 }
 
 func encodeJPEG(t *testing.T, w, h int) []byte { return imagingtest.JPEG(t, w, h) }
+
+// failingGet is an object store whose reads fail with an error that names
+// the file, as the fs driver's do.
+type failingGet struct{ *memBlob }
+
+func (failingGet) Get(_ context.Context, key string) (io.ReadCloser, string, error) {
+	return nil, "", errors.New("open /data/media/" + key + ": input/output error")
+}
+
+func TestOpenObjectErrorHidesKey(t *testing.T) {
+	t.Parallel()
+	svc, _ := testMediaService(t)
+	svc.WithMedia(failingGet{newMemBlob()}, &seqIDs{}, imaging.NewProcessor(imaging.DefaultSlots, imaging.DefaultWait))
+	key := "post/0123456789abcdef0123456789abcdef/full.jpg"
+	_, _, err := svc.OpenObject(context.Background(), key)
+	if err == nil || errors.Is(err, ErrNotFound) {
+		t.Fatalf("err = %v, want an internal error", err)
+	}
+	if strings.Contains(err.Error(), "0123456789abcdef") {
+		t.Errorf("error names the key: %v", err)
+	}
+}
+
+func TestOpenObjectServesPostPhotoKeys(t *testing.T) {
+	t.Parallel()
+	svc, store := testMediaService(t)
+	key := "post/0123456789abcdef0123456789abcdef/feed.jpg"
+	if err := store.Put(context.Background(), key, "image/jpeg", strings.NewReader("jpeg")); err != nil {
+		t.Fatal(err)
+	}
+	rc, _, err := svc.OpenObject(context.Background(), key)
+	if err != nil {
+		t.Fatalf("OpenObject = %v", err)
+	}
+	_ = rc.Close()
+}

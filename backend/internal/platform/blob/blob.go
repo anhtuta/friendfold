@@ -51,12 +51,15 @@ type S3Config struct {
 	PathStyle bool
 }
 
-// keyRe is the only shape Put/Get/Delete accept. Snowflake object ids are
-// decimal; tests and OpenAPI examples may use a hyphenated fake like
-// example-object.
-var keyRe = regexp.MustCompile(`^profile/[0-9]+/(avatar|cover)/[0-9a-z-]+\.jpg$`)
+// keyRe is the only shape Put/Get/Delete accept:
+//   - profile/{userId}/{avatar|cover}/{id}.jpg. Snowflake object ids are
+//     decimal; tests and OpenAPI examples may use a hyphenated fake like
+//     example-object.
+//   - post/{token}/{feed|full}.jpg, token = 32 lowercase hex (ADR 0011).
+var keyRe = regexp.MustCompile(`^(profile/[0-9]+/(avatar|cover)/[0-9a-z-]+|post/[0-9a-f]{32}/(feed|full))\.jpg$`)
 
-// ValidateKey rejects path traversal and anything outside the profile key layout.
+// ValidateKey rejects path traversal and anything outside the profile and
+// post photo key layouts.
 func ValidateKey(key string) error {
 	if key == "" || strings.Contains(key, "..") || strings.HasPrefix(key, "/") {
 		return fmt.Errorf("%w", ErrInvalidKey)

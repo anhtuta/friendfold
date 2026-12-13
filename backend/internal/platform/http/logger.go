@@ -36,7 +36,7 @@ func AccessLog(logger *slog.Logger) func(http.Handler) http.Handler {
 			attrs := []any{
 				slog.String("request_id", RequestIDFrom(ctx)),
 				slog.String("method", r.Method),
-				slog.String("route", r.URL.Path),
+				slog.String("route", logRoute(r.URL.Path)),
 				slog.Int("status", status),
 				slog.Int64("latency_ms", time.Since(start).Milliseconds()),
 			}
