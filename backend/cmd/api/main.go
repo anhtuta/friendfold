@@ -23,6 +23,7 @@ import (
 	"github.com/anhtuta/friendfold/backend/internal/platform/db"
 	httpx "github.com/anhtuta/friendfold/backend/internal/platform/http"
 	"github.com/anhtuta/friendfold/backend/internal/platform/id"
+	"github.com/anhtuta/friendfold/backend/internal/platform/imaging"
 	platformlog "github.com/anhtuta/friendfold/backend/internal/platform/log"
 	"github.com/anhtuta/friendfold/backend/internal/platform/mail"
 	"github.com/anhtuta/friendfold/backend/internal/platform/ratelimit"
@@ -112,6 +113,11 @@ func run() int {
 		logger.Warn("MEDIA_DRIVER=fs with an https WEB_ORIGIN; production should use s3")
 	}
 
+	// Decoding an image can take hundreds of MB, so every upload path (avatars,
+	// covers, post photos) shares one processor: at most imaging.DefaultSlots
+	// images at once in this process, each caller waiting imaging.DefaultWait.
+	images := imaging.NewProcessor(imaging.DefaultSlots, imaging.DefaultWait)
+
 	// ReadyDeps are the three backends GET /v1/ready must ping (write Postgres,
 	// read Postgres, Redis). Orchestrators use that to withhold traffic until
 	// the process can actually serve; /v1/health stays a no-dependency liveness
@@ -185,7 +191,7 @@ func run() int {
 			limiter,
 			cfg.MediaPublicBaseURL,
 			logger,
-		).WithMedia(blobs, gen),
+		).WithMedia(blobs, gen, images),
 		sessStore,
 		cfg.WebOrigin,
 	).Mount(mux)

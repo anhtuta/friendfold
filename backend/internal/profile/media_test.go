@@ -12,6 +12,8 @@ import (
 	"testing"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/blob"
+	"github.com/anhtuta/friendfold/backend/internal/platform/imaging"
+	"github.com/anhtuta/friendfold/backend/internal/platform/imaging/imagingtest"
 )
 
 type memBlob struct {
@@ -83,7 +85,7 @@ func testMediaService(t *testing.T) (*Service, *memBlob) {
 	svc, _, acct, _ := testProfileService(t)
 	acct.put(Account{ID: 1, Email: "minh@example.com", DisplayName: "Minh"})
 	store := newMemBlob()
-	svc.WithMedia(store, &seqIDs{})
+	svc.WithMedia(store, &seqIDs{}, imaging.NewProcessor(imaging.DefaultSlots, imaging.DefaultWait))
 	return svc, store
 }
 
@@ -163,3 +165,5 @@ func TestReplaceAvatarDeletesPrevious(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func encodeJPEG(t *testing.T, w, h int) []byte { return imagingtest.JPEG(t, w, h) }

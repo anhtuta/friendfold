@@ -1,13 +1,13 @@
-package profile
+package imaging
 
 import (
 	"bytes"
 	"image"
 	"image/color"
 	"image/gif"
-	"image/jpeg"
-	"image/png"
 	"testing"
+
+	"github.com/anhtuta/friendfold/backend/internal/platform/imaging/imagingtest"
 )
 
 func TestTranscodeJPEGPNGWebP(t *testing.T) {
@@ -88,29 +88,17 @@ func TestFitLongEdgeNoUpscale(t *testing.T) {
 	}
 }
 
-func encodeJPEG(t *testing.T, w, h int) []byte {
-	t.Helper()
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	for y := 0; y < h; y++ {
-		for x := 0; x < w; x++ {
-			img.Set(x, y, color.RGBA{R: 40, G: 80, B: 120, A: 255})
-		}
-	}
-	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90}); err != nil {
-		t.Fatal(err)
-	}
-	return buf.Bytes()
-}
+func encodeJPEG(t *testing.T, w, h int) []byte { return imagingtest.JPEG(t, w, h) }
 
-func encodePNG(t *testing.T, w, h int) []byte {
-	t.Helper()
-	img := image.NewRGBA(image.Rect(0, 0, w, h))
-	var buf bytes.Buffer
-	if err := png.Encode(&buf, img); err != nil {
-		t.Fatal(err)
+func encodePNG(t *testing.T, w, h int) []byte { return imagingtest.PNG(t, w, h) }
+
+// transcodeImage transcodes to one size.
+func transcodeImage(raw []byte, maxLong int) (Output, error) {
+	outs, err := Transcode(raw, maxLong)
+	if err != nil {
+		return Output{}, err
 	}
-	return buf.Bytes()
+	return outs[0], nil
 }
 
 func jpegWithGPSAPP1(t *testing.T) []byte {

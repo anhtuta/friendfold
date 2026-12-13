@@ -11,6 +11,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/blob"
+	"github.com/anhtuta/friendfold/backend/internal/platform/imaging"
 	"github.com/anhtuta/friendfold/backend/internal/platform/ratelimit"
 )
 
@@ -56,11 +57,8 @@ type Service struct {
 	publicBase string
 	blobs      blob.Store
 	ids        idGen
+	images     *imaging.Processor
 	now        func() time.Time
-
-	transcode     func(raw []byte, maxLong int) (transcoded, error)
-	transcodeSem  chan struct{}
-	transcodeWait time.Duration
 }
 
 // NewService wires dependencies. rdb, limiter, blocks, and logger may be nil.
@@ -84,17 +82,15 @@ func NewService(repo repo, accounts accounts, blocks blocks, rdb redis.Cmdable, 
 		logger:     logger,
 		publicBase: publicBase,
 		now:        time.Now,
-
-		transcode:     transcodeImage,
-		transcodeSem:  make(chan struct{}, maxTranscodes),
-		transcodeWait: transcodeMaxWait,
 	}
 }
 
-// WithMedia attaches object storage and Snowflake IDs for avatar/cover uploads.
-func (s *Service) WithMedia(store blob.Store, ids idGen) *Service {
+// WithMedia attaches object storage, Snowflake IDs, and the process-wide
+// image processor for avatar/cover uploads.
+func (s *Service) WithMedia(store blob.Store, ids idGen, images *imaging.Processor) *Service {
 	s.blobs = store
 	s.ids = ids
+	s.images = images
 	return s
 }
 
