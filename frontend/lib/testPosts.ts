@@ -14,6 +14,7 @@ export function makePost(overrides: Partial<Post> = {}): Post {
     privacy: "friends",
     createdAt: "2026-12-13T08:00:00Z",
     editedAt: null,
+    photos: [],
     ...overrides,
   };
 }
