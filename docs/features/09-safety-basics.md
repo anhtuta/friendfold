@@ -54,7 +54,7 @@ Rate-limit starting values:
 | Login / IP | 20 / 15 min |
 | Password forgot / email+IP | 3 / hour |
 | Friend request send / user | 50 / day |
-| Post create / user | 20 / hour |
+| Post create / user | 10 / hour and 50 / day |
 | Comment create / user | 30 / hour |
 | Report create / user | 10 / hour |
 | Media upload / user | 60 / hour |

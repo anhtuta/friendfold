@@ -113,7 +113,7 @@ Phase 1 may ship **only** this SQL (plus Redis cache of the page). Phase 2 adds 
 | --- | --- | --- | --- |
 | `GET` | `/v1/feed` | user | Home timeline page |
 
-No write endpoints; 05's create hooks `feed.OnPostCreated`.
+No write endpoints. This module implements the `Events` interface from [05](05-posts.md): `PostCreated`, `PostPrivacyChanged` and `PostDeleted`.
 
 ## Frontend pages / components
 
@@ -149,7 +149,7 @@ No write endpoints; 05's create hooks `feed.OnPostCreated`.
 
 Work:
 
-- `GET /v1/feed` SQL implementation, OpenAPI, Home route, infinite scroll, empty state, `OnPostCreated` no-op.
+- `GET /v1/feed` SQL implementation, OpenAPI, Home route, infinite scroll, empty state. 05's `Events` stay no-op.
 
 Acceptance:
 
@@ -164,7 +164,7 @@ Acceptance:
 
 Work:
 
-- `OnPostCreated` / delete / privacy change / unfriend repair; read path prefers ZSET then hydrates posts by ID; miss rebuilds from SQL.
+- `PostCreated` / `PostDeleted` / `PostPrivacyChanged` / unfriend repair; read path prefers ZSET then hydrates posts by ID; miss rebuilds from SQL.
 
 Acceptance:
 
