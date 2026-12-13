@@ -1,6 +1,6 @@
 # Feature 05: Posts
 
-**Status:** In progress (phase 2)  
+**Status:** In progress (phase 3)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -284,7 +284,7 @@ Acceptance:
 
 ### Phase 3 — Text post backend
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
