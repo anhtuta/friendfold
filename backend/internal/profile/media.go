@@ -8,16 +8,17 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
-	"time"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/blob"
+	"github.com/anhtuta/friendfold/backend/internal/platform/imaging"
 )
 
 const (
-	// One decoded image can need about 320 MB (40M pixels, 16-bit), so only a
-	// few may be in memory at once.
-	maxTranscodes    = 2
-	transcodeMaxWait = 10 * time.Second
+	avatarMaxBytes = 5 << 20
+	coverMaxBytes  = 10 << 20
+	multipartSlack = 64 << 10
+	avatarMaxLong  = 1024
+	coverMaxLong   = 2048
 )
 
 // UploadImage transcodes file bytes and stores them as the owner's avatar or cover.
@@ -35,7 +36,7 @@ func (s *Service) UploadImage(ctx context.Context, userID int64, ip, kind string
 	if err := s.hitUserLimit(ctx, kind, userID, ip, limit); err != nil {
 		return Me{}, err
 	}
-	if s.blobs == nil || s.ids == nil {
+	if s.blobs == nil || s.ids == nil || s.images == nil {
 		return Me{}, fmt.Errorf("profile media: store is not configured")
 	}
 
@@ -49,7 +50,7 @@ func (s *Service) UploadImage(ctx context.Context, userID int64, ip, kind string
 		return Me{}, err
 	}
 
-	tc, err := s.transcodeBounded(ctx, raw, maxLong)
+	tc, err := s.transcode(ctx, raw, maxLong)
 	if err != nil {
 		return Me{}, err
 	}
@@ -163,20 +164,19 @@ func (s *Service) OpenObject(ctx context.Context, key string) (io.ReadCloser, st
 	return rc, ct, nil
 }
 
-// transcodeBounded waits for a free slot, then transcodes. It returns
-// ErrMediaBusy when none frees up in time, and stops waiting if ctx ends.
-func (s *Service) transcodeBounded(ctx context.Context, raw []byte, maxLong int) (transcoded, error) {
-	timer := time.NewTimer(s.transcodeWait)
-	defer timer.Stop()
-	select {
-	case s.transcodeSem <- struct{}{}:
-	case <-ctx.Done():
-		return transcoded{}, fmt.Errorf("profile transcode wait: %w", ctx.Err())
-	case <-timer.C:
-		return transcoded{}, ErrMediaBusy
+// transcode runs in the shared imaging slots. It returns ErrMediaBusy when no
+// slot frees up in time, and stops waiting if ctx ends.
+func (s *Service) transcode(ctx context.Context, raw []byte, maxLong int) (imaging.Output, error) {
+	outs, err := s.images.Process(ctx, raw, maxLong)
+	switch {
+	case errors.Is(err, imaging.ErrBusy):
+		return imaging.Output{}, ErrMediaBusy
+	case errors.Is(err, imaging.ErrInvalidImage):
+		return imaging.Output{}, fmt.Errorf("%w", ErrInvalidImage)
+	case err != nil:
+		return imaging.Output{}, fmt.Errorf("profile transcode: %w", err)
 	}
-	defer func() { <-s.transcodeSem }()
-	return s.transcode(raw, maxLong)
+	return outs[0], nil
 }
 
 func kindLimits(kind string) (maxLong, maxBytes, limit int) {
