@@ -1,6 +1,8 @@
 module github.com/anhtuta/friendfold/backend
 
-go 1.22
+go 1.27.0
+
+toolchain go1.27.5
 
 require (
 	github.com/alicebob/miniredis/v2 v2.35.0
