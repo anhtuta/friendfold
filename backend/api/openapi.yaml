@@ -1289,10 +1289,16 @@ paths:
         - post
       summary: Create a post
       description: |
-        Creates a text post by the caller. `body` is plain text, at most 5000
+        Creates a post by the caller. `body` is plain text, at most 5000
         Unicode code points after trimming; line breaks and tabs are allowed,
-        other control characters are rejected, and CRLF is stored as LF. An
-        empty body is rejected. `privacy` defaults to `friends`.
+        other control characters are rejected, and CRLF is stored as LF.
+        `privacy` defaults to `friends`.
+
+        `mediaIds` attaches 0–10 photos uploaded with `POST /v1/post-media`,
+        in the order given. Each must belong to the caller, be unattached, and
+        be under 24 hours old; otherwise 400 `invalid_media` (the response does
+        not say which rule failed) and no post is saved. The body may be empty
+        only when at least one photo is attached.
 
         The caller must have a username (409 `username_required`). An
         unverified email is allowed. Rate limited per user: 10 per hour and
@@ -1311,6 +1317,12 @@ paths:
                 value:
                   body: Coffee with Lan this morning.
                   privacy: friends
+              photos:
+                value:
+                  body: ""
+                  privacy: public
+                  mediaIds:
+                    - "193848201234567894"
       responses:
         "201":
           description: Post created
@@ -1325,7 +1337,7 @@ paths:
                 created:
                   $ref: "#/components/examples/PostFriends"
         "400":
-          $ref: "#/components/responses/ValidationError"
+          $ref: "#/components/responses/PostCreateError"
         "401":
           $ref: "#/components/responses/Unauthenticated"
         "403":
@@ -1381,7 +1393,8 @@ paths:
         The author changes `body`, `privacy`, or both. At least one field is
         required. `editedAt` is set only when the stored body changes; a
         privacy-only change leaves it as it was. The body follows the same
-        rules as create and cannot become empty.
+        rules as create and can be empty only if the post has photos. Photos
+        cannot be changed.
 
         Anyone other than the author, and any missing or deleted post, gets
         404 `not_found`. Rate limited per user (edits and deletes share 60 per
@@ -1433,7 +1446,8 @@ paths:
         - post
       summary: Delete a post
       description: |
-        The author deletes the post. It returns 404 from then on. Anyone
+        The author deletes the post. It returns 404 from then on, and its
+        photo files are deleted, so their URLs stop working. Anyone
         other than the author, and any missing or already deleted post, gets
         404 `not_found`. Rate limited per user (shared with edits). Origin
         must match `WEB_ORIGIN`.
@@ -1501,11 +1515,97 @@ paths:
                         privacy: friends
                         createdAt: "2026-12-13T08:00:00Z"
                         editedAt: null
+                        photos: []
                     nextCursor: null
         "400":
           $ref: "#/components/responses/ValidationError"
         "404":
           $ref: "#/components/responses/PostNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/post-media:
+    post:
+      operationId: uploadPostMedia
+      tags:
+        - post
+      summary: Upload a photo for a post
+      description: |
+        Multipart field `file`. JPEG, PNG, or WebP only. Max 10 MiB. Client
+        `Content-Type` and filename are not trusted.
+
+        The server transcodes to JPEG (quality 85), strips EXIF, and stores
+        two sizes: `feed` (long edge at most 1080) and `full` (at most 2048).
+        Images are never enlarged. The photo stays unattached until a
+        `POST /v1/posts` names its id within 24 hours.
+
+        At most 20 unattached photos from the last 24 hours per user (409
+        `media_limit`); older ones stop counting. Rate limited: 60 uploads per
+        hour. Origin must match `WEB_ORIGIN`.
+
+        Photo URLs are long random addresses that work for anyone who has
+        them, including after the post becomes more private (ADR 0011).
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/PostMediaUpload"
+      responses:
+        "201":
+          description: Photo stored, not yet attached to a post
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PostPhoto"
+              examples:
+                photo:
+                  $ref: "#/components/examples/PostPhoto"
+        "400":
+          $ref: "#/components/responses/InvalidImage"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "409":
+          $ref: "#/components/responses/PostMediaLimit"
+        "413":
+          $ref: "#/components/responses/PayloadTooLarge"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+        "503":
+          $ref: "#/components/responses/MediaBusy"
+  /v1/post-media/{id}:
+    delete:
+      operationId: deletePostMedia
+      tags:
+        - post
+      summary: Remove a photo from a draft
+      description: |
+        Deletes an unattached photo and its files. A photo that is already
+        attached to a post, belongs to someone else, or does not exist
+        returns 404 `not_found`. Rate limited: 60 per 15 minutes. Origin must
+        match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostMediaIdPath"
+      responses:
+        "204":
+          description: Photo removed
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/PostMediaNotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
   /v1/media/{key}:
@@ -1519,9 +1619,11 @@ paths:
         (local `fs` driver). Production CDNs serve the same keys from the
         bucket instead.
 
-        `key` is the server-minted object key
-        (`profile/{userId}/{kind}/{snowflake}.jpg`). Path traversal and
-        unknown keys are 404. Public; no session.
+        `key` is a server-minted object key: profile images
+        (`profile/{userId}/{kind}/{snowflake}.jpg`) or post photos
+        (`post/{token}/feed.jpg`, `post/{token}/full.jpg`, where `token` is
+        32 lowercase hex characters). Path traversal and unknown keys are 404.
+        Public; no session.
       security: []
       parameters:
         - name: key
@@ -1534,7 +1636,7 @@ paths:
             type: string
             minLength: 1
             maxLength: 256
-            pattern: "^profile/[0-9]+/(avatar|cover)/[A-Za-z0-9-]+\\.jpg$"
+            pattern: "^(profile/[0-9]+/(avatar|cover)/[A-Za-z0-9-]+|post/[0-9a-f]{32}/(feed|full))\\.jpg$"
           example: profile/193848201234567890/avatar/example-object.jpg
       responses:
         "200":
@@ -1567,6 +1669,7 @@ components:
         privacy: friends
         createdAt: "2026-12-13T08:00:00Z"
         editedAt: null
+        photos: []
     PostEdited:
       value:
         id: "193848201234567893"
@@ -1579,6 +1682,18 @@ components:
         privacy: friends
         createdAt: "2026-12-13T08:00:00Z"
         editedAt: "2026-12-13T08:05:00Z"
+        photos: []
+    PostPhoto:
+      value:
+        id: "193848201234567894"
+        feed:
+          url: http://localhost:8080/v1/media/post/example-photo-token/feed.jpg
+          width: 1080
+          height: 720
+        full:
+          url: http://localhost:8080/v1/media/post/example-photo-token/full.jpg
+          width: 2048
+          height: 1365
   parameters:
     UsernamePath:
       name: username
@@ -1613,6 +1728,14 @@ components:
       schema:
         $ref: "#/components/schemas/SnowflakeId"
       example: "193848201234567893"
+    PostMediaIdPath:
+      name: id
+      in: path
+      required: true
+      description: Decimal Snowflake photo id (the `mediaId`).
+      schema:
+        $ref: "#/components/schemas/SnowflakeId"
+      example: "193848201234567894"
     Cursor:
       name: cursor
       in: query
@@ -1998,7 +2121,7 @@ components:
                   code: validation_error
                   message: file is required
     PayloadTooLarge:
-      description: Avatar over 5 MiB or cover over 10 MiB
+      description: Avatar over 5 MiB, or cover or post photo over 10 MiB
       headers:
         X-Request-Id:
           $ref: "#/components/headers/RequestId"
@@ -2060,6 +2183,61 @@ components:
                 error:
                   code: username_required
                   message: Choose a username before posting
+    PostCreateError:
+      description: |
+        `validation_error`: bad JSON, unknown field, empty post, body too long,
+        bad privacy, or bad `mediaIds`. `invalid_media`: a photo is unknown,
+        someone else's, already used, or older than 24 hours (not said which).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            validation:
+              value:
+                error:
+                  code: validation_error
+                  message: Write something or add a photo
+            invalidMedia:
+              value:
+                error:
+                  code: invalid_media
+                  message: One or more photos can no longer be used. Remove them and try again
+    PostMediaLimit:
+      description: The caller has 20 unattached photos from the last 24 hours
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            limit:
+              value:
+                error:
+                  code: media_limit
+                  message: Too many photos waiting to be posted. Post or remove some first
+    PostMediaNotFound:
+      description: |
+        The photo does not exist, belongs to someone else, or is already
+        attached to a post. Same body in every case.
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            missing:
+              value:
+                error:
+                  code: not_found
+                  message: Resource not found
   schemas:
     HealthResponse:
       type: object
@@ -2599,6 +2777,7 @@ components:
         - privacy
         - createdAt
         - editedAt
+        - photos
       properties:
         id:
           $ref: "#/components/schemas/SnowflakeId"
@@ -2618,6 +2797,12 @@ components:
             - "null"
           format: date-time
           description: Set when the body last changed. Privacy changes do not set it.
+        photos:
+          type: array
+          maxItems: 10
+          description: Attached photos in display order. Empty for a text post.
+          items:
+            $ref: "#/components/schemas/PostPhoto"
     PostList:
       type: object
       additionalProperties: false
@@ -2645,6 +2830,13 @@ components:
           $ref: "#/components/schemas/PostBody"
         privacy:
           $ref: "#/components/schemas/PostPrivacy"
+        mediaIds:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          description: Photos from `POST /v1/post-media`, in display order.
+          items:
+            $ref: "#/components/schemas/SnowflakeId"
     PatchPostRequest:
       type: object
       additionalProperties: false
@@ -2654,3 +2846,50 @@ components:
           $ref: "#/components/schemas/PostBody"
         privacy:
           $ref: "#/components/schemas/PostPrivacy"
+    PostMediaUpload:
+      type: object
+      additionalProperties: false
+      required:
+        - file
+      properties:
+        file:
+          type: string
+          format: binary
+          description: JPEG, PNG, or WebP image, at most 10 MiB. Field name is `file`.
+    PostPhotoSize:
+      type: object
+      additionalProperties: false
+      required:
+        - url
+        - width
+        - height
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+        width:
+          type: integer
+          minimum: 1
+          maximum: 2048
+        height:
+          type: integer
+          minimum: 1
+          maximum: 2048
+    PostPhoto:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - feed
+        - full
+      description: |
+        One photo. `feed` has a long edge of at most 1080 px, `full` at most
+        2048 px. URLs work for anyone who has them (ADR 0011).
+      properties:
+        id:
+          $ref: "#/components/schemas/SnowflakeId"
+        feed:
+          $ref: "#/components/schemas/PostPhotoSize"
+        full:
+          $ref: "#/components/schemas/PostPhotoSize"

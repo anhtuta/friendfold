@@ -701,10 +701,16 @@ export interface paths {
         put?: never;
         /**
          * Create a post
-         * @description Creates a text post by the caller. `body` is plain text, at most 5000
+         * @description Creates a post by the caller. `body` is plain text, at most 5000
          *     Unicode code points after trimming; line breaks and tabs are allowed,
-         *     other control characters are rejected, and CRLF is stored as LF. An
-         *     empty body is rejected. `privacy` defaults to `friends`.
+         *     other control characters are rejected, and CRLF is stored as LF.
+         *     `privacy` defaults to `friends`.
+         *
+         *     `mediaIds` attaches 0–10 photos uploaded with `POST /v1/post-media`,
+         *     in the order given. Each must belong to the caller, be unattached, and
+         *     be under 24 hours old; otherwise 400 `invalid_media` (the response does
+         *     not say which rule failed) and no post is saved. The body may be empty
+         *     only when at least one photo is attached.
          *
          *     The caller must have a username (409 `username_required`). An
          *     unverified email is allowed. Rate limited per user: 10 per hour and
@@ -742,7 +748,8 @@ export interface paths {
         post?: never;
         /**
          * Delete a post
-         * @description The author deletes the post. It returns 404 from then on. Anyone
+         * @description The author deletes the post. It returns 404 from then on, and its
+         *     photo files are deleted, so their URLs stop working. Anyone
          *     other than the author, and any missing or already deleted post, gets
          *     404 `not_found`. Rate limited per user (shared with edits). Origin
          *     must match `WEB_ORIGIN`.
@@ -755,7 +762,8 @@ export interface paths {
          * @description The author changes `body`, `privacy`, or both. At least one field is
          *     required. `editedAt` is set only when the stored body changes; a
          *     privacy-only change leaves it as it was. The body follows the same
-         *     rules as create and cannot become empty.
+         *     rules as create and can be empty only if the post has photos. Photos
+         *     cannot be changed.
          *
          *     Anyone other than the author, and any missing or deleted post, gets
          *     404 `not_found`. Rate limited per user (edits and deletes share 60 per
@@ -792,6 +800,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/post-media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a photo for a post
+         * @description Multipart field `file`. JPEG, PNG, or WebP only. Max 10 MiB. Client
+         *     `Content-Type` and filename are not trusted.
+         *
+         *     The server transcodes to JPEG (quality 85), strips EXIF, and stores
+         *     two sizes: `feed` (long edge at most 1080) and `full` (at most 2048).
+         *     Images are never enlarged. The photo stays unattached until a
+         *     `POST /v1/posts` names its id within 24 hours.
+         *
+         *     At most 20 unattached photos from the last 24 hours per user (409
+         *     `media_limit`); older ones stop counting. Rate limited: 60 uploads per
+         *     hour. Origin must match `WEB_ORIGIN`.
+         *
+         *     Photo URLs are long random addresses that work for anyone who has
+         *     them, including after the post becomes more private (ADR 0011).
+         */
+        post: operations["uploadPostMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/post-media/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a photo from a draft
+         * @description Deletes an unattached photo and its files. A photo that is already
+         *     attached to a post, belongs to someone else, or does not exist
+         *     returns 404 `not_found`. Rate limited: 60 per 15 minutes. Origin must
+         *     match `WEB_ORIGIN`.
+         */
+        delete: operations["deletePostMedia"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/media/{key}": {
         parameters: {
             query?: never;
@@ -805,9 +869,11 @@ export interface paths {
          *     (local `fs` driver). Production CDNs serve the same keys from the
          *     bucket instead.
          *
-         *     `key` is the server-minted object key
-         *     (`profile/{userId}/{kind}/{snowflake}.jpg`). Path traversal and
-         *     unknown keys are 404. Public; no session.
+         *     `key` is a server-minted object key: profile images
+         *     (`profile/{userId}/{kind}/{snowflake}.jpg`) or post photos
+         *     (`post/{token}/feed.jpg`, `post/{token}/full.jpg`, where `token` is
+         *     32 lowercase hex characters). Path traversal and unknown keys are 404.
+         *     Public; no session.
          */
         get: operations["getMediaObject"];
         put?: never;
@@ -1050,6 +1116,8 @@ export interface components {
              * @description Set when the body last changed. Privacy changes do not set it.
              */
             editedAt: string | null;
+            /** @description Attached photos in display order. Empty for a text post. */
+            photos: components["schemas"]["PostPhoto"][];
         };
         PostList: {
             items: components["schemas"]["Post"][];
@@ -1058,10 +1126,34 @@ export interface components {
         CreatePostRequest: {
             body: components["schemas"]["PostBody"];
             privacy?: components["schemas"]["PostPrivacy"];
+            /** @description Photos from `POST /v1/post-media`, in display order. */
+            mediaIds?: components["schemas"]["SnowflakeId"][];
         };
         PatchPostRequest: {
             body?: components["schemas"]["PostBody"];
             privacy?: components["schemas"]["PostPrivacy"];
+        };
+        PostMediaUpload: {
+            /**
+             * Format: binary
+             * @description JPEG, PNG, or WebP image, at most 10 MiB. Field name is `file`.
+             */
+            file: string;
+        };
+        PostPhotoSize: {
+            /** Format: uri */
+            url: string;
+            width: number;
+            height: number;
+        };
+        /**
+         * @description One photo. `feed` has a long edge of at most 1080 px, `full` at most
+         *     2048 px. URLs work for anyone who has them (ADR 0011).
+         */
+        PostPhoto: {
+            id: components["schemas"]["SnowflakeId"];
+            feed: components["schemas"]["PostPhotoSize"];
+            full: components["schemas"]["PostPhotoSize"];
         };
     };
     responses: {
@@ -1270,7 +1362,7 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
-        /** @description Avatar over 5 MiB or cover over 10 MiB */
+        /** @description Avatar over 5 MiB, or cover or post photo over 10 MiB */
         PayloadTooLarge: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
@@ -1314,6 +1406,43 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /**
+         * @description `validation_error`: bad JSON, unknown field, empty post, body too long,
+         *     bad privacy, or bad `mediaIds`. `invalid_media`: a photo is unknown,
+         *     someone else's, already used, or older than 24 hours (not said which).
+         */
+        PostCreateError: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description The caller has 20 unattached photos from the last 24 hours */
+        PostMediaLimit: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /**
+         * @description The photo does not exist, belongs to someone else, or is already
+         *     attached to a post. Same body in every case.
+         */
+        PostMediaNotFound: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
     };
     parameters: {
         /**
@@ -1336,6 +1465,11 @@ export interface components {
          * @example 193848201234567893
          */
         PostIdPath: components["schemas"]["SnowflakeId"];
+        /**
+         * @description Decimal Snowflake photo id (the `mediaId`).
+         * @example 193848201234567894
+         */
+        PostMediaIdPath: components["schemas"]["SnowflakeId"];
         /** @description Opaque cursor from the previous page's `nextCursor`. */
         Cursor: string;
         /** @description Page size. Default 20, maximum 50. */
@@ -2235,7 +2369,7 @@ export interface operations {
                     "application/json": components["schemas"]["Post"];
                 };
             };
-            400: components["responses"]["ValidationError"];
+            400: components["responses"]["PostCreateError"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["OriginMismatch"];
             409: components["responses"]["PostUsernameRequired"];
@@ -2368,6 +2502,67 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             404: components["responses"]["PostNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    uploadPostMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["PostMediaUpload"];
+            };
+        };
+        responses: {
+            /** @description Photo stored, not yet attached to a post */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostPhoto"];
+                };
+            };
+            400: components["responses"]["InvalidImage"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            409: components["responses"]["PostMediaLimit"];
+            413: components["responses"]["PayloadTooLarge"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["MediaBusy"];
+        };
+    };
+    deletePostMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake photo id (the `mediaId`).
+                 * @example 193848201234567894
+                 */
+                id: components["parameters"]["PostMediaIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Photo removed */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["PostMediaNotFound"];
             429: components["responses"]["RateLimited"];
         };
     };
