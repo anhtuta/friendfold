@@ -194,9 +194,11 @@ Set `TRUSTED_PROXIES` to the IPs or CIDR ranges of every proxy that calls the AP
 | `make test` | Backend + frontend tests |
 | `make lint` | golangci-lint, ESLint, OpenAPI (Redocly CLI 1.34.5) |
 | `make openapi` | `npx --yes @redocly/cli@1.34.5 lint --config redocly.yaml` |
+| `make openapi-types` | Regenerates `frontend/lib/api/schema.d.ts`; run it after every change to the spec |
+| `make audit` | `govulncheck` and `pnpm audit --audit-level high` |
 | `make typecheck` | Frontend `pnpm typecheck` |
 
-CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typecheck/test/lint/build, and OpenAPI lint. The backend test job also starts its own Postgres 16, applies the migrations up, down and up again with goose, and runs the store tests. CI does **not** start Compose or bind host 5435/6377.
+CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typecheck/test/lint/build, and OpenAPI lint. It also fails on known vulnerabilities (`make audit`) and when the generated API types do not match the spec. The backend test job also starts its own Postgres 16, applies the migrations up, down and up again with goose, and runs the store tests. CI does **not** start Compose or bind host 5435/6377.
 
 ## Troubleshooting
 
