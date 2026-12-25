@@ -14,4 +14,4 @@ When a choice is expensive to reverse (language, datastore, ID format, module sp
 - Link the ADR from the feature plan that depends on it.
 - Do not ADR a local rename or a library bump. Do not bury a new decision only in chat or a PR description. Include the draft ADR in the **plan PR** when a new feature needs one, and wait for owner confirmation before implementing it.
 
-Seeded ADRs: 0001 Go, 0002 Next.js, 0003 Postgres+Redis, 0004 modular monolith, 0005 monorepo, 0006 Snowflake IDs, 0007 Tailwind CSS, 0008 dark theme, 0009 object storage, 0010 dual-row friendships and blocks, 0011 post photo access. Next number: 0013 (0012, feed reads from Postgres, is Proposed).
+Seeded ADRs: 0001 Go, 0002 Next.js, 0003 Postgres+Redis, 0004 modular monolith, 0005 monorepo, 0006 Snowflake IDs, 0007 Tailwind CSS, 0008 dark theme, 0009 object storage, 0010 dual-row friendships and blocks, 0011 post photo access, 0012 feed reads from Postgres. Next number: 0013.

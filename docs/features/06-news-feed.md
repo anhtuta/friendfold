@@ -4,7 +4,7 @@
 **Owner:** —  
 **Plan version:** 2
 
-> Nothing here is decided yet. The owner must confirm the six [decisions](#decisions), the [details](#details-to-confirm) and [ADR 0012](../decisions/0012-feed-reads-from-postgres.md) before implementation starts.
+> The owner confirmed all six decisions below, the [details](#confirmed-details) and [ADR 0012](../decisions/0012-feed-reads-from-postgres.md) on 2026-12-26. Implement phases in order.
 
 ## Goal
 
@@ -131,7 +131,7 @@ The response is the existing `PostList`: `items` and `nextCursor`, which is null
 
 ## Module boundaries
 
-This section assumes option A in Q2. `internal/feed` owns the endpoint, the rate limit and the choice of authors. It reads no tables. It defines two interfaces, wired in `cmd/api` ([ADR 0004](../decisions/0004-modular-monolith.md)):
+`internal/feed` owns the endpoint, the rate limit and the choice of authors. It reads no tables. It defines two interfaces, wired in `cmd/api` ([ADR 0004](../decisions/0004-modular-monolith.md)):
 
 ```go
 type Friends interface {
@@ -152,7 +152,7 @@ type Posts interface {
 
 ## Frontend pages / components
 
-Dark theme tokens, text in `frontend/lib/copy.ts`, named exports. This assumes the recommended options in Q4 to Q6.
+Dark theme tokens, text in `frontend/lib/copy.ts`, named exports.
 
 | Route or component | Responsibility |
 | --- | --- |
@@ -173,7 +173,7 @@ Dark theme tokens, text in `frontend/lib/copy.ts`, named exports. This assumes t
 - **Queries per page:** five, whatever the number of friends: friend IDs, posts, photos, and two for authors. [TD-02](../tech-debt.md) must be merged first, because without it a page takes two queries per author.
 - **Cost grows with the number of friends.** The 5,000-friend cap ([04](04-friends.md)) limits the worst case.
 - **Primary database:** the feed uses it, like every other read today. A replica can lag, which would break F-06-04.
-- **At 100M users** this query will not be enough. ADR 0012 says when to add Redis timelines. The API does not change when that happens.
+- **At 100M users** this query will not be enough. [ADR 0012](../decisions/0012-feed-reads-from-postgres.md#options-for-later) lists the options for scaling and when to use each. The API stays the same.
 
 ## Security and privacy
 
@@ -261,82 +261,76 @@ Acceptance:
 
 ## Decisions
 
-All six are **Proposed**. The owner decides.
+The owner confirmed all six on 2026-12-26, choosing the recommended option each time.
 
 ### Q1 — Where does the feed come from?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 **Context:** Version 1 planned three steps: a database query, then a Redis timeline for every user, then special handling for people with 5,000 or more friends. Friendships are capped at 5,000, so the third step would have almost nobody to serve.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Postgres only, with written conditions for adding Redis (recommended)** | Fast enough at the friend cap in our test; privacy changes and blocks apply at once; least code | Every page load uses the primary database; Redis timelines remain later work |
+| **A. Postgres only, with written conditions for adding Redis (chosen)** | Fast enough at the friend cap in our test; privacy changes and blocks apply at once; least code | Every page load uses the primary database; Redis timelines remain later work |
 | B. Postgres, then Redis timelines in this feature | Less database work per page at high traffic | Each post is copied to every friend's timeline; needs background work, repair after unfriending and rebuilds after data loss, before we have the traffic |
 | C. All three steps from version 1 | Ready for accounts with huge audiences | The most code, for accounts the friend cap does not allow |
 
-**Recommendation:** Option A. [ADR 0012](../decisions/0012-feed-reads-from-postgres.md) records it and the conditions for adding Redis.
+[ADR 0012](../decisions/0012-feed-reads-from-postgres.md) records this, the conditions for changing it, and [when each alternative would make sense](../decisions/0012-feed-reads-from-postgres.md#options-for-later).
 
 ### Q2 — How does the feed get posts from other modules?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 **Context:** Version 1 joined `posts` and `friendships` in one query. ADR 0004 does not allow a module to read another module's tables.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. A `feed` module that asks `friend` for IDs, then `post` for posts (recommended)** | Follows ADR 0004; Redis can be added later inside `feed` | One extra query; sends up to 5,000 IDs to Postgres |
+| **A. A `feed` module that asks `friend` for IDs, then `post` for posts (chosen)** | Follows ADR 0004; Redis can be added later inside `feed` | One extra query; sends up to 5,000 IDs to Postgres |
 | B. One query across both tables | One query fewer | Breaks ADR 0004 and makes splitting modules harder |
 | C. Put the endpoint in `post` | One module fewer | `post` takes on feed rules, and the planned `internal/feed` is dropped |
 
-**Recommendation:** Option A.
-
 ### Q3 — Whose posts appear?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Friends and yourself (recommended)** | Matches the product goal; you can see that your post worked | Empty for people without friends |
+| **A. Friends and yourself (chosen)** | Matches the product goal; you can see that your post worked | Empty for people without friends |
 | B. Friends only | Only other people's posts | Your new post does not appear on Home |
 | C. Also public posts from other people | Never empty | Shows strangers' content before reporting tools exist ([09](09-safety-basics.md)) |
 
-**Recommendation:** Option A.
-
 ### Q4 — How do people load more posts?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Automatically near the end, with a "Load more" button as a fallback (recommended)** | Continuous scrolling, as the overview asks; the button serves keyboard users and retries | Slightly more to build and test |
+| **A. Automatically near the end, with a "Load more" button as a fallback (chosen)** | Continuous scrolling, as the overview asks; the button serves keyboard users and retries | Slightly more to build and test |
 | B. "Load more" button only | Same as profiles; simplest | A click every 20 posts |
 
-**Recommendation:** Option A. Profiles keep their button.
+Profiles keep their button.
 
 ### Q5 — Where is the first page loaded?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. On the Next.js server (recommended)** | Posts are in the first response; follows [ADR 0002](../decisions/0002-nextjs-frontend.md); same approach as `/p/[id]` | `/` can no longer be a static page |
+| **A. On the Next.js server (chosen)** | Posts are in the first response; follows [ADR 0002](../decisions/0002-nextjs-frontend.md); same approach as `/p/[id]` | `/` can no longer be a static page |
 | B. In the browser | `/` stays static; same approach as profile timelines | Posts appear later, after the page has loaded and checked the session |
-
-**Recommendation:** Option A.
 
 ### Q6 — What happens when friends post while Home is open?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Nothing until the page is reloaded (recommended)** | Simple; no background requests | An open page becomes outdated |
+| **A. Nothing until the page is reloaded (chosen)** | Simple; no background requests | An open page becomes outdated |
 | B. Check every minute and show a "New posts" button | Feels current | Extra requests from every open tab, plus a new endpoint or parameter |
 
-**Recommendation:** Option A for now. Option B can be added later without changing the feed itself.
+Option B can be added later without changing the feed itself.
 
-## Details to confirm
+## Confirmed details
 
 - Your own `onlyMe` posts appear in your feed, with the private icon.
 - The feed allows 120 requests per 15 minutes, separately from the limit for opening posts.
@@ -345,4 +339,4 @@ All six are **Proposed**. The owner decides.
 
 ## Open questions
 
-None besides the decisions and details above.
+None.

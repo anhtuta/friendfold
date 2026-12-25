@@ -42,7 +42,7 @@ These are product requirements for the MVP. Precise fields, endpoints, and phase
 | FR-03 | An authenticated user has a profile (display name, unique username, avatar, cover, bio) and a public profile URL. | [03](features/03-profiles.md) |
 | FR-04 | Users can send / accept / decline / cancel friend requests, unfriend, block and unblock, and list friends. Blocked users cannot interact. | [04](features/04-friends.md) |
 | FR-05 | Users can create, edit, and delete text and photo posts with privacy `public`, `friends`, or `only me`. Viewers only see posts they are allowed to see. | [05](features/05-posts.md) |
-| FR-06 | The home feed shows friends' visible posts, newest first, with cursor pagination / infinite scroll. High-follower accounts are planned to use a hybrid fan-out (see NFR and [06](features/06-news-feed.md)). | [06](features/06-news-feed.md) |
+| FR-06 | The home feed shows friends' visible posts, newest first, with cursor pagination / infinite scroll. | [06](features/06-news-feed.md) |
 | FR-07 | Users can like (or unlike) a post, comment on a post, and reply to a top-level comment. Counts stay consistent. | [07](features/07-likes-and-comments.md) |
 | FR-08 | Recipients get in-app notifications for friend requests, likes, and comments, listed in a tray, markable as read, and delivered in realtime while the tab is open. | [08](features/08-notifications.md) |
 | FR-09 | Users can report a post or a user. Staff can list, inspect, and resolve reports. Write-heavy and abuse-prone endpoints are rate limited. | [09](features/09-safety-basics.md) |
@@ -57,7 +57,7 @@ The MVP runs as **one Go API process** (horizontally replicated) plus **one Next
 - **User-keyed data.** Rows that belong to a user carry `user_id` (or `author_id` / `recipient_id`) as a first-class column. Future sharding (Citus or a distributed Postgres-compatible store) is by user ID. Avoid schema designs that require global secondary lookups without an index that can later become a distributed index.
 - **IDs are not sequences.** Snowflake IDs are generated in the app, roughly time-ordered, and do not rely on a single Postgres sequence. See [ADR 0006](decisions/0006-snowflake-ids.md).
 - **Modules can become services.** Each feature is a Go package under `backend/internal/<feature>` with a service interface. Cross-module calls stay behind those interfaces so they can become gRPC later ([ADR 0004](decisions/0004-modular-monolith.md)).
-- **Feed is the hard part.** Chronological friends feed for MVP. **Fan-out-on-write** into per-user Redis timelines for ordinary friend graphs; **fan-out-on-read** (merge at read time) for accounts above a follower/friend threshold so a celebrity post does not write millions of Redis keys. Ranked feed is later and will consume the same timeline + candidate sources. Detail: [06](features/06-news-feed.md).
+- **Feed is the hard part.** Chronological friends feed for MVP, read from Postgres when Home is opened. The 5,000-friend cap limits the cost of a page. [ADR 0012](decisions/0012-feed-reads-from-postgres.md) says when to add Redis timelines or another option as traffic grows. Ranked feed is later. Detail: [06](features/06-news-feed.md).
 - **Read replicas** for Postgres as soon as read traffic justifies them; the API must already separate read/write connection pools.
 - **Later, not MVP:** Kafka (domain events: `post.created`, `friend.accepted`, …), a WebSocket gateway process, OpenSearch, object storage + CDN for media, Kubernetes (EKS) in **ap-southeast-1 (Singapore)** via Terraform, Cloudflare in front.
 
@@ -70,9 +70,9 @@ Measured at the Go API edge, cached where the plan says to cache, p95 over a 5-m
 | Surface | Target (p95) | Notes |
 | --- | --- | --- |
 | `GET /v1/health` | 20 ms | liveness, no DB |
-| Session-authenticated reads that hit Redis (timeline page, session lookup) | 50 ms | |
+| Session-authenticated reads that hit Redis (session lookup) | 50 ms | |
 | Typical Postgres-backed read (profile, single post, friends page) | 100 ms | |
-| Home feed first page | 150 ms | hybrid fan-out; see feature 06 |
+| Home feed first page | 150 ms | read from Postgres; see feature 06 |
 | Writes (post, like, comment, friend accept) | 200 ms | excluding media upload |
 | Image upload (complete, excluding client transfer) | 1 s | transcode may be async; API returns an accepted job or a ready URL per phase plan |
 | Next.js first contentful paint for logged-in home, Singapore region | 1.5 s | CDN + SSR; budget, not a lab number |
@@ -170,8 +170,7 @@ MVP (local and first production):
                (primary;          sessions,      SMTP catcher    S3 API :9000
                 replicas later)   cache,         (prod: SES or   (prod: S3/R2)
                                   counters,      equivalent)
-                                  rate limits,
-                                  timelines
+                                  rate limits
 ```
 
 Media (from posts/profiles): object storage behind `ObjectStore` ([ADR 0009](decisions/0009-object-storage.md); filesystem default locally, RustFS for the S3 driver; S3 or Cloudflare R2 in prod) + CDN. The API never serves raw user files from its own disk in production.
@@ -225,7 +224,7 @@ Ship in this order. Each item is a feature plan; implement its phases in order, 
 3. [Profiles](features/03-profiles.md) — name, avatar, cover, bio, profile page.
 4. [Friends](features/04-friends.md) — requests, unfriend, block, friends list.
 5. [Posts](features/05-posts.md) — text/photo, privacy, edit/delete.
-6. [News feed](features/06-news-feed.md) — chronological friends feed, infinite scroll, hybrid fan-out.
+6. [News feed](features/06-news-feed.md) — chronological friends feed, infinite scroll.
 7. [Likes and comments](features/07-likes-and-comments.md) — reactions, comments, replies.
 8. [Notifications](features/08-notifications.md) — in-app + realtime.
 9. [Safety basics](features/09-safety-basics.md) — reports, admin review, rate limits.
