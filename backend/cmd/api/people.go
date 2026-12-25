@@ -7,6 +7,7 @@ import (
 	"github.com/anhtuta/friendfold/backend/internal/auth"
 	"github.com/anhtuta/friendfold/backend/internal/friend"
 	"github.com/anhtuta/friendfold/backend/internal/platform/blob"
+	"github.com/anhtuta/friendfold/backend/internal/post"
 	"github.com/anhtuta/friendfold/backend/internal/profile"
 )
 
@@ -69,4 +70,34 @@ func mapFriendPersonErr(err error) error {
 		return friend.ErrNotFound
 	}
 	return err
+}
+
+// postPeople adapts friendPeople to the post module's author cards. A user
+// with no username still resolves (Username ""), so post can ask them to
+// choose one before posting.
+type postPeople struct {
+	people friendPeople
+}
+
+func (p postPeople) ByUsername(ctx context.Context, username string) (post.Person, error) {
+	person, err := p.people.ByUsername(ctx, username)
+	if err != nil {
+		if errors.Is(err, friend.ErrNotFound) {
+			return post.Person{}, post.ErrNotFound
+		}
+		return post.Person{}, err
+	}
+	return post.Person(person), nil
+}
+
+func (p postPeople) ByIDs(ctx context.Context, ids []int64) (map[int64]post.Person, error) {
+	found, err := p.people.ByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]post.Person, len(found))
+	for id, person := range found {
+		out[id] = post.Person(person)
+	}
+	return out, nil
 }

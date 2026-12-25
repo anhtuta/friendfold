@@ -28,6 +28,7 @@ import (
 	"github.com/anhtuta/friendfold/backend/internal/platform/ratelimit"
 	redisx "github.com/anhtuta/friendfold/backend/internal/platform/redis"
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
+	"github.com/anhtuta/friendfold/backend/internal/post"
 	"github.com/anhtuta/friendfold/backend/internal/profile"
 )
 
@@ -162,13 +163,14 @@ func run() int {
 	// tables. BlockChecker is friend.Service.Blocked (one direction; profile
 	// still checks both in denyIfBlocked).
 	profileStore := profile.NewStore(pools.Write)
+	people := friendPeople{
+		profiles:   profileStore,
+		users:      authStore,
+		publicBase: cfg.MediaPublicBaseURL,
+	}
 	friendSvc := friend.NewService(
 		friend.NewStore(pools.Write),
-		friendPeople{
-			profiles:   profileStore,
-			users:      authStore,
-			publicBase: cfg.MediaPublicBaseURL,
-		},
+		people,
 		friend.NoopEvents{},
 		gen,
 		limiter,
@@ -192,6 +194,24 @@ func run() int {
 	// friendPeople so this module does not SELECT profile or auth tables.
 	friend.NewHandler(
 		friendSvc,
+		sessStore,
+		cfg.WebOrigin,
+	).Mount(mux)
+
+	// Posts check visibility through friendSvc (friends and blocks, both
+	// directions) and load author cards through postPeople, so this module
+	// does not SELECT graph, profile, or auth tables. Events stay no-op until
+	// the news feed (06).
+	post.NewHandler(
+		post.NewService(
+			post.NewStore(pools.Write),
+			friendSvc,
+			postPeople{people: people},
+			post.NoopEvents{},
+			gen,
+			limiter,
+			logger,
+		),
 		sessStore,
 		cfg.WebOrigin,
 	).Mount(mux)
