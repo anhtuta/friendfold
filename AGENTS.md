@@ -95,7 +95,7 @@ Accepted ADRs already in the repo:
 - [0010](docs/decisions/0010-symmetric-friendships-and-blocks.md) — dual-row friendships and one-way blocks
 - [0011](docs/decisions/0011-post-photo-access.md) — post photos use unguessable public URLs
 
-Next number is `0012`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
+Next number is `0013` (0012 is Proposed). Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
 
 ## (d) API contract first
 
