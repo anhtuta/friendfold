@@ -15,6 +15,11 @@ SELECT user_id, username, username_changed_at, bio, avatar_object_key, cover_obj
 FROM profiles
 WHERE user_id = $1;
 
+-- name: ListProfilesByUserIDs :many
+SELECT user_id, username, username_changed_at, bio, avatar_object_key, cover_object_key, created_at, updated_at
+FROM profiles
+WHERE user_id = ANY(sqlc.arg(user_ids)::bigint[]);
+
 -- name: GetProfileByUsername :one
 SELECT user_id, username, username_changed_at, bio, avatar_object_key, cover_object_key, created_at, updated_at
 FROM profiles

@@ -239,6 +239,37 @@ func (q *Queries) InvalidateUnusedAuthTokens(ctx context.Context, arg Invalidate
 	return err
 }
 
+const listDisplayNamesByIDs = `-- name: ListDisplayNamesByIDs :many
+SELECT id, display_name
+FROM users
+WHERE id = ANY($1::bigint[]) AND deleted_at IS NULL
+`
+
+type ListDisplayNamesByIDsRow struct {
+	ID          int64
+	DisplayName string
+}
+
+func (q *Queries) ListDisplayNamesByIDs(ctx context.Context, ids []int64) ([]ListDisplayNamesByIDsRow, error) {
+	rows, err := q.db.Query(ctx, listDisplayNamesByIDs, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListDisplayNamesByIDsRow{}
+	for rows.Next() {
+		var i ListDisplayNamesByIDsRow
+		if err := rows.Scan(&i.ID, &i.DisplayName); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const markEmailVerified = `-- name: MarkEmailVerified :execrows
 UPDATE users
 SET email_verified_at = $2, updated_at = $2

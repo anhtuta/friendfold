@@ -56,6 +56,23 @@ func (s *Store) ByUserID(ctx context.Context, userID int64) (Record, error) {
 	return recordFromRow(row), nil
 }
 
+// ByUserIDs loads several profiles in one query. Users without a profile are
+// left out.
+func (s *Store) ByUserIDs(ctx context.Context, userIDs []int64) (map[int64]Record, error) {
+	out := make(map[int64]Record, len(userIDs))
+	if len(userIDs) == 0 {
+		return out, nil
+	}
+	rows, err := s.q.ListProfilesByUserIDs(ctx, userIDs)
+	if err != nil {
+		return nil, fmt.Errorf("profiles by users: %w", err)
+	}
+	for _, row := range rows {
+		out[row.UserID] = recordFromRow(row)
+	}
+	return out, nil
+}
+
 func (s *Store) ByUsername(ctx context.Context, username string) (Record, error) {
 	row, err := s.q.GetProfileByUsername(ctx, pgtype.Text{String: username, Valid: true})
 	if err != nil {
