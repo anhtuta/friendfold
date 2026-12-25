@@ -16,6 +16,8 @@ func TestValidateKey(t *testing.T) {
 	ok := []string{
 		"profile/193848201234567890/avatar/193848201234567891.jpg",
 		"profile/1/cover/example-object.jpg",
+		"post/0123456789abcdef0123456789abcdef/feed.jpg",
+		"post/0123456789abcdef0123456789abcdef/full.jpg",
 	}
 	for _, key := range ok {
 		if err := ValidateKey(key); err != nil {
@@ -31,6 +33,13 @@ func TestValidateKey(t *testing.T) {
 		"profile/1/post/1.jpg",
 		"etc/passwd",
 		"PROFILE/1/avatar/1.jpg",
+		"post/0123456789abcdef0123456789abcdef/thumb.jpg",
+		"post/0123456789ABCDEF0123456789ABCDEF/feed.jpg",
+		"post/0123456789abcdef/feed.jpg",
+		"post/0123456789abcdef0123456789abcdef0/feed.jpg",
+		"post/0123456789abcdef0123456789abcdef/feed.png",
+		"post/1/avatar/1.jpg",
+		"post/../0123456789abcdef0123456789abcdef/feed.jpg",
 	}
 	for _, key := range bad {
 		if err := ValidateKey(key); !errors.Is(err, ErrInvalidKey) {

@@ -8,6 +8,7 @@ import (
 	"io"
 	"log/slog"
 	"strconv"
+	"strings"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/blob"
 	"github.com/anhtuta/friendfold/backend/internal/platform/imaging"
@@ -159,7 +160,9 @@ func (s *Service) OpenObject(ctx context.Context, key string) (io.ReadCloser, st
 		if errors.Is(err, blob.ErrNotFound) || errors.Is(err, blob.ErrInvalidKey) {
 			return nil, "", ErrNotFound
 		}
-		return nil, "", fmt.Errorf("profile media get: %w", err)
+		// Storage errors often name the file; post photo keys must not
+		// reach the logs (ADR 0011), so the key is replaced, not wrapped.
+		return nil, "", fmt.Errorf("profile media get: %s", strings.ReplaceAll(err.Error(), key, "[key]"))
 	}
 	return rc, ct, nil
 }
