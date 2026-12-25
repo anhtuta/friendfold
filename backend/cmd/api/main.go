@@ -118,13 +118,13 @@ func run() int {
 	// images at once in this process, each caller waiting imaging.DefaultWait.
 	images := imaging.NewProcessor(imaging.DefaultSlots, imaging.DefaultWait)
 
-	// ReadyDeps are the three backends GET /v1/ready must ping (write Postgres,
-	// read Postgres, Redis). Orchestrators use that to withhold traffic until
-	// the process can actually serve; /v1/health stays a no-dependency liveness
-	// check. NewRouter also applies CORS for cfg.WebOrigin.
+	// ReadyDeps are the backends GET /v1/ready must ping: write Postgres and
+	// Redis. Nothing queries the read pool yet, so it is left out.
+	// Orchestrators use that to withhold traffic until the process can actually
+	// serve; /v1/health stays a no-dependency liveness check. NewRouter also
+	// applies CORS for cfg.WebOrigin.
 	mux := httpx.NewRouter(cfg, logger, httpx.ReadyDeps{
 		Write: pools.Write,
-		Read:  pools.Read,
 		Redis: rdb,
 	})
 
