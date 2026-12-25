@@ -1,6 +1,6 @@
 # Feature 05: Posts
 
-**Status:** In progress (phase 8)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 2
 
@@ -372,7 +372,7 @@ Acceptance:
 
 ### Phase 9 — Photo UI
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -380,10 +380,10 @@ Work:
 
 Acceptance:
 
-- [ ] Photos can be added, removed and posted in order.
-- [ ] One failed upload can be retried without losing the draft.
-- [ ] The larger view works by keyboard, and photos have alternative text.
-- [ ] Screenshots are in the PR.
+- [x] Photos can be added, removed and posted in order.
+- [x] One failed upload can be retried without losing the draft.
+- [x] The larger view works by keyboard, and photos have alternative text.
+- [x] Screenshots are in the PR.
 
 ## Testing plan
 

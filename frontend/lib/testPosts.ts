@@ -1,4 +1,4 @@
-import type { Post } from "@/lib/api/client";
+import type { Post, PostPhoto } from "@/lib/api/client";
 
 /** Builds a post for tests. IDs and names are obviously fake. */
 export function makePost(overrides: Partial<Post> = {}): Post {
@@ -16,5 +16,15 @@ export function makePost(overrides: Partial<Post> = {}): Post {
     editedAt: null,
     photos: [],
     ...overrides,
+  };
+}
+
+/** Builds a post photo for tests. Tokens are obviously fake. */
+export function makePhoto(id: string, width = 1080, height = 720): PostPhoto {
+  const base = `http://localhost:8080/v1/media/post/example-token-${id}`;
+  return {
+    id,
+    feed: { url: `${base}/feed.jpg`, width, height },
+    full: { url: `${base}/full.jpg`, width: width * 2, height: height * 2 },
   };
 }
