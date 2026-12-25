@@ -3,13 +3,13 @@ import {
   profileHandlePrefix,
   profileNotFoundBody,
   profileNotFoundHeading,
-  profilePostsEmpty,
 } from "@/lib/copy";
 
 import { Avatar } from "./Avatar";
 import { CoverPhoto } from "./CoverPhoto";
 import { FriendButton } from "./FriendButton";
 import { ProfileFriends } from "./ProfileFriends";
+import { ProfilePosts } from "./ProfilePosts";
 
 type ProfilePageProps = {
   profile: PublicProfile | null;
@@ -46,9 +46,7 @@ export function ProfilePage({ profile }: ProfilePageProps) {
         ) : null}
         <FriendButton username={profile.username} userId={profile.id} />
         <ProfileFriends username={profile.username} />
-        <section className="mt-10 border-t border-border pt-6">
-          <p className="text-sm text-subtle">{profilePostsEmpty}</p>
-        </section>
+        <ProfilePosts username={profile.username} />
       </div>
     </main>
   );

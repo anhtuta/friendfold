@@ -1,0 +1,60 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+
+import type { Post } from "@/lib/api/client";
+import { postEditedLabel } from "@/lib/copy";
+
+import { Avatar } from "./Avatar";
+import { PostTime } from "./PostTime";
+import { PrivacyIcon } from "./PrivacyIcon";
+
+type PostCardProps = {
+  post: Post;
+  /** Owner actions, shown at the top right. */
+  menu?: ReactNode;
+};
+
+const linkClass =
+  "underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+
+export function PostCard({ post, menu }: PostCardProps) {
+  const { author } = post;
+  return (
+    <article
+      aria-labelledby={`post-${post.id}-author`}
+      className="rounded-lg border border-border bg-surface p-4"
+    >
+      <header className="flex items-start gap-3">
+        <Avatar displayName={author.displayName} src={author.avatarUrl} size="md" />
+        <div className="min-w-0 flex-1">
+          <Link
+            id={`post-${post.id}-author`}
+            href={`/u/${author.username}`}
+            className={`font-medium text-foreground ${linkClass}`}
+          >
+            {author.displayName}
+          </Link>
+          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-subtle">
+            <Link href={`/p/${post.id}`} className={linkClass}>
+              <PostTime iso={post.createdAt} />
+            </Link>
+            {post.editedAt ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{postEditedLabel}</span>
+              </>
+            ) : null}
+            <span aria-hidden="true">·</span>
+            <PrivacyIcon privacy={post.privacy} />
+          </p>
+        </div>
+        {menu}
+      </header>
+      {post.body !== "" ? (
+        <p className="mt-3 whitespace-pre-wrap break-words text-foreground">
+          {post.body}
+        </p>
+      ) : null}
+    </article>
+  );
+}
