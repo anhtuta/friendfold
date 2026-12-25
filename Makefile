@@ -75,7 +75,7 @@ migrate-down: ## Roll back the last goose migration
 	cd backend && GOTOOLCHAIN=$(GOTOOLCHAIN) $(GOOSE) -dir db/migrations postgres "$(DATABASE_URL)" down
 
 api: ## Run the Go API on the host
-	cd backend && CGO_ENABLED=0 go run ./cmd/api
+	cd backend && APP_ENV=$(or $(APP_ENV),development) CGO_ENABLED=0 go run ./cmd/api
 
 backend: api ## Alias for api
 

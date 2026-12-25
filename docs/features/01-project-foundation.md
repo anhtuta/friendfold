@@ -87,7 +87,7 @@ CORS: allow the Next.js origin from env (`WEB_ORIGIN`). Other origins denied.
 ## Security and privacy
 
 - No auth yet; health is public and must not return versions of libraries, env dumps, or connection strings.
-- `.env` is gitignored; `.env.example` lists `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `API_ADDR`, `WEB_ORIGIN`, `API_BASE_URL`, `SNOWFLAKE_WORKER_ID`, `LOG_LEVEL`, `PGX_MAX_CONNS`.
+- `.env` is gitignored; `.env.example` lists `APP_ENV`, `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `API_ADDR`, `WEB_ORIGIN`, `API_BASE_URL`, `SNOWFLAKE_WORKER_ID`, `LOG_LEVEL`, `PGX_MAX_CONNS`.
 - Default Compose Postgres password is for **local only** and documented as such.
 
 ## Dependencies on other features
@@ -119,7 +119,7 @@ Local run (phase 1 only; Compose and the web app come in later phases):
 cd backend
 go test ./...
 CGO_ENABLED=0 go build -o /tmp/friendfold-api ./cmd/api
-API_ADDR=:8080 go run ./cmd/api
+APP_ENV=development API_ADDR=:8080 go run ./cmd/api
 # GET http://localhost:8080/v1/health  →  {"status":"ok"}
 ```
 
@@ -159,13 +159,13 @@ go run github.com/pressly/goose/v3/cmd/goose@v3.24.3 -dir db/migrations postgres
   "postgres://friendfold:friendfold@127.0.0.1:5435/friendfold?sslmode=disable" up
 CGO_ENABLED=0 go test ./...
 CGO_ENABLED=0 go build -o /tmp/friendfold-api ./cmd/api
-API_ADDR=:8080 go run ./cmd/api
+APP_ENV=development API_ADDR=:8080 go run ./cmd/api
 # GET http://localhost:8080/v1/health  →  {"status":"ok"}
 # GET http://localhost:8080/v1/ready   →  {"status":"ok"} when Compose is up
 # mailpit UI: http://localhost:8025
 ```
 
-`DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the local Compose endpoints so `go run ./cmd/api` works without a filled `.env`. Copy `.env.example` to `.env` when you need to override them. The Compose Postgres password is local-only.
+`DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the local Compose endpoints so `APP_ENV=development go run ./cmd/api` works without a filled `.env`. Outside development the API requires them ([local development](../deployment/deployment-local.md#environment-defaults)). Copy `.env.example` to `.env` when you need to override them. The Compose Postgres password is local-only.
 
 Decisions / deviations:
 
@@ -200,7 +200,7 @@ docker compose up -d
 cd backend
 go run github.com/pressly/goose/v3/cmd/goose@v3.24.3 -dir db/migrations postgres \
   "postgres://friendfold:friendfold@127.0.0.1:5435/friendfold?sslmode=disable" up
-API_ADDR=:8080 go run ./cmd/api
+APP_ENV=development API_ADDR=:8080 go run ./cmd/api
 # other terminal:
 cd frontend
 pnpm install
