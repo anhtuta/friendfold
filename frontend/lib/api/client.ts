@@ -23,6 +23,8 @@ export type BlockedUser = components["schemas"]["BlockedUser"];
 export type Post = components["schemas"]["Post"];
 export type PostList = components["schemas"]["PostList"];
 export type PostPrivacy = components["schemas"]["PostPrivacy"];
+export type CreatePostRequest = components["schemas"]["CreatePostRequest"];
+export type PatchPostRequest = components["schemas"]["PatchPostRequest"];
 
 export async function apiFetch(
   path: string,
@@ -291,4 +293,35 @@ export async function fetchUserPosts(
     throw new Error(await readErrorMessage(res));
   }
   return (await res.json()) as PostList;
+}
+
+export async function createPost(body: CreatePostRequest): Promise<Post> {
+  const res = await apiFetch("/v1/posts", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as Post;
+}
+
+export async function updatePost(id: string, body: PatchPostRequest): Promise<Post> {
+  const res = await apiFetch(`/v1/posts/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
+  return (await res.json()) as Post;
+}
+
+export async function deletePost(id: string): Promise<void> {
+  const res = await apiFetch(`/v1/posts/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+  if (!res.ok) {
+    throw new Error(await readErrorMessage(res));
+  }
 }

@@ -1,0 +1,115 @@
+"use client";
+
+import { useState } from "react";
+
+import { deletePost, type Post } from "@/lib/api/client";
+import { deletePostConfirm, deletePostLabel, genericAuthError, keepPostLabel } from "@/lib/copy";
+import { dangerButtonClass, secondaryButtonClass } from "@/lib/postStyles";
+
+import { useAuth } from "./AuthProvider";
+import { PostCard } from "./PostCard";
+import { PostEditor } from "./PostEditor";
+import { PostMenu } from "./PostMenu";
+
+type PostItemProps = {
+  post: Post;
+  onChanged?: (post: Post) => void;
+  onDeleted?: (post: Post) => void;
+};
+
+type Mode = "view" | "edit" | "confirmDelete";
+
+/** A post card with edit and delete for its author. Others see the plain card. */
+export function PostItem({ post: initial, onChanged, onDeleted }: PostItemProps) {
+  const { user } = useAuth();
+  const [post, setPost] = useState(initial);
+  const [mode, setMode] = useState<Mode>("view");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  if (!user || user.id !== post.author.id) {
+    return <PostCard post={post} />;
+  }
+
+  async function remove() {
+    setPending(true);
+    setError(null);
+    try {
+      await deletePost(post.id);
+      onDeleted?.(post);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : genericAuthError);
+      setPending(false);
+    }
+  }
+
+  const menu =
+    mode === "view" ? (
+      <PostMenu
+        onEdit={() => {
+          setMode("edit");
+        }}
+        onDelete={() => {
+          setMode("confirmDelete");
+        }}
+      />
+    ) : null;
+
+  let body: React.ReactNode;
+  if (mode === "edit") {
+    body = (
+      <PostEditor
+        post={post}
+        onCancel={() => {
+          setMode("view");
+        }}
+        onSaved={(saved) => {
+          setPost(saved);
+          setMode("view");
+          onChanged?.(saved);
+        }}
+      />
+    );
+  } else if (mode === "confirmDelete") {
+    body = (
+      <div role="alertdialog" aria-label={deletePostConfirm} className="mt-3">
+        <p className="text-foreground">{deletePostConfirm}</p>
+        {error ? (
+          <p role="alert" className="mt-2 text-sm text-danger">
+            {error}
+          </p>
+        ) : null}
+        <div className="mt-3 flex gap-2">
+          <button
+            type="button"
+            className={dangerButtonClass}
+            disabled={pending}
+            onClick={() => {
+              void remove();
+            }}
+          >
+            {deletePostLabel}
+          </button>
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            disabled={pending}
+            onClick={() => {
+              setError(null);
+              setMode("view");
+            }}
+            autoFocus
+          >
+            {keepPostLabel}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <PostCard post={post} menu={menu}>
+      {body}
+    </PostCard>
+  );
+}

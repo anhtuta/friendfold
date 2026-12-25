@@ -12,7 +12,9 @@ import {
   retryLabel,
 } from "@/lib/copy";
 
-import { PostCard } from "./PostCard";
+import { useAuth } from "./AuthProvider";
+import { PostComposer } from "./PostComposer";
+import { PostItem } from "./PostItem";
 
 const secondaryClass =
   "rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60";
@@ -28,6 +30,8 @@ type State =
 
 /** The profile timeline: newest first, with "Load more". */
 export function ProfilePosts({ username }: ProfilePostsProps) {
+  const { profile } = useAuth();
+  const isOwner = profile?.username === username.toLowerCase();
   const [state, setState] = useState<State>({ kind: "loading" });
   const [moreError, setMoreError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -73,6 +77,19 @@ export function ProfilePosts({ username }: ProfilePostsProps) {
       <h2 id="posts-heading" className="text-lg font-semibold text-foreground">
         {postsHeading}
       </h2>
+      {isOwner ? (
+        <div className="mt-3">
+          <PostComposer
+            onCreated={(post) => {
+              setState((prev) =>
+                prev.kind === "ready"
+                  ? { ...prev, items: [post, ...prev.items] }
+                  : { kind: "ready", items: [post], cursor: null },
+              );
+            }}
+          />
+        </div>
+      ) : null}
       {state.kind === "loading" ? null : state.kind === "error" ? (
         <div role="alert" className="mt-3 flex items-center gap-3">
           <p className="text-sm text-danger">{postsLoadError}</p>
@@ -93,7 +110,16 @@ export function ProfilePosts({ username }: ProfilePostsProps) {
         <ul className="mt-3 flex flex-col gap-4">
           {state.items.map((post) => (
             <li key={post.id}>
-              <PostCard post={post} />
+              <PostItem
+                post={post}
+                onDeleted={(deleted) => {
+                  setState((prev) =>
+                    prev.kind === "ready"
+                      ? { ...prev, items: prev.items.filter((p) => p.id !== deleted.id) }
+                      : prev,
+                  );
+                }}
+              />
             </li>
           ))}
         </ul>

@@ -1,14 +1,25 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }),
+}));
 
 import { postNotFoundBody, postNotFoundHeading } from "@/lib/copy";
+import { signedOutAuth } from "@/lib/testAuth";
 import { makePost } from "@/lib/testPosts";
+
+import { AuthContext } from "./AuthProvider";
 
 import { PostPermalinkPage } from "./PostPermalinkPage";
 
 describe("PostPermalinkPage", () => {
   it("shows the post", () => {
-    render(<PostPermalinkPage post={makePost()} />);
+    render(
+      <AuthContext.Provider value={signedOutAuth}>
+        <PostPermalinkPage post={makePost()} />
+      </AuthContext.Provider>,
+    );
     expect(screen.getByRole("heading", { level: 1, name: "Post by Minh" })).toBeInTheDocument();
     expect(screen.getByText("Coffee with Lan this morning.")).toBeInTheDocument();
   });

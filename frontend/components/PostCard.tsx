@@ -12,12 +12,14 @@ type PostCardProps = {
   post: Post;
   /** Owner actions, shown at the top right. */
   menu?: ReactNode;
+  /** Replaces the post text, e.g. with an edit form or a confirmation. */
+  children?: ReactNode;
 };
 
 const linkClass =
   "underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
 
-export function PostCard({ post, menu }: PostCardProps) {
+export function PostCard({ post, menu, children }: PostCardProps) {
   const { author } = post;
   return (
     <article
@@ -50,11 +52,11 @@ export function PostCard({ post, menu }: PostCardProps) {
         </div>
         {menu}
       </header>
-      {post.body !== "" ? (
+      {children ?? (post.body !== "" ? (
         <p className="mt-3 whitespace-pre-wrap break-words text-foreground">
           {post.body}
         </p>
-      ) : null}
+      ) : null)}
     </article>
   );
 }
