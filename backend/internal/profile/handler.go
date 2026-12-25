@@ -1,7 +1,6 @@
 package profile
 
 import (
-	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -14,8 +13,6 @@ import (
 	httpx "github.com/anhtuta/friendfold/backend/internal/platform/http"
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
 )
-
-type ctxKey struct{}
 
 // Handler serves /v1/me/profile and /v1/users/{username}.
 type Handler struct {
@@ -33,7 +30,7 @@ func NewHandler(svc *Service, sessions *session.Store, webOrigin string) *Handle
 func (h *Handler) Mount(r chi.Router) {
 	r.Route("/v1/me/profile", func(r chi.Router) {
 		r.Use(httpx.RequireOrigin(h.webOrigin))
-		r.Use(h.requireSession)
+		r.Use(httpx.RequireSession(h.sessions))
 		r.Get("/", h.getMe)
 		r.Patch("/", h.patchMe)
 		r.Post("/avatar", h.postAvatar)
@@ -52,7 +49,7 @@ type patchBody struct {
 }
 
 func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.GetMe(r.Context(), sessionUserID(r))
+	out, err := h.svc.GetMe(r.Context(), httpx.SessionUserID(r))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -67,7 +64,7 @@ func (h *Handler) patchMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.svc.PatchMe(r.Context(), PatchInput{
-		UserID:      sessionUserID(r),
+		UserID:      httpx.SessionUserID(r),
 		IP:          httpx.ClientIP(r),
 		DisplayName: body.DisplayName,
 		Bio:         body.Bio,
@@ -103,7 +100,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request, kind string) {
 		h.writeErr(w, r, err)
 		return
 	}
-	out, err := h.svc.UploadImage(r.Context(), sessionUserID(r), httpx.ClientIP(r), kind, raw)
+	out, err := h.svc.UploadImage(r.Context(), httpx.SessionUserID(r), httpx.ClientIP(r), kind, raw)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -112,7 +109,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request, kind string) {
 }
 
 func (h *Handler) deleteMedia(w http.ResponseWriter, r *http.Request, kind string) {
-	out, err := h.svc.DeleteImage(r.Context(), sessionUserID(r), httpx.ClientIP(r), kind)
+	out, err := h.svc.DeleteImage(r.Context(), httpx.SessionUserID(r), httpx.ClientIP(r), kind)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -188,23 +185,6 @@ func (h *Handler) getPublic(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writePublic(w, out)
-}
-
-func (h *Handler) requireSession(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie(httpx.SessionCookieName)
-		if err != nil || c.Value == "" {
-			httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
-			return
-		}
-		rec, err := h.sessions.GetAndTouch(r.Context(), c.Value)
-		if err != nil {
-			httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
-			return
-		}
-		httpx.SetLogUserID(r.Context(), rec.UserID)
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, rec.UserID)))
-	})
 }
 
 func (h *Handler) optionalUserID(r *http.Request) int64 {
@@ -312,9 +292,4 @@ func strPtr(s string) *string {
 		return nil
 	}
 	return &s
-}
-
-func sessionUserID(r *http.Request) int64 {
-	id, _ := r.Context().Value(ctxKey{}).(int64)
-	return id
 }
