@@ -36,12 +36,18 @@ func (h *Handler) Mount(r chi.Router) {
 		r.With(h.requireSession).Patch("/{id}", h.update)
 		r.With(h.requireSession).Delete("/{id}", h.delete)
 	})
+	r.Route("/v1/post-media", func(r chi.Router) {
+		r.Use(httpx.RequireOrigin(h.webOrigin), h.requireSession)
+		r.Post("/", h.uploadMedia)
+		r.Delete("/{id}", h.removeMedia)
+	})
 	r.With(h.optionalSession).Get("/v1/users/{username}/posts", h.listByUser)
 }
 
 type createBody struct {
-	Body    string `json:"body"`
-	Privacy string `json:"privacy"`
+	Body     string   `json:"body"`
+	Privacy  string   `json:"privacy"`
+	MediaIDs []string `json:"mediaIds"`
 }
 
 type patchBody struct {
@@ -55,12 +61,25 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "Request is invalid")
 		return
 	}
-	out, err := h.svc.Create(r.Context(), sessionUserID(r), CreateInput(body))
+	in := CreateInput{Body: body.Body, Privacy: body.Privacy}
+	if len(body.MediaIDs) > MaxPhotos {
+		h.writeErr(w, r, ValidationError{Msg: "a post can have at most 10 photos"})
+		return
+	}
+	for _, raw := range body.MediaIDs {
+		id, err := parseSnowflake(raw)
+		if err != nil {
+			h.writeErr(w, r, ValidationError{Msg: "mediaIds must be photo ids"})
+			return
+		}
+		in.MediaIDs = append(in.MediaIDs, id)
+	}
+	out, err := h.svc.Create(r.Context(), sessionUserID(r), in)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, postJSONFrom(out))
+	httpx.WriteJSON(w, http.StatusCreated, h.postJSON(out))
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
@@ -74,7 +93,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, postJSONFrom(out))
+	httpx.WriteJSON(w, http.StatusOK, h.postJSON(out))
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
@@ -93,7 +112,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, postJSONFrom(out))
+	httpx.WriteJSON(w, http.StatusOK, h.postJSON(out))
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
@@ -103,6 +122,33 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := h.svc.Delete(r.Context(), sessionUserID(r), id); err != nil {
+		h.writeErr(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request) {
+	raw, err := readUploadFile(w, r, MaxPhotoBytes)
+	if err != nil {
+		h.writeErr(w, r, err)
+		return
+	}
+	m, err := h.svc.UploadMedia(r.Context(), sessionUserID(r), raw)
+	if err != nil {
+		h.writeErr(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, h.photoJSON(m))
+}
+
+func (h *Handler) removeMedia(w http.ResponseWriter, r *http.Request) {
+	id, err := parseSnowflake(chi.URLParam(r, "id"))
+	if err != nil {
+		h.writeErr(w, r, err)
+		return
+	}
+	if err := h.svc.RemoveMedia(r.Context(), sessionUserID(r), id); err != nil {
 		h.writeErr(w, r, err)
 		return
 	}
@@ -129,7 +175,7 @@ func (h *Handler) listByUser(w http.ResponseWriter, r *http.Request) {
 	}
 	items := make([]postJSON, 0, len(page.Items))
 	for _, p := range page.Items {
-		items = append(items, postJSONFrom(p))
+		items = append(items, h.postJSON(p))
 	}
 	httpx.WriteJSON(w, http.StatusOK, postListJSON{Items: items, NextCursor: strPtr(page.NextCursor)})
 }
@@ -208,6 +254,16 @@ func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
 	case errors.Is(err, ErrUsernameRequired):
 		httpx.WriteError(w, http.StatusConflict, "username_required", "Choose a username before posting")
+	case errors.Is(err, ErrInvalidMedia):
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_media", "One or more photos can no longer be used. Remove them and try again")
+	case errors.Is(err, ErrInvalidImage):
+		httpx.WriteError(w, http.StatusBadRequest, "invalid_image", "Image must be JPEG, PNG, or WebP")
+	case errors.Is(err, ErrMediaLimit):
+		httpx.WriteError(w, http.StatusConflict, "media_limit", "Too many photos waiting to be posted. Post or remove some first")
+	case errors.Is(err, ErrTooLarge):
+		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "File is too large")
+	case errors.Is(err, ErrMediaBusy):
+		httpx.WriteError(w, http.StatusServiceUnavailable, "media_busy", "We are processing a lot of images right now. Try again in a moment")
 	default:
 		httpx.WriteInternalError(w, r, err)
 	}
@@ -221,17 +277,47 @@ type personJSON struct {
 }
 
 type postJSON struct {
-	ID        string     `json:"id"`
-	Author    personJSON `json:"author"`
-	Body      string     `json:"body"`
-	Privacy   string     `json:"privacy"`
-	CreatedAt string     `json:"createdAt"`
-	EditedAt  *string    `json:"editedAt"`
+	ID        string      `json:"id"`
+	Author    personJSON  `json:"author"`
+	Body      string      `json:"body"`
+	Privacy   string      `json:"privacy"`
+	CreatedAt string      `json:"createdAt"`
+	EditedAt  *string     `json:"editedAt"`
+	Photos    []photoJSON `json:"photos"`
+}
+
+type photoSizeJSON struct {
+	URL    string `json:"url"`
+	Width  int    `json:"width"`
+	Height int    `json:"height"`
+}
+
+type photoJSON struct {
+	ID   string        `json:"id"`
+	Feed photoSizeJSON `json:"feed"`
+	Full photoSizeJSON `json:"full"`
 }
 
 type postListJSON struct {
 	Items      []postJSON `json:"items"`
 	NextCursor *string    `json:"nextCursor"`
+}
+
+func (h *Handler) postJSON(p Post) postJSON {
+	out := postJSONFrom(p)
+	out.Photos = make([]photoJSON, 0, len(p.Photos))
+	for _, m := range p.Photos {
+		out.Photos = append(out.Photos, h.photoJSON(m))
+	}
+	return out
+}
+
+func (h *Handler) photoJSON(m Media) photoJSON {
+	return photoJSON{
+		ID:   strconv.FormatInt(m.ID, 10),
+		Feed: photoSizeJSON{URL: h.svc.PhotoURL(m.FeedKey), Width: m.FeedWidth, Height: m.FeedHeight},
+		Full: photoSizeJSON{URL: h.svc.PhotoURL(m.FullKey), Width: m.FullWidth, Height: m.FullHeight},
+	}
 }
 
 func postJSONFrom(p Post) postJSON {

@@ -1,10 +1,13 @@
 package post
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -13,6 +16,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	httpx "github.com/anhtuta/friendfold/backend/internal/platform/http"
+	"github.com/anhtuta/friendfold/backend/internal/platform/imaging/imagingtest"
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
 )
 
@@ -228,3 +232,173 @@ func TestHandlerSessionStoreDownIsNot401(t *testing.T) {
 }
 
 func itoa(n int64) string { return strconv.FormatInt(n, 10) }
+
+func (hf *handlerFixture) upload(t *testing.T, c *http.Cookie, field string, raw []byte) *httptest.ResponseRecorder {
+	t.Helper()
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	fw, err := mw.CreateFormFile(field, "photo.jpg")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := fw.Write(raw); err != nil {
+		t.Fatal(err)
+	}
+	if err := mw.Close(); err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPost, "/v1/post-media", &buf)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Origin", webOrigin)
+	if c != nil {
+		req.AddCookie(c)
+	}
+	rec := httptest.NewRecorder()
+	hf.h.ServeHTTP(rec, req)
+	return rec
+}
+
+func errCode(t *testing.T, rec *httptest.ResponseRecorder) string {
+	t.Helper()
+	var out struct {
+		Error struct {
+			Code string `json:"code"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode %s: %v", rec.Body.String(), err)
+	}
+	return out.Error.Code
+}
+
+func TestHandlerPhotoFlow(t *testing.T) {
+	t.Parallel()
+	hf := newHandlerFixture(t)
+	minh := hf.cookie(t, author)
+
+	rec := hf.upload(t, minh, "file", imagingtest.JPEG(t, 1600, 1200))
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("upload = %d %s", rec.Code, rec.Body.String())
+	}
+	var photo struct {
+		ID   string `json:"id"`
+		Feed struct {
+			URL    string `json:"url"`
+			Width  int    `json:"width"`
+			Height int    `json:"height"`
+		} `json:"feed"`
+		Full struct {
+			URL   string `json:"url"`
+			Width int    `json:"width"`
+		} `json:"full"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &photo); err != nil {
+		t.Fatal(err)
+	}
+	feedRe := regexp.MustCompile(`^` + regexp.QuoteMeta(testMediaBase) + `/post/[0-9a-f]{32}/feed\.jpg$`)
+	if photo.ID == "" || !feedRe.MatchString(photo.Feed.URL) || photo.Feed.Width != 1080 || photo.Feed.Height != 810 || photo.Full.Width != 1600 {
+		t.Fatalf("photo = %+v", photo)
+	}
+
+	rec = hf.do(t, http.MethodPost, "/v1/posts", `{"body":"","privacy":"public","mediaIds":["`+photo.ID+`"]}`, minh)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create = %d %s", rec.Code, rec.Body.String())
+	}
+	created := decodePost(t, rec)
+	photos, _ := created["photos"].([]any)
+	if len(photos) != 1 || photos[0].(map[string]any)["id"] != photo.ID {
+		t.Fatalf("photos = %v", created["photos"])
+	}
+
+	// Text posts always carry an empty list, never null.
+	rec = hf.do(t, http.MethodPost, "/v1/posts", `{"body":"hi"}`, minh)
+	if !strings.Contains(rec.Body.String(), `"photos":[]`) {
+		t.Errorf("text post body = %s", rec.Body.String())
+	}
+
+	// The photo is used now.
+	rec = hf.do(t, http.MethodPost, "/v1/posts", `{"body":"again","mediaIds":["`+photo.ID+`"]}`, minh)
+	if rec.Code != http.StatusBadRequest || errCode(t, rec) != "invalid_media" {
+		t.Errorf("reuse = %d %s", rec.Code, rec.Body.String())
+	}
+	rec = hf.do(t, http.MethodDelete, "/v1/post-media/"+photo.ID, "", minh)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("remove attached = %d", rec.Code)
+	}
+}
+
+func TestHandlerPhotoErrors(t *testing.T) {
+	t.Parallel()
+	hf := newHandlerFixture(t)
+	minh := hf.cookie(t, author)
+	lan := hf.cookie(t, friendID)
+
+	tests := []struct {
+		name   string
+		rec    func() *httptest.ResponseRecorder
+		status int
+		code   string
+	}{
+		{"upload signed out", func() *httptest.ResponseRecorder {
+			return hf.upload(t, nil, "file", imagingtest.JPEG(t, 4, 4))
+		}, http.StatusUnauthorized, "unauthenticated"},
+		{"upload wrong field", func() *httptest.ResponseRecorder {
+			return hf.upload(t, minh, "photo", imagingtest.JPEG(t, 4, 4))
+		}, http.StatusBadRequest, "validation_error"},
+		{"upload not an image", func() *httptest.ResponseRecorder {
+			return hf.upload(t, minh, "file", []byte("<svg></svg>"))
+		}, http.StatusBadRequest, "invalid_image"},
+		{"upload too large", func() *httptest.ResponseRecorder {
+			return hf.upload(t, minh, "file", make([]byte, MaxPhotoBytes+1))
+		}, http.StatusRequestEntityTooLarge, "payload_too_large"},
+		{"bad media id", func() *httptest.ResponseRecorder {
+			return hf.do(t, http.MethodPost, "/v1/posts", `{"body":"x","mediaIds":["abc"]}`, minh)
+		}, http.StatusBadRequest, "validation_error"},
+		{"11 media ids", func() *httptest.ResponseRecorder {
+			return hf.do(t, http.MethodPost, "/v1/posts", `{"body":"x","mediaIds":["1","2","3","4","5","6","7","8","9","10","11"]}`, minh)
+		}, http.StatusBadRequest, "validation_error"},
+		{"unknown media", func() *httptest.ResponseRecorder {
+			return hf.do(t, http.MethodPost, "/v1/posts", `{"body":"x","mediaIds":["424242"]}`, minh)
+		}, http.StatusBadRequest, "invalid_media"},
+		{"remove unknown", func() *httptest.ResponseRecorder {
+			return hf.do(t, http.MethodDelete, "/v1/post-media/424242", "", minh)
+		}, http.StatusNotFound, "not_found"},
+	}
+	for _, tc := range tests {
+		rec := tc.rec()
+		if rec.Code != tc.status || errCode(t, rec) != tc.code {
+			t.Errorf("%s = %d %s, want %d %s", tc.name, rec.Code, rec.Body.String(), tc.status, tc.code)
+		}
+	}
+
+	// Removing someone else's draft looks like a missing one.
+	rec := hf.upload(t, minh, "file", imagingtest.JPEG(t, 4, 4))
+	var photo struct {
+		ID string `json:"id"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &photo); err != nil {
+		t.Fatal(err)
+	}
+	if rec := hf.do(t, http.MethodDelete, "/v1/post-media/"+photo.ID, "", lan); rec.Code != http.StatusNotFound {
+		t.Errorf("remove other's = %d", rec.Code)
+	}
+	req := httptest.NewRequest(http.MethodDelete, "/v1/post-media/"+photo.ID, nil)
+	req.Header.Set("Origin", "https://evil.example")
+	req.AddCookie(minh)
+	other := httptest.NewRecorder()
+	hf.h.ServeHTTP(other, req)
+	if other.Code != http.StatusForbidden {
+		t.Errorf("cross-origin remove = %d", other.Code)
+	}
+	if rec := hf.do(t, http.MethodDelete, "/v1/post-media/"+photo.ID, "", minh); rec.Code != http.StatusNoContent {
+		t.Errorf("remove own = %d %s", rec.Code, rec.Body.String())
+	}
+
+	// 20 waiting photos: the next upload is refused.
+	for i := range MaxUnattached {
+		hf.repo.media[int64(700+i)] = Media{ID: int64(700 + i), AuthorID: author, CreatedAt: svcNow}
+	}
+	if rec := hf.upload(t, minh, "file", imagingtest.JPEG(t, 4, 4)); rec.Code != http.StatusConflict || errCode(t, rec) != "media_limit" {
+		t.Errorf("21st upload = %d %s", rec.Code, rec.Body.String())
+	}
+}

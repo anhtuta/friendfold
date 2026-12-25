@@ -6,12 +6,14 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/alicebob/miniredis/v2"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/anhtuta/friendfold/backend/internal/platform/imaging"
 	"github.com/anhtuta/friendfold/backend/internal/platform/ratelimit"
 )
 
@@ -32,8 +34,11 @@ type fixture struct {
 	friends *memFriends
 	people  *memPeople
 	events  *memEvents
+	blobs   *memBlobs
 	mr      *miniredis.Miniredis
 }
+
+const testMediaBase = "http://localhost:8080/v1/media"
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
@@ -56,8 +61,14 @@ func newFixture(t *testing.T) *fixture {
 	f.friends.befriend(author, blocker) // a block wins over a friendship row
 	f.friends.block(author, blocker)
 	f.friends.block(blockee, author)
-	f.svc = NewService(f.repo, f.friends, f.people, f.events, &seqGen{}, ratelimit.New(rdb), nil)
+	f.blobs = newMemBlobs()
+	f.svc = NewService(f.repo, f.friends, f.people, f.events, &seqGen{}, ratelimit.New(rdb), nil).
+		WithMedia(f.blobs, imaging.NewProcessor(imaging.DefaultSlots, imaging.DefaultWait), testMediaBase)
 	f.svc.now = func() time.Time { return svcNow }
+	var tokens atomic.Int64
+	f.svc.newToken = func() (string, error) {
+		return fmt.Sprintf("%032x", tokens.Add(1)), nil
+	}
 	return f
 }
 

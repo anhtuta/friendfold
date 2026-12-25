@@ -207,7 +207,8 @@ func run() int {
 	// Posts check visibility through friendSvc (friends and blocks, both
 	// directions) and load author cards through postPeople, so this module
 	// does not SELECT graph, profile, or auth tables. Events stay no-op until
-	// the news feed (06).
+	// the news feed (06). Post photos share blobs and the image processor
+	// with profiles.
 	post.NewHandler(
 		post.NewService(
 			post.NewStore(pools.Write),
@@ -217,7 +218,7 @@ func run() int {
 			gen,
 			limiter,
 			logger,
-		),
+		).WithMedia(blobs, images, cfg.MediaPublicBaseURL),
 		sessStore,
 		cfg.WebOrigin,
 	).Mount(mux)
