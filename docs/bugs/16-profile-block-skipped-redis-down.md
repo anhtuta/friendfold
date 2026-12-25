@@ -1,9 +1,9 @@
 # BUG-16: Blocked users can see a profile while Redis is down
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** Medium  
 **Module:** profile  
-**Reproduced:** Yes, with a temporary test
+**Reproduced:** Yes, by its regression test
 
 ## Problem
 
@@ -11,7 +11,7 @@ A blocked user normally gets a 404 for the profile of someone who blocked them, 
 
 ## Cause
 
-`optionalUserID` in [`profile/handler.go`](../../backend/internal/profile/handler.go) treats every session error as "signed out". With no viewer, the profile service has nobody to check blocks for. Posts already handle this case: their optional session returns a 500 when the session store fails.
+`optionalUserID` in [`profile/handler.go`](../../backend/internal/profile/handler.go) treated every session error as "signed out". With no viewer, the profile service had nobody to check blocks for. Posts already handled this case: their optional session returns a 500 when the session store fails.
 
 ## How to reproduce
 
@@ -23,7 +23,8 @@ Request a profile as a blocked, signed-in user, then stop Redis and repeat the r
 
 ## Decision
 
-**Status:** Proposed
+**Status:** Decided  
+**Chosen:** Option A, a 500 when a session cookie is sent and Redis is down.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
@@ -32,5 +33,5 @@ Request a profile as a blocked, signed-in user, then stop Redis and repeat the r
 
 ## Acceptance criteria
 
-- [ ] With Redis down, a request with a session cookie gets a 500 and one without a cookie still gets the profile.
-- [ ] A regression test fails before the fix and passes after it.
+- [x] With Redis down, a request with a session cookie gets a 500 and one without a cookie still gets the profile.
+- [x] A regression test fails before the fix and passes after it.
