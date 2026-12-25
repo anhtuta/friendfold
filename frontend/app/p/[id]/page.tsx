@@ -1,0 +1,30 @@
+import { cookies, headers } from "next/headers";
+
+import { PostPermalinkPage } from "@/components/PostPermalinkPage";
+import { postRateLimitedBody, postRateLimitedHeading, productName } from "@/lib/copy";
+import { loadPost } from "@/lib/loadPost";
+
+type PageProps = {
+  params: Promise<{ id: string }>;
+};
+
+export const metadata = { title: `Post · ${productName}` };
+
+export default async function Page({ params }: PageProps) {
+  const { id } = await params;
+  const cookieStore = await cookies();
+  const headerStore = await headers();
+  const result = await loadPost(id, {
+    sessionId: cookieStore.get("friendfold_session")?.value,
+    forwardedFor: headerStore.get("x-forwarded-for"),
+  });
+  if (result.kind === "rateLimited") {
+    return (
+      <main className="mx-auto max-w-xl px-6 py-16">
+        <h1 className="text-2xl font-semibold text-foreground">{postRateLimitedHeading}</h1>
+        <p className="mt-2 text-muted">{postRateLimitedBody}</p>
+      </main>
+    );
+  }
+  return <PostPermalinkPage post={result.kind === "ok" ? result.post : null} />;
+}
