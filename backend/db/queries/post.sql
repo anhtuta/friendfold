@@ -59,3 +59,63 @@ WHERE author_id = @author_id
   )
 ORDER BY created_at DESC, id DESC
 LIMIT @fetch_limit;
+
+-- name: InsertPostMedia :one
+-- An uploaded photo that is not attached to a post yet.
+INSERT INTO post_media (
+    id,
+    author_id,
+    feed_key,
+    feed_width,
+    feed_height,
+    full_key,
+    full_width,
+    full_height,
+    bytes,
+    created_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8, $9, $10
+)
+RETURNING *;
+
+-- name: CountRecentUnattachedMedia :one
+SELECT count(*)
+FROM post_media
+WHERE author_id = @author_id
+  AND post_id IS NULL
+  AND created_at > @since;
+
+-- name: DeleteUnattachedMedia :one
+-- Removes a draft photo. A photo attached at the same moment is either
+-- attached (no row deleted here) or deleted (the attach claims fewer rows).
+DELETE FROM post_media
+WHERE id = @id
+  AND author_id = @author_id
+  AND post_id IS NULL
+RETURNING feed_key, full_key;
+
+-- name: AttachMedia :execrows
+-- Claims photos for a new post in the order of @media_ids. The caller runs
+-- this in the post's transaction and rolls back unless every photo was
+-- claimed. A concurrent claim of the same row waits for the other
+-- transaction, then sees post_id set and skips it.
+UPDATE post_media AS m
+SET post_id = @post_id,
+    sort_order = o.ord - 1
+FROM unnest(@media_ids::bigint[]) WITH ORDINALITY AS o (id, ord)
+WHERE m.id = o.id
+  AND m.author_id = @author_id
+  AND m.post_id IS NULL
+  AND m.created_at > @since;
+
+-- name: ListMediaForPosts :many
+SELECT *
+FROM post_media
+WHERE post_id = ANY(@post_ids::bigint[])
+ORDER BY post_id, sort_order;
+
+-- name: DeletePostMediaRow :exec
+-- After a deleted post's files are gone. Rows whose files could not be
+-- deleted are kept so a cleanup job can retry.
+DELETE FROM post_media
+WHERE id = $1;
