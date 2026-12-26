@@ -27,6 +27,7 @@ Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR 
 | 07 | Likes and comments | [features/07-likes-and-comments.md](features/07-likes-and-comments.md) | Yes |
 | 08 | Notifications | [features/08-notifications.md](features/08-notifications.md) | Yes |
 | 09 | Safety basics | [features/09-safety-basics.md](features/09-safety-basics.md) | Yes (report); admin review is staff-only |
+| 13 | Redesign, with dark and light themes | [features/13-redesign-and-themes.md](features/13-redesign-and-themes.md) | Yes |
 
 ## Bugs and tech debt
 
@@ -37,7 +38,7 @@ Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR 
 
 ## Decisions
 
-Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0015**.
+Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0016**.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -55,6 +56,7 @@ Architecture Decision Records. Write a new one when a choice is expensive to rev
 | [0012](decisions/0012-feed-reads-from-postgres.md) | The feed reads from Postgres until traffic needs Redis timelines | Accepted |
 | [0013](decisions/0013-realtime-sse-redis-pubsub.md) | Live updates use SSE and Redis pub/sub | Accepted |
 | [0014](decisions/0014-transactional-outbox.md) | Events that must not be lost go through a Postgres outbox | Accepted |
+| [0015](decisions/0015-dark-and-light-themes.md) | Dark and light themes, chosen per device | Proposed |
 
 ## Agent rules
 

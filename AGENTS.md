@@ -98,7 +98,9 @@ Accepted ADRs already in the repo:
 - [0013](docs/decisions/0013-realtime-sse-redis-pubsub.md) — SSE and Redis pub/sub for live updates
 - [0014](docs/decisions/0014-transactional-outbox.md) — Postgres outbox for events that must not be lost
 
-Next number is `0015`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
+[0015](docs/decisions/0015-dark-and-light-themes.md) (dark and light themes, chosen per device) is **Proposed** and waits for the owner. Until it is accepted, 0008 applies.
+
+Next number is `0016`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
 
 ## (d) API contract first
 
