@@ -1346,7 +1346,9 @@ export interface components {
         };
         /** @description A post's likes after the request. */
         LikeState: {
+            /** @description Number of people who like the post. The same for every viewer. */
             likeCount: number;
+            /** @description Whether the viewer likes the post. */
             likedByMe: boolean;
         };
         PostList: {

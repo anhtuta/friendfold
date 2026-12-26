@@ -3421,8 +3421,10 @@ components:
         likeCount:
           type: integer
           minimum: 0
+          description: Number of people who like the post. The same for every viewer.
         likedByMe:
           type: boolean
+          description: Whether the viewer likes the post.
     PostList:
       type: object
       additionalProperties: false
