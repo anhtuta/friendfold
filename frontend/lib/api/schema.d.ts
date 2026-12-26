@@ -776,6 +776,39 @@ export interface paths {
         patch: operations["updatePost"];
         trace?: never;
     };
+    "/v1/posts/{id}/like": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Like a post
+         * @description The caller likes the post. Liking it again succeeds and changes
+         *     nothing, so a user counts at most once. Authors can like their own
+         *     posts.
+         *
+         *     A missing, deleted, or hidden post returns 404 `not_found`, with the
+         *     same visibility rules as `GET /v1/posts/{id}`. The caller must have a
+         *     username (409 `username_required`). Rate limited per user: 200 likes
+         *     and unlikes together per hour. Origin must match `WEB_ORIGIN`.
+         */
+        put: operations["likePost"];
+        post?: never;
+        /**
+         * Unlike a post
+         * @description The caller stops liking the post. Succeeds and changes nothing if
+         *     they did not like it. Otherwise the same rules and the same rate limit
+         *     as liking.
+         */
+        delete: operations["unlikePost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/{username}/posts": {
         parameters: {
             query?: never;
@@ -1151,6 +1184,15 @@ export interface components {
             editedAt: string | null;
             /** @description Attached photos in display order. Empty for a text post. */
             photos: components["schemas"]["PostPhoto"][];
+            /** @description Number of people who like the post. The same for every viewer. */
+            likeCount: number;
+            /** @description Whether the viewer likes the post. Always false when signed out. */
+            likedByMe: boolean;
+        };
+        /** @description A post's likes after the request. */
+        LikeState: {
+            likeCount: number;
+            likedByMe: boolean;
         };
         PostList: {
             items: components["schemas"]["Post"][];
@@ -1431,6 +1473,16 @@ export interface components {
         };
         /** @description The caller must choose a username before posting */
         PostUsernameRequired: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description The caller must choose a username first */
+        UsernameRequired: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
                 [name: string]: unknown;
@@ -2500,6 +2552,70 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["OriginMismatch"];
             404: components["responses"]["PostNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    likePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake post id.
+                 * @example 193848201234567893
+                 */
+                id: components["parameters"]["PostIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The post's likes after the request */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikeState"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["PostNotFound"];
+            409: components["responses"]["UsernameRequired"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    unlikePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake post id.
+                 * @example 193848201234567893
+                 */
+                id: components["parameters"]["PostIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The post's likes after the request */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LikeState"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["PostNotFound"];
+            409: components["responses"]["UsernameRequired"];
             429: components["responses"]["RateLimited"];
         };
     };

@@ -15,6 +15,8 @@ export function makePost(overrides: Partial<Post> = {}): Post {
     createdAt: "2026-12-13T08:00:00Z",
     editedAt: null,
     photos: [],
+    likeCount: 0,
+    likedByMe: false,
     ...overrides,
   };
 }

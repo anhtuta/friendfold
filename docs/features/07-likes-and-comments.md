@@ -1,6 +1,6 @@
 # Feature 07: Likes and comments
 
-**Status:** Not started  
+**Status:** In progress (phase 2)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -234,7 +234,7 @@ Each phase is **one PR**, merged in this order. Likes are usable after phase 3, 
 
 ### Phase 1 — Likes: API contract
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -242,7 +242,7 @@ Work:
 
 Acceptance:
 
-- [ ] The spec passes lint, the generated types are up to date, and the frontend type check passes.
+- [x] The spec passes lint, the generated types are up to date, and the frontend type check passes.
 
 ### Phase 2 — Likes: backend
 
