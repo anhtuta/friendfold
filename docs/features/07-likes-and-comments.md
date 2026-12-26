@@ -1,6 +1,6 @@
 # Feature 07: Likes and comments
 
-**Status:** In progress (phase 3)  
+**Status:** In progress (phase 4)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -261,7 +261,7 @@ Acceptance:
 
 ### Phase 3 — Likes: UI
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -269,10 +269,10 @@ Work:
 
 Acceptance:
 
-- [ ] Liking updates the button and count without a reload, and a failed request puts them back.
-- [ ] Fast repeated clicks end in the state the server has.
-- [ ] Signed-out visitors see the count and a link to log in.
-- [ ] Before and after screenshots are in the PR, and the design canvas is updated.
+- [x] Liking updates the button and count without a reload, and a failed request puts them back.
+- [x] Fast repeated clicks end in the state the server has.
+- [x] Signed-out visitors see the count and a link to log in.
+- [x] Before and after screenshots are in the PR, and the design canvas is updated.
 
 ### Phase 4 — Comments: API contract
 

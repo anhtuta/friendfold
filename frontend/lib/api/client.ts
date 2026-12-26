@@ -21,6 +21,7 @@ export type FriendRequestList = components["schemas"]["FriendRequestList"];
 export type BlockedList = components["schemas"]["BlockedList"];
 export type BlockedUser = components["schemas"]["BlockedUser"];
 export type Post = components["schemas"]["Post"];
+export type LikeState = components["schemas"]["LikeState"];
 export type PostList = components["schemas"]["PostList"];
 export type PostPrivacy = components["schemas"]["PostPrivacy"];
 export type PostPhoto = components["schemas"]["PostPhoto"];
@@ -335,6 +336,17 @@ export async function deletePost(id: string): Promise<void> {
   if (!res.ok) {
     throw new Error(await readErrorMessage(res));
   }
+}
+
+/** Likes a post, or takes the like back. Returns the post's likes afterwards. */
+export async function setPostLiked(id: string, liked: boolean): Promise<LikeState> {
+  const res = await apiFetch(`/v1/posts/${encodeURIComponent(id)}/like`, {
+    method: liked ? "PUT" : "DELETE",
+  });
+  if (!res.ok) {
+    throw await readApiError(res);
+  }
+  return (await res.json()) as LikeState;
 }
 
 /** A failed API call with its `error.code`, for callers that react to it. */

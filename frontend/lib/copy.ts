@@ -352,3 +352,18 @@ export const blocksHeading = "Blocked people";
 export const blocksEmpty = "You have not blocked anyone.";
 
 export const blocksSettingsLink = "Blocked people";
+
+export const likeLabel = "Like";
+
+export const signInToLikeLabel = "Sign in to like";
+
+export const likeError = "We could not save that. Try again.";
+
+export function likesCount(count: number): string {
+  return count === 1 ? "1 like" : `${count} likes`;
+}
+
+/** The like button's name for screen readers. */
+export function likeButtonName(count: number): string {
+  return `${likeLabel}, ${likesCount(count)}`;
+}
