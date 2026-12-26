@@ -18,9 +18,13 @@ const (
 	// MaxBodyRunes is the longest comment, in Unicode code points.
 	MaxBodyRunes = 2000
 
+	// firstReplies is how many replies come with each top-level comment.
+	firstReplies = 3
+
 	createLimit  = 30
 	createWindow = time.Hour
 	editLimit    = 60
+	readLimit    = 120
 	shortWindow  = 15 * time.Minute
 )
 
@@ -57,6 +61,14 @@ type Comment struct {
 	EditedAt time.Time
 	// DeletedAt is zero for a live comment.
 	DeletedAt time.Time
+	// Replies is set only on top-level comments, when listed or just created.
+	Replies *Page
+}
+
+// Page is a cursor page of comments or replies.
+type Page struct {
+	Items      []Comment
+	NextCursor string
 }
 
 // Posts answers whether a user can see a post. post.Service implements it.
@@ -179,6 +191,9 @@ func (s *Service) Create(ctx context.Context, userID, postID, parentID int64, ra
 		return Comment{}, err
 	}
 	c.Author = author
+	if parentID == 0 {
+		c.Replies = &Page{}
+	}
 	if err := s.events.CommentCreated(ctx, Created{
 		CommentID: c.ID, PostID: postID, PostAuthorID: postAuthorID, AuthorID: userID,
 		ParentID: parentID, ParentAuthorID: parent.AuthorID,
@@ -206,6 +221,122 @@ func (s *Service) parent(ctx context.Context, viewerID, postID, postAuthorID, id
 		return Comment{}, post.ValidationError{Msg: "a reply cannot be replied to"}
 	}
 	return c, nil
+}
+
+// List is a page of a post's top-level comments, newest first, each with its
+// first replies. viewerID 0 is signed out. Hidden comments are left out after
+// the page is read, so it can be short while NextCursor is still set.
+func (s *Service) List(ctx context.Context, viewerID, postID int64, cursor string, limit int32, ip string) (Page, error) {
+	if err := s.hitRead(ctx, viewerID, ip); err != nil {
+		return Page{}, err
+	}
+	postAuthorID, err := s.posts.VisibleAuthor(ctx, viewerID, postID)
+	if err != nil {
+		return Page{}, err
+	}
+	after, err := parseCursor(cursor)
+	if err != nil {
+		return Page{}, err
+	}
+	rows, err := s.repo.ListTop(ctx, postID, after, limit+1)
+	if err != nil {
+		return Page{}, err
+	}
+	page := newPage(rows, int(limit))
+	if len(page.Items) == 0 {
+		return page, nil
+	}
+	parentIDs := make([]int64, 0, len(page.Items))
+	for _, c := range page.Items {
+		parentIDs = append(parentIDs, c.ID)
+	}
+	replies, err := s.repo.FirstReplies(ctx, parentIDs, firstReplies+1)
+	if err != nil {
+		return Page{}, err
+	}
+	authors, err := s.visibleAuthors(ctx, viewerID, postAuthorID, append(replies, page.Items...))
+	if err != nil {
+		return Page{}, err
+	}
+	byParent := make(map[int64][]Comment, len(page.Items))
+	for _, r := range replies {
+		byParent[r.ParentID] = append(byParent[r.ParentID], r)
+	}
+	page.Items = keep(page.Items, authors)
+	for i, c := range page.Items {
+		thread := newPage(byParent[c.ID], firstReplies)
+		thread.Items = keep(thread.Items, authors)
+		page.Items[i].Replies = &thread
+	}
+	return page, nil
+}
+
+// ListReplies is a page of replies to a top-level comment, oldest first. Like
+// List, it can be short while NextCursor is still set.
+func (s *Service) ListReplies(ctx context.Context, viewerID, id int64, cursor string, limit int32, ip string) (Page, error) {
+	if err := s.hitRead(ctx, viewerID, ip); err != nil {
+		return Page{}, err
+	}
+	parent, err := s.repo.Get(ctx, id)
+	if err != nil {
+		return Page{}, err
+	}
+	// A deleted comment exists only as a placeholder above its replies.
+	if parent.ParentID != 0 || (!parent.DeletedAt.IsZero() && parent.ReplyCount == 0) {
+		return Page{}, post.ErrNotFound
+	}
+	postAuthorID, err := s.posts.VisibleAuthor(ctx, viewerID, parent.PostID)
+	if err != nil {
+		return Page{}, err
+	}
+	after, err := parseCursor(cursor)
+	if err != nil {
+		return Page{}, err
+	}
+	rows, err := s.repo.ListReplies(ctx, id, after, limit+1)
+	if err != nil {
+		return Page{}, err
+	}
+	page := newPage(rows, int(limit))
+	authors, err := s.visibleAuthors(ctx, viewerID, postAuthorID, append([]Comment{parent}, page.Items...))
+	if err != nil {
+		return Page{}, err
+	}
+	if _, ok := authors[parent.AuthorID]; !ok {
+		return Page{}, post.ErrNotFound
+	}
+	page.Items = keep(page.Items, authors)
+	return page, nil
+}
+
+// newPage cuts rows, read with one extra, to limit. The cursor follows the last
+// row read, even if that row is hidden later.
+func newPage(rows []Comment, limit int) Page {
+	if len(rows) <= limit {
+		return Page{Items: rows}
+	}
+	last := rows[limit-1]
+	return Page{Items: rows[:limit], NextCursor: post.EncodeCursor(last.CreatedAt, last.ID)}
+}
+
+// keep returns the comments by visible authors, with their author cards.
+func keep(comments []Comment, authors map[int64]post.Person) []Comment {
+	out := make([]Comment, 0, len(comments))
+	for _, c := range comments {
+		if author, ok := authors[c.AuthorID]; ok {
+			c.Author = author
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func parseCursor(raw string) (position, error) {
+	if raw == "" {
+		return position{}, nil
+	}
+	at, id, err := post.DecodeCursor(raw)
+	return position{at: at, id: id}, err
 }
 
 // Update changes the text. Only the author may; everyone else gets
@@ -339,6 +470,13 @@ func (s *Service) visibleAuthors(ctx context.Context, viewerID, postAuthorID int
 		}
 	}
 	return authors, nil
+}
+
+func (s *Service) hitRead(ctx context.Context, viewerID int64, ip string) error {
+	if viewerID != 0 {
+		return s.hit(ctx, "get", viewerID, readLimit, shortWindow)
+	}
+	return s.allow(ctx, "rate:comment:get:ip:"+ip, readLimit, shortWindow)
 }
 
 func (s *Service) hit(ctx context.Context, action string, userID int64, limit int, window time.Duration) error {

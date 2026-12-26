@@ -21,6 +21,20 @@ type repo interface {
 	UpdateBody(ctx context.Context, id, authorID int64, body string, at time.Time) (Comment, error)
 	// Delete returns post.ErrNotFound if c was already deleted.
 	Delete(ctx context.Context, c Comment, at time.Time) error
+	// ListTop is a post's top-level comments, newest first: live ones, and
+	// deleted ones that still have replies.
+	ListTop(ctx context.Context, postID int64, after position, limit int32) ([]Comment, error)
+	// ListReplies is the live replies to one comment, oldest first.
+	ListReplies(ctx context.Context, parentID int64, after position, limit int32) ([]Comment, error)
+	// FirstReplies is the first live replies to each of parentIDs, oldest
+	// first, with one query.
+	FirstReplies(ctx context.Context, parentIDs []int64, perParent int32) ([]Comment, error)
+}
+
+// position is a place in a list; the zero value is the start.
+type position struct {
+	at time.Time
+	id int64
 }
 
 // Store is the Postgres implementation of repo. It also gives the post module
@@ -113,6 +127,37 @@ func (s *Store) Delete(ctx context.Context, c Comment, at time.Time) error {
 	})
 }
 
+func (s *Store) ListTop(ctx context.Context, postID int64, after position, limit int32) ([]Comment, error) {
+	var rows []sqlc.Comment
+	var err error
+	if after.id == 0 {
+		rows, err = s.q.ListTopComments(ctx, sqlc.ListTopCommentsParams{PostID: postID, FetchLimit: limit})
+	} else {
+		rows, err = s.q.ListTopCommentsAfter(ctx, sqlc.ListTopCommentsAfterParams{
+			PostID: postID, CreatedAt: pgTime(after.at), ID: after.id, FetchLimit: limit,
+		})
+	}
+	return fromRows(rows, err, "list comments")
+}
+
+func (s *Store) ListReplies(ctx context.Context, parentID int64, after position, limit int32) ([]Comment, error) {
+	var rows []sqlc.Comment
+	var err error
+	if after.id == 0 {
+		rows, err = s.q.ListReplies(ctx, sqlc.ListRepliesParams{ParentID: parentID, FetchLimit: limit})
+	} else {
+		rows, err = s.q.ListRepliesAfter(ctx, sqlc.ListRepliesAfterParams{
+			ParentID: parentID, CreatedAt: pgTime(after.at), ID: after.id, FetchLimit: limit,
+		})
+	}
+	return fromRows(rows, err, "list replies")
+}
+
+func (s *Store) FirstReplies(ctx context.Context, parentIDs []int64, perParent int32) ([]Comment, error) {
+	rows, err := s.q.FirstReplies(ctx, sqlc.FirstRepliesParams{ParentIds: parentIDs, PerParent: perParent})
+	return fromRows(rows, err, "first replies")
+}
+
 // CommentCountsForPosts makes one query. Posts that never had a comment are
 // left out.
 func (s *Store) CommentCountsForPosts(ctx context.Context, postIDs []int64) (map[int64]int, error) {
@@ -147,6 +192,17 @@ func mapErr(err error, op string) error {
 		return post.ErrNotFound
 	}
 	return fmt.Errorf("%s: %w", op, err)
+}
+
+func fromRows(rows []sqlc.Comment, err error, op string) ([]Comment, error) {
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	out := make([]Comment, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, fromRow(row))
+	}
+	return out, nil
 }
 
 func fromRow(row sqlc.Comment) Comment {

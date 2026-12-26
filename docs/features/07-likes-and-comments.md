@@ -1,6 +1,6 @@
 # Feature 07: Likes and comments
 
-**Status:** In progress (phase 7)  
+**Status:** In progress (phase 8)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -316,7 +316,7 @@ Acceptance:
 
 ### Phase 7 — Comments: reading (backend)
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -324,11 +324,11 @@ Work:
 
 Acceptance:
 
-- [ ] Comments are hidden for a block in either direction with the viewer or the post's author, and return after unblocking.
-- [ ] A placeholder contains neither the text nor the author.
-- [ ] A failed block lookup returns 500.
-- [ ] Paging does not skip or repeat comments that share a timestamp.
-- [ ] The number of queries per page is the same for 1 and 50 comments.
+- [x] Comments are hidden for a block in either direction with the viewer or the post's author, and return after unblocking.
+- [x] A placeholder contains neither the text nor the author.
+- [x] A failed block lookup returns 500.
+- [x] Paging does not skip or repeat comments that share a timestamp.
+- [x] The number of queries per page is the same for 1 and 50 comments.
 
 ### Phase 8 — Comments: UI
 

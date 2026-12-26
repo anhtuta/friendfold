@@ -265,7 +265,7 @@ func (s *Service) ListByAuthor(ctx context.Context, viewerID int64, username, cu
 	if cursor == "" {
 		rows, err = s.repo.ListByAuthor(ctx, author.ID, allowed, fetch)
 	} else {
-		at, id, cerr := decodeCursor(cursor)
+		at, id, cerr := DecodeCursor(cursor)
 		if cerr != nil {
 			return Page{}, cerr
 		}
@@ -277,7 +277,7 @@ func (s *Service) ListByAuthor(ctx context.Context, viewerID int64, username, cu
 	var page Page
 	if int32(len(rows)) > limit {
 		last := rows[limit-1]
-		page.NextCursor = encodeCursor(last.CreatedAt, last.ID)
+		page.NextCursor = EncodeCursor(last.CreatedAt, last.ID)
 		rows = rows[:limit]
 	}
 	for i := range rows {
@@ -307,7 +307,7 @@ func (s *Service) ListForFeed(ctx context.Context, viewerID int64, authorIDs []i
 	if cursor == "" {
 		rows, err = s.repo.ListFeed(ctx, viewerID, authorIDs, fetch)
 	} else {
-		at, id, cerr := decodeCursor(cursor)
+		at, id, cerr := DecodeCursor(cursor)
 		if cerr != nil {
 			return Page{}, cerr
 		}
@@ -319,7 +319,7 @@ func (s *Service) ListForFeed(ctx context.Context, viewerID int64, authorIDs []i
 	var page Page
 	if int32(len(rows)) > limit {
 		last := rows[limit-1]
-		page.NextCursor = encodeCursor(last.CreatedAt, last.ID)
+		page.NextCursor = EncodeCursor(last.CreatedAt, last.ID)
 		rows = rows[:limit]
 	}
 	if page.Items, err = s.withAuthors(ctx, rows); err != nil {

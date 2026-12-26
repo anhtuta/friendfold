@@ -7,12 +7,15 @@ import (
 	"time"
 )
 
-func encodeCursor(at time.Time, id int64) string {
+// EncodeCursor makes an opaque cursor that continues after one row of a list
+// ordered by time and ID.
+func EncodeCursor(at time.Time, id int64) string {
 	raw := at.UTC().Format(time.RFC3339Nano) + " " + strconv.FormatInt(id, 10)
 	return base64.RawURLEncoding.EncodeToString([]byte(raw))
 }
 
-func decodeCursor(s string) (time.Time, int64, error) {
+// DecodeCursor returns a ValidationError for anything EncodeCursor did not make.
+func DecodeCursor(s string) (time.Time, int64, error) {
 	invalid := ValidationError{Msg: "cursor is invalid"}
 	if s == "" || len(s) > 256 {
 		return time.Time{}, 0, invalid
