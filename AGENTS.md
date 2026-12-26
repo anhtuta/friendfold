@@ -96,7 +96,9 @@ Accepted ADRs already in the repo:
 - [0011](docs/decisions/0011-post-photo-access.md) — post photos use unguessable public URLs
 - [0012](docs/decisions/0012-feed-reads-from-postgres.md) — feed reads from Postgres until traffic needs Redis timelines
 
-Next number is `0013`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
+[0013](docs/decisions/0013-realtime-sse-redis-pubsub.md) (SSE and Redis pub/sub for live updates) is **Proposed** and waits for the owner.
+
+Next number is `0014`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
 
 ## (d) API contract first
 
