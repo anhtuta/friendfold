@@ -174,7 +174,7 @@ Decisions / deviations:
 - `DATABASE_READ_URL` falls back to `DATABASE_URL` when unset. `PGX_MAX_CONNS` is configurable (default 10, range 1–100) and listed in `.env.example`.
 - Ready 503 body is `{"status":"unavailable"}` with no dependency names or URLs (those go in logs with `request_id`). Ping timeout is 2s. Ready pings the write pool and Redis only; the read pool joins the check with the first query that uses it.
 - sqlc Go for `SELECT 1` is generated under `internal/platform/db/sqlc` (pgx/v5). Ready uses pool/client `Ping`, not that query.
-- goose v3.24.3 and sqlc v1.29.0 are run via `go run github.com/...@version` (they want Go ≥ 1.23; the Go 1.22 module toolchain auto-selects a newer compiler for those tools only).
+- goose v3.24.3 and sqlc v1.29.0 are run via `go run github.com/...@version`.
 - Redis helper lives in `internal/platform/redis` with package name `redisx` so it can wrap `github.com/redis/go-redis/v9`.
 
 ### Phase 3 — Next.js app
@@ -243,7 +243,7 @@ Local run (whole stack, including CI checks): [docs/deployment/deployment-local.
 Decisions / deviations:
 
 - Phase 4 is five PRs, not one, matching the one-concern-per-PR rule.
-- golangci-lint **v2.4.0** with committed `backend/.golangci.yml` (standard set plus `errorlint` and `contextcheck`; gofmt/goimports as formatters). CI uses Go **1.24.x** even though `go.mod` is 1.22, because sqlc 1.29.0 and golangci-lint v2 need a newer compiler.
+- golangci-lint **v2.16.0** with committed `backend/.golangci.yml` (standard set plus `errorlint` and `contextcheck`; gofmt/goimports as formatters). CI and `go.mod` both use Go **1.27**. Go supports only its two newest releases, so move both, and golangci-lint, when a new one comes out.
 - OpenAPI lint is **Redocly CLI 1.34.5**, not Spectral (better OpenAPI 3.1 support). `redocly.yaml` turns off `info-license`, `no-server-example.com`, `operation-4xx-response`, and `no-unused-components`: there is no product license yet, the only server is localhost, health/ready have no 4xx, and `ErrorEnvelope` / `cookieAuth` are declared for later features.
 - `cookieAuth` is the `friendfold_session` cookie from [02](02-accounts.md). Ready 503 stays `{"status":"unavailable"}`, not the error envelope.
 - Frontend CI also runs Vitest and ESLint (scripts from phase 3). `pnpm typecheck` is `next typegen && tsc --noEmit` so App Router types exist on a clean checkout. Package manager is pnpm ([feature 12](12-frontend-pnpm.md)).

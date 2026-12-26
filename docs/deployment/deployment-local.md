@@ -12,7 +12,7 @@ From the repo root, `make help` lists targets. This page uses those targets.
 | --- | --- | --- |
 | Git | any recent | |
 | Docker Engine + Compose v2 | `docker compose` (plugin) | Postgres 16, Redis 7, Mailpit, RustFS images |
-| Go | **1.22+** module (`backend/go.mod`); CI uses **1.24.x** | goose v3.24.3 and sqlc v1.29.0 auto-select a newer compiler via `GOTOOLCHAIN=auto` |
+| Go | **1.27.x** (`backend/go.mod` and CI) | Go 1.21 or newer downloads the version `go.mod` names (`GOTOOLCHAIN=auto`) |
 | Node.js **22** + pnpm **12.18.0** | CI Node 22; Corepack pin in `frontend/package.json` | `frontend/pnpm-lock.yaml`. `corepack enable` then `corepack prepare pnpm@12.18.0 --activate`. Do not use npm/yarn in `frontend/`. |
 | GNU make | macOS 3.81 or Linux 4.x | `make help` is the default target |
 
@@ -105,7 +105,7 @@ Module `github.com/anhtuta/friendfold/backend`. Process: `backend/cmd/api`. Heal
 make api            # APP_ENV=development CGO_ENABLED=0 go run ./cmd/api  (alias: make backend)
 make test-backend   # CGO_ENABLED=0 go test ./...
 make test-db        # same, plus store tests on Compose Postgres (needs make up)
-make lint-backend   # golangci-lint v2.4.0
+make lint-backend   # golangci-lint v2.16.0
 make sqlc           # sqlc v1.29.0 generate
 make sqlc-diff      # sqlc diff (same check as CI)
 ```
@@ -220,4 +220,4 @@ CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typechec
 
 **RustFS console login fails / `MEDIA_DRIVER=s3` Put errors.** Host port **9000**. Access/secret are the local-only Compose values `friendfold` / `friendfold`. Default `MEDIA_DRIVER=fs` does not need RustFS; `make api` still works if RustFS is down. The container user is `10001`; a named volume needs no extra `chown`. Health is `GET http://127.0.0.1:9000/health`.
 
-**`make lint-backend` downloads a lot on first run.** It uses `go run` golangci-lint **v2.4.0** (same pin as CI). Later runs are cached in the module cache.
+**`make lint-backend` downloads a lot on first run.** It uses `go run` golangci-lint **v2.16.0** (same pin as CI). Later runs are cached in the module cache.
