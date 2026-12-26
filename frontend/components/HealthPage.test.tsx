@@ -26,7 +26,7 @@ describe("HealthPage", () => {
     expect(screen.getByRole("status")).toHaveTextContent(label);
     expect(screen.getByRole("status")).toHaveClass("text-muted");
     expect(screen.getByRole("link", { name: homeNavLabel })).toHaveClass(
-      "text-accent",
+      "text-link",
     );
   });
 });

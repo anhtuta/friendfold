@@ -55,7 +55,7 @@ export function UnverifiedEmailBanner() {
               void onResend();
             }}
             disabled={pending}
-            className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+            className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
           >
             {resendVerificationLabel}
           </button>

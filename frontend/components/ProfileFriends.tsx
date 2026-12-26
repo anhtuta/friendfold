@@ -21,7 +21,7 @@ import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
 
 const secondaryClass =
-  "rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60";
+  "rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
 
 type ProfileFriendsProps = {
   username: string;
@@ -81,7 +81,7 @@ export function ProfileFriends({ username }: ProfileFriendsProps) {
           {profileFriendsSignIn}{" "}
           <Link
             href="/login"
-            className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+            className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >
             {signInLabel}
           </Link>
@@ -95,7 +95,7 @@ export function ProfileFriends({ username }: ProfileFriendsProps) {
       <h2 className="text-lg font-semibold text-foreground">
         <a
           href="#friends"
-          className="text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           {friendCount === null ? friendsHeading : profileFriendsHeading(friendCount)}
         </a>
@@ -114,7 +114,7 @@ export function ProfileFriends({ username }: ProfileFriendsProps) {
               <Avatar displayName={item.displayName} src={item.avatarUrl} size="md" />
               <Link
                 href={`/u/${item.username}`}
-                className="text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 {item.displayName}
               </Link>

@@ -76,7 +76,7 @@ export function ProfilePhotos({ profile, refresh }: ProfilePhotosProps) {
         <p className="text-sm text-muted">{avatarLabel}</p>
         <div className="mt-2 flex items-center gap-4">
           <Avatar displayName={profile.displayName} src={profile.avatarUrl} size="md" />
-          <label className="text-sm text-accent underline underline-offset-2">
+          <label className="text-sm text-link underline underline-offset-2">
             {chooseAvatarLabel}
             <input
               className="sr-only"
@@ -97,7 +97,7 @@ export function ProfilePhotos({ profile, refresh }: ProfilePhotosProps) {
               onClick={() => {
                 void onRemove("avatar");
               }}
-              className="text-sm text-accent underline underline-offset-2 hover:text-foreground"
+              className="text-sm text-link underline underline-offset-2 hover:text-foreground"
             >
               {removeAvatarLabel}
             </button>
@@ -110,7 +110,7 @@ export function ProfilePhotos({ profile, refresh }: ProfilePhotosProps) {
           <CoverPhoto displayName={profile.displayName} src={profile.coverUrl} />
         </div>
         <div className="mt-2 flex gap-4">
-          <label className="text-sm text-accent underline underline-offset-2">
+          <label className="text-sm text-link underline underline-offset-2">
             {chooseCoverLabel}
             <input
               className="sr-only"
@@ -131,7 +131,7 @@ export function ProfilePhotos({ profile, refresh }: ProfilePhotosProps) {
               onClick={() => {
                 void onRemove("cover");
               }}
-              className="text-sm text-accent underline underline-offset-2 hover:text-foreground"
+              className="text-sm text-link underline underline-offset-2 hover:text-foreground"
             >
               {removeCoverLabel}
             </button>

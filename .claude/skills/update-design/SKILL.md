@@ -9,19 +9,26 @@ description: >-
 
 # Keep the design canvas in step with the app
 
-The canvas shows the web app as it is built: every screen, its main states,
-and the component boards.
+The canvas holds the design of the web app: every screen, its main states, and
+the component boards, in dark and in light. Until
+[feature 13](../../../docs/features/13-redesign-and-themes.md) is done, it also
+shows screens that are not built yet. It is the target for those phases.
 
-- Canvas: <https://claude.ai/artifact/RaEjEkbq3ghbZzXT5BJ4sQ>
-- Slug: `c6ff5523-4685-489f-b84a-5a529b72171f`
+- Canvas: <https://claude.ai/artifact/4ivCSWcNpFKkeghsPUi2nK>
+- Slug: `1e25b1cb-9b99-470e-9224-e165327ba5c0`
 
 It is private to the owner. Update it while the PR is open, after the code and
 the PR screenshots are done, so the owner can review both together.
 
 ## 0. Rules
 
-- **The code is the source of truth.** Draw what the PR builds. Do not add
-  ideas or fix design problems on the canvas; tell the owner instead.
+- **Feature 13 phases build what the canvas shows.** First compare the PR's
+  screenshots with the artboards. If they match, change nothing and say so in
+  the PR. Change the canvas only where the app ends up different, and tell the
+  reviewer why. Never undo parts that belong to a later phase.
+- **For everything else, the code is the source of truth.** Draw what the PR
+  builds. Do not add ideas or fix design problems on the canvas; tell the owner
+  instead.
 - **The owner edits the canvas by hand.** Always start from the live files,
   never from a copy kept from an earlier session, and never regenerate the
   whole canvas. Change only what the PR changes.
@@ -41,7 +48,7 @@ change, say so in the handoff, and stop here.
 
 ## 2. Find what is affected
 
-Go from the changed files to the artboards, and check each of the three canvas
+Go from the changed files to the artboards, and check each of the four canvas
 pages:
 
 | Canvas page | Holds | Update when |
@@ -49,6 +56,7 @@ pages:
 | Screens | One artboard per route. `Main` is the home feed | A route changes or is added |
 | States | Empty, error, success and signed-out versions | A state changes or is added |
 | Components | `Foundations` (tokens), `Controls`, `Posts`, `People`, and the two site headers | A token or shared component changes |
+| Light theme | Light versions, named `Light<Artboard>`. Only the main screens and states | Its dark artboard changes |
 
 - `SiteHeader` and `SiteHeaderSignedOut` are imported by most screens, so one
   edit covers those. `OnboardingUsername` and `ConnectionError` draw their own
@@ -92,7 +100,9 @@ cd - && SHOT_DEPS="$SCRATCH/shot" node .claude/skills/update-design/preview.mjs 
   "$SCRATCH/canvas" "$SCRATCH/design-out" Main Friends
 ```
 
-Leave out the names to check every artboard in the folder. Fix every `ERROR`.
+Leave out the names to check every artboard in the folder. Fix every `ERROR`,
+except `no value for {{homeCur}}`: the script does not run the header's own code,
+so the current page is not marked in its images.
 Then look at each PNG (Read tool) next to the PR's real screenshots from
 `pr-screenshots`. Layout, spacing, color and copy must match; sample content
 may differ.
@@ -116,7 +126,7 @@ version.
 Add this to the PR description, naming each artboard:
 
 ```markdown
-**Design:** updated [Friendfold app design](https://claude.ai/artifact/RaEjEkbq3ghbZzXT5BJ4sQ): Main, HomeEmpty, Posts
+**Design:** updated [Friendfold redesign](https://claude.ai/artifact/4ivCSWcNpFKkeghsPUi2nK): Main, HomeEmpty, Posts
 ```
 
 If the PR is later changed in review, update the canvas again. If it is closed

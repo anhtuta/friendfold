@@ -27,7 +27,7 @@ export function HealthPage({ status }: { status: ReadyStatus }) {
       <p>
         <Link
           href="/"
-          className="text-sm text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="text-sm text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           {homeNavLabel}
         </Link>

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Be_Vietnam_Pro, Bricolage_Grotesque } from "next/font/google";
 
 import { AuthProvider } from "@/components/AuthProvider";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -8,9 +8,19 @@ import { UsernameGate } from "@/components/UsernameGate";
 
 import "./globals.css";
 
-const inter = Inter({
+// next/font serves the files from our own site. Only the Latin files are
+// preloaded; the browser fetches the Vietnamese ones when a page needs them.
+const beVietnamPro = Be_Vietnam_Pro({
+  subsets: ["latin"],
+  weight: ["400", "500", "600"],
+  display: "swap",
+  variable: "--font-be-vietnam-pro",
+});
+
+const bricolageGrotesque = Bricolage_Grotesque({
   subsets: ["latin"],
   display: "swap",
+  variable: "--font-bricolage-grotesque",
 });
 
 export const metadata: Metadata = {
@@ -21,10 +31,11 @@ export const metadata: Metadata = {
 // Next.js App Router requires a default export from app/layout.tsx.
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className="bg-background text-foreground">
-      <body
-        className={`${inter.className} min-h-screen bg-background text-foreground antialiased`}
-      >
+    <html
+      lang="en"
+      className={`${beVietnamPro.variable} ${bricolageGrotesque.variable} bg-background text-foreground`}
+    >
+      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         <AuthProvider>
           <UsernameGate>
             <SiteHeader />

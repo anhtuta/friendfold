@@ -56,7 +56,7 @@ export function LikeButton({ post }: LikeButtonProps) {
         {count > 0 ? <span>{likesCount(count)}</span> : null}
         <Link
           href="/login"
-          className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           {signInToLikeLabel}
         </Link>
@@ -78,7 +78,7 @@ export function LikeButton({ post }: LikeButtonProps) {
             void save(saved);
           }
         }}
-        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent ${liked ? "text-accent" : "text-subtle"}`}
+        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${liked ? "text-like" : "text-subtle"}`}
       >
         <svg
           aria-hidden="true"
