@@ -1,6 +1,6 @@
 # ADR 0008: Dark theme as the default look
 
-- **Status:** Accepted
+- **Status:** Superseded by [0015](0015-dark-and-light-themes.md)
 - **Date:** 2026-10-29
 - **Tags:** frontend, css, accessibility, web
 

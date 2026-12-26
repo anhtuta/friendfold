@@ -1,6 +1,6 @@
 # ADR 0015: Dark and light themes, chosen per device
 
-- **Status:** Proposed. Once accepted, it supersedes [0008](0008-dark-theme.md)
+- **Status:** Accepted. Supersedes [0008](0008-dark-theme.md)
 - **Date:** 2026-12-27
 - **Tags:** frontend, css, accessibility, web
 
@@ -8,7 +8,7 @@
 
 [ADR 0008](0008-dark-theme.md) made Friendfold dark for everyone, without a light theme or a setting. It asked for a new ADR if that became a product setting.
 
-The owner has now decided that the app follows the device setting, with a choice in Settings that is saved on each device. What remains open is where the browser keeps the choice and how a page applies it before it is drawn. The plan is [feature 13](../features/13-redesign-and-themes.md).
+The owner wants the app to follow the device setting, with a choice in Settings that is saved on each device. A page must know that choice before it is drawn, or it flashes in the wrong theme. The plan is [feature 13](../features/13-redesign-and-themes.md). Until its phase 9, the app has only the dark theme.
 
 ## Decision
 

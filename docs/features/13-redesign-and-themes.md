@@ -4,7 +4,7 @@
 **Owner:** —  
 **Plan version:** 1
 
-> The owner has decided the look and how themes behave ([Decided](#decided)). The [open questions](#open-questions), the [details](#details-to-confirm) and [ADR 0015](../decisions/0015-dark-and-light-themes.md) are **Proposed**. Do not start phase 1 until the owner has confirmed them.
+> The owner confirmed the look and theme behavior ([D1–D4](#decided-before-this-plan)), all five [decisions](#decisions), the [details](#confirmed-details) and [ADR 0015](../decisions/0015-dark-and-light-themes.md) on 2026-12-27. Implement phases in order, with a break after phase 4 for [notifications](08-notifications.md) (Q1).
 
 ## Goal
 
@@ -147,7 +147,7 @@ New text goes in `frontend/lib/copy.ts`. The only existing text that changes is 
 
 ## Implementation phases
 
-Each phase is **one PR**, merged in this order. Every phase also meets these conditions:
+Each phase is **one PR**, merged in this order. After phase 4, phases 6 to 9 of [08](08-notifications.md) come first, then phase 5 (Q1). Every phase also meets these conditions:
 
 - Existing tests pass. A test changes only where the design changes what people see or do.
 - Affected pages match the canvas at desktop and 390px width.
@@ -162,7 +162,7 @@ Dark is the only theme until phase 9.
 Work:
 
 - Add the tokens with their dark values, separate `link`, `focus` and `edge` from `accent`, and switch the fonts.
-- Point the design canvas rules to the canvas chosen in [Q5](#q5--which-canvas-do-we-keep-up-to-date).
+- Point the design canvas rules and the `update-design` skill to the redesign canvas ([Q5](#q5--which-canvas-do-we-keep-up-to-date)).
 
 Acceptance:
 
@@ -202,7 +202,7 @@ Acceptance:
 
 Work:
 
-- Add the logo, main navigation, account menu and page width.
+- Add the logo, browser tab icon, main navigation, account menu and page width.
 
 Acceptance:
 
@@ -247,7 +247,7 @@ Work:
 Acceptance:
 
 - [ ] The feed does not wait for the side column. If friends fail to load, the feed still works.
-- [ ] Small screens follow Q4.
+- [ ] The Home side column is hidden when there is no room beside the feed (Q4).
 - [ ] Every relationship state on a profile works, including blocking.
 
 ### Phase 8 — Settings
@@ -268,7 +268,7 @@ Acceptance:
 
 Work:
 
-- Add the light values and follow the device setting. Update the documents and rules that say Friendfold is always dark, including the [overview](../00-project-overview.md).
+- Add the light values and follow the device setting. Update the documents and rules that say Friendfold is always dark, including the [overview](../00-project-overview.md) and the screenshot rule.
 
 Acceptance:
 
@@ -298,9 +298,9 @@ Acceptance:
 - **Components:** account menu, settings menu, theme choice, and the side column when loading, empty or failed. Existing tests cover unchanged behavior.
 - **In a browser, by hand:** first paint in each combination of device setting and choice, keyboard use, 320px width, 200% zoom, and the main flows in both themes in Chrome, Safari and Firefox.
 
-## Decided
+## Decided before this plan
 
-Confirmed by the owner on 2026-12-27, before this plan was written.
+Confirmed by the owner on 2026-12-27.
 
 | ID | Decision |
 | --- | --- |
@@ -309,79 +309,81 @@ Confirmed by the owner on 2026-12-27, before this plan was written.
 | D3 | Save the choice on each device, not on the account |
 | D4 | Keep the Home side column, the account menu under the avatar, the shared settings menu, the new Welcome heading and the new fonts |
 
-## Open questions
+## Decisions
+
+The owner confirmed all five on 2026-12-27, choosing the recommended option each time.
 
 ### Q1 — When do we build this, relative to notifications?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 **Context:** The backend for listing notifications is done ([08](08-notifications.md), phases 1 to 5). Next are the bell and tray (phase 6), the page (7), the stream (8) and live updates (9). The redesign replaces the header that the bell goes in, and the canvas has no bell yet.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Redesign phases 1–4, then notifications 6–9, then redesign phases 5–10 (recommended)** | The bell is built once, in the new header; notifications wait for four PRs instead of ten | Two features are open at once; the app has a mixed look for longer |
+| **A. Redesign phases 1–4, then notifications 6–9, then redesign phases 5–10 (chosen)** | The bell is built once, in the new header; notifications wait for four PRs instead of ten | Two features are open at once; the app has a mixed look for longer |
 | B. The whole redesign first | One feature at a time; shortest mixed look | Notifications wait for ten PRs |
 | C. Finish notifications first | Notifications arrive soonest; follows the usual build order | The bell, tray and page are designed and built twice |
 
-**Recommendation:** Option A. In A and B, the bell, tray and page are drawn on the canvas for your approval before phase 6 of 08 starts.
+**Reason:** The bell is built once, without waiting for the whole redesign. The bell, tray and page are drawn on the canvas for the owner's approval before phase 6 of 08 starts.
 
 ### Q2 — How is the choice stored and applied?
 
-**Status:** Proposed — [ADR 0015](../decisions/0015-dark-and-light-themes.md)
+**Status:** Decided — option A — [ADR 0015](../decisions/0015-dark-and-light-themes.md)
 
-**Context:** You decided that the choice stays on the device. Browsers can keep it in two places. The page must know it before anything is drawn, or it flashes in the wrong theme.
+**Context:** The choice stays on the device. Browsers can keep it in two places. The page must know it before anything is drawn, or it flashes in the wrong theme.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. `localStorage`, read by a very small script at the top of the page (recommended)** | Never sent to the server; pages can still be cached; other tabs can follow at once | An inline script, which a future content security policy must allow |
+| **A. `localStorage`, read by a very small script at the top of the page (chosen)** | Never sent to the server; pages can still be cached; other tabs can follow at once | An inline script, which a future content security policy must allow |
 | B. A cookie, read by the server | No script; the server sends the right theme | Sent with every request; every page must be rendered per visitor, including sign-in and sign-up |
 
-**Recommendation:** Option A. It keeps pages cacheable, which matters more as traffic grows. We have no content security policy today, and allowing one fixed script is routine.
+**Reason:** It keeps pages cacheable, which matters more as traffic grows. We have no content security policy today, and allowing one fixed script is routine.
 
 ### Q3 — How do we roll it out?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 **Context:** Ten phases take a while, and `main` changes with each one. There is no production deployment yet.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Merge each phase to `main` (recommended)** | Small reviews; no extra code | `main` has a mix of old and new until the end |
+| **A. Merge each phase to `main` (chosen)** | Small reviews; no extra code | `main` has a mix of old and new until the end |
 | B. A switch that shows the new look only when it is on | `main` always looks finished | Two versions of every component to maintain and test, then clean up |
 | C. One long-lived branch | `main` stays as it is | One very large merge, and conflicts with other work |
 
-**Recommendation:** Option A, because no real users see the mixed state. If Friendfold launches before phase 10, decide again.
+**Reason:** No real users see the mixed state. If Friendfold launches before phase 10, decide again.
 
 ### Q4 — What happens to the Home side column on small screens?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 **Context:** On the canvas, the column moves below the feed on a phone. The feed keeps loading as you scroll, so people would rarely reach it.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Hide it when there is no room beside the feed (recommended)** | The feed starts at the top; Profile and Friends are in the header anyway | No friends preview on phones |
+| **A. Hide it when there is no room beside the feed (chosen)** | The feed starts at the top; Profile and Friends are in the header anyway | No friends preview on phones |
 | B. Show it above the feed | Always visible | Pushes the composer and posts down on every visit |
 | C. Leave it below the feed | Matches the canvas | Practically unreachable |
 
-**Recommendation:** Option A. Profiles are not affected: there the friends card is above the posts on small screens.
+**Reason:** Nothing is lost, because the header links to both. Profiles are not affected: there the friends card is above the posts on small screens.
 
 ### Q5 — Which canvas do we keep up to date?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 **Context:** Every UI PR must update the design canvas ([AGENTS.md](../../AGENTS.md), section f). The rules point to the original canvas, which shows today's app.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Switch the rules to the redesign canvas in phase 1, and keep the original unchanged (recommended)** | One canvas to maintain; the target and the result are in one place | Until the end, the canvas shows some screens before they are built |
+| **A. Switch the rules to the redesign canvas in phase 1, and keep the original unchanged (chosen)** | One canvas to maintain; the target and the result are in one place | Until the end, the canvas shows some screens before they are built |
 | B. Update the original in each phase | It always matches the app | The same design is drawn twice |
 
-**Recommendation:** Option A. UI PRs then change the canvas only where the app ends up different from it.
+**Reason:** The design is drawn only once. UI PRs then change the canvas only where the app ends up different from it.
 
-## Details to confirm
+## Confirmed details
 
-Smaller choices, which need one confirmation together:
+Smaller choices, confirmed together on 2026-12-27:
 
 - **Avatar color** comes from the person's ID, so it stays the same when they change their name or username. People cannot choose it. The canvas picked colors by hand, so some people will have a different color in the app.
 - **Addresses:** nothing moves. Change password stays at `/change-password`, and "Settings" opens Edit profile. The only new address is `/settings/appearance`.

@@ -343,6 +343,8 @@ Acceptance:
 
 **Status:** Not started  
 
+Starts after phases 1 to 4 of the [redesign](13-redesign-and-themes.md), which build the header it goes in. The bell, tray and notifications page are drawn on the design canvas and approved by the owner first.
+
 Work:
 
 - Add the bell, badge and tray, with the count checked every 30 seconds while the tab is visible. Give the `/friends` tabs a URL.

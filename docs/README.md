@@ -49,14 +49,14 @@ Architecture Decision Records. Write a new one when a choice is expensive to rev
 | [0005](decisions/0005-monorepo-layout.md) | Monorepo: `frontend/`, `backend/`, `docs/` | Accepted |
 | [0006](decisions/0006-snowflake-ids.md) | 64-bit Snowflake IDs (`BIGINT` in DB, strings on the wire) | Accepted |
 | [0007](decisions/0007-tailwind-css.md) | Tailwind CSS for the Next.js app | Accepted |
-| [0008](decisions/0008-dark-theme.md) | Dark theme as the default look | Accepted |
+| [0008](decisions/0008-dark-theme.md) | Dark theme as the default look | Superseded by 0015 |
 | [0009](decisions/0009-object-storage.md) | Object storage behind `ObjectStore` (fs / S3-compatible) | Accepted |
 | [0010](decisions/0010-symmetric-friendships-and-blocks.md) | Dual-row friendships and one-way blocks (mutual hide) | Accepted |
 | [0011](decisions/0011-post-photo-access.md) | Post photos use unguessable public URLs | Accepted |
 | [0012](decisions/0012-feed-reads-from-postgres.md) | The feed reads from Postgres until traffic needs Redis timelines | Accepted |
 | [0013](decisions/0013-realtime-sse-redis-pubsub.md) | Live updates use SSE and Redis pub/sub | Accepted |
 | [0014](decisions/0014-transactional-outbox.md) | Events that must not be lost go through a Postgres outbox | Accepted |
-| [0015](decisions/0015-dark-and-light-themes.md) | Dark and light themes, chosen per device | Proposed |
+| [0015](decisions/0015-dark-and-light-themes.md) | Dark and light themes, chosen per device | Accepted |
 
 ## Agent rules
 
