@@ -1,6 +1,6 @@
 # ADR 0013: Live updates use SSE and Redis pub/sub
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-26
 - **Tags:** notifications, realtime, redis, http
 

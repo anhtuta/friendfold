@@ -37,7 +37,7 @@ Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR 
 
 ## Decisions
 
-Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0014**.
+Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0015**.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -53,7 +53,8 @@ Architecture Decision Records. Write a new one when a choice is expensive to rev
 | [0010](decisions/0010-symmetric-friendships-and-blocks.md) | Dual-row friendships and one-way blocks (mutual hide) | Accepted |
 | [0011](decisions/0011-post-photo-access.md) | Post photos use unguessable public URLs | Accepted |
 | [0012](decisions/0012-feed-reads-from-postgres.md) | The feed reads from Postgres until traffic needs Redis timelines | Accepted |
-| [0013](decisions/0013-realtime-sse-redis-pubsub.md) | Live updates use SSE and Redis pub/sub | Proposed |
+| [0013](decisions/0013-realtime-sse-redis-pubsub.md) | Live updates use SSE and Redis pub/sub | Accepted |
+| [0014](decisions/0014-transactional-outbox.md) | Events that must not be lost go through a Postgres outbox | Proposed |
 
 ## Agent rules
 
