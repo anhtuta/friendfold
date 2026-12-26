@@ -17,6 +17,7 @@ export function makePost(overrides: Partial<Post> = {}): Post {
     photos: [],
     likeCount: 0,
     likedByMe: false,
+    commentCount: 0,
     ...overrides,
   };
 }

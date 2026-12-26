@@ -16,7 +16,7 @@ info:
     with `cookieAuth` (cookie `friendfold_session`).
 
     Mutating `/v1/auth/*`, `/v1/me/profile*`, `/v1/friend-requests*`,
-    `/v1/friends*`, `/v1/blocks*`, and `/v1/posts*` requests must send
+    `/v1/friends*`, `/v1/blocks*`, `/v1/posts*`, and `/v1/comments*` requests must send
     `Origin` matching `WEB_ORIGIN`. Login and register send credentials in the JSON body, then
     set the session cookie. Logout and other cookie-authenticated writes also
     require Origin.
@@ -41,6 +41,8 @@ tags:
     description: The signed-in user's home feed.
   - name: reaction
     description: Likes on posts.
+  - name: comment
+    description: Comments on posts, and replies one level deep.
 security: []
 paths:
   /v1/health:
@@ -1558,6 +1560,237 @@ paths:
           $ref: "#/components/responses/UsernameRequired"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /v1/posts/{id}/comments:
+    get:
+      operationId: listComments
+      tags:
+        - comment
+      summary: Comments on a post
+      description: |
+        Cursor-paginated top-level comments, newest first. Each carries its
+        first 3 replies, oldest first; `replies.nextCursor` continues them at
+        `GET /v1/comments/{id}/replies`. Session cookie is optional: whoever
+        can see the post can read its comments.
+
+        A deleted comment that still has replies is a placeholder: `deleted` is
+        true, and `author` and `body` are null. Other deleted comments are left
+        out.
+
+        Comments by someone who is in a block with the viewer, or with the
+        post's author, in either direction, are left out together with their
+        replies. A page can therefore hold fewer than `limit` comments, or none,
+        while more remain: `nextCursor` is null only on the last page.
+
+        A missing, deleted, or hidden post returns 404 `not_found`. Default
+        `limit` 20, maximum 50. Rate limited per user, or per IP when signed
+        out.
+      security:
+        - {}
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostIdPath"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Comments page
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentList"
+              examples:
+                page:
+                  $ref: "#/components/examples/CommentPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/CommentNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    post:
+      operationId: createComment
+      tags:
+        - comment
+      summary: Comment or reply
+      description: |
+        Adds a comment to a post the caller can see. `body` is plain text, 1 to
+        2000 Unicode code points after trimming, with the same character rules
+        as a post.
+
+        `parentId` makes it a reply. The parent must be a top-level comment on
+        the same post: replying to a reply is 400 `validation_error`, and a
+        parent that is missing, deleted, hidden, or on another post is 404
+        `not_found`, as is a post the caller cannot see.
+
+        The caller must have a username (409 `username_required`). Rate limited
+        per user: 30 comments and replies together per hour; invalid requests do
+        not count. Origin must match `WEB_ORIGIN`. Unknown JSON fields are
+        rejected.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCommentRequest"
+            examples:
+              comment:
+                value:
+                  body: Lovely! Same place next week?
+              reply:
+                value:
+                  body: Count me in.
+                  parentId: "193848201234567895"
+      responses:
+        "201":
+          description: Comment created
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+              examples:
+                created:
+                  $ref: "#/components/examples/Comment"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/CommentNotFound"
+        "409":
+          $ref: "#/components/responses/UsernameRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/comments/{id}:
+    patch:
+      operationId: updateComment
+      tags:
+        - comment
+      summary: Edit a comment
+      description: |
+        The author changes the text, with the same rules as creating it.
+        `editedAt` is set only when the stored text changes.
+
+        Anyone other than the author, and any missing, deleted, or hidden
+        comment, gets 404 `not_found`. Rate limited per user (edits and deletes
+        share 60 per 15 minutes). Origin must match `WEB_ORIGIN`. Unknown JSON
+        fields are rejected.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommentIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PatchCommentRequest"
+            examples:
+              body:
+                value:
+                  body: Lovely! Same place next Sunday?
+      responses:
+        "200":
+          description: Updated comment, without its replies
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Comment"
+              examples:
+                edited:
+                  $ref: "#/components/examples/CommentEdited"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/CommentNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    delete:
+      operationId: deleteComment
+      tags:
+        - comment
+      summary: Delete a comment
+      description: |
+        The comment's author or the post's author deletes it. A top-level
+        comment that still has replies stays as a placeholder without its text
+        or author; any other comment disappears.
+
+        Anyone else, and any missing, already deleted, or hidden comment, gets
+        404 `not_found`. Rate limited per user (shared with edits). Origin must
+        match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommentIdPath"
+      responses:
+        "204":
+          description: Comment deleted
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/CommentNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/comments/{id}/replies:
+    get:
+      operationId: listReplies
+      tags:
+        - comment
+      summary: Replies to a comment
+      description: |
+        Cursor-paginated replies to a top-level comment, oldest first. Session
+        cookie is optional. Visibility, short pages, and rate limits work as in
+        `GET /v1/posts/{id}/comments`. A comment that is missing, hidden, itself
+        a reply, or deleted without remaining replies returns 404 `not_found`.
+      security:
+        - {}
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/CommentIdPath"
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Replies page
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CommentList"
+              examples:
+                page:
+                  $ref: "#/components/examples/ReplyPage"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "404":
+          $ref: "#/components/responses/CommentNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /v1/users/{username}/posts:
     get:
       operationId: listUserPosts
@@ -1607,6 +1840,7 @@ paths:
                         photos: []
                         likeCount: 3
                         likedByMe: false
+                        commentCount: 2
                     nextCursor: null
         "400":
           $ref: "#/components/responses/ValidationError"
@@ -1664,6 +1898,7 @@ paths:
                         photos: []
                         likeCount: 3
                         likedByMe: false
+                        commentCount: 2
                     nextCursor: null
                 empty:
                   value:
@@ -1824,6 +2059,7 @@ components:
         photos: []
         likeCount: 3
         likedByMe: false
+        commentCount: 2
     PostEdited:
       value:
         id: "193848201234567893"
@@ -1839,6 +2075,84 @@ components:
         photos: []
         likeCount: 3
         likedByMe: false
+        commentCount: 2
+    Comment:
+      value:
+        id: "193848201234567895"
+        postId: "193848201234567893"
+        parentId: null
+        deleted: false
+        author:
+          id: "193848201234567892"
+          username: lan
+          displayName: Lan
+          avatarUrl: null
+        body: Lovely! Same place next week?
+        createdAt: "2026-12-13T08:10:00Z"
+        editedAt: null
+        replies:
+          items: []
+          nextCursor: null
+    CommentEdited:
+      value:
+        id: "193848201234567895"
+        postId: "193848201234567893"
+        parentId: null
+        deleted: false
+        author:
+          id: "193848201234567892"
+          username: lan
+          displayName: Lan
+          avatarUrl: null
+        body: Lovely! Same place next Sunday?
+        createdAt: "2026-12-13T08:10:00Z"
+        editedAt: "2026-12-13T08:12:00Z"
+        replies: null
+    CommentPage:
+      value:
+        items:
+          - id: "193848201234567895"
+            postId: "193848201234567893"
+            parentId: null
+            deleted: true
+            author: null
+            body: null
+            createdAt: "2026-12-13T08:10:00Z"
+            editedAt: null
+            replies:
+              items:
+                - id: "193848201234567897"
+                  postId: "193848201234567893"
+                  parentId: "193848201234567895"
+                  deleted: false
+                  author:
+                    id: "193848201234567896"
+                    username: hoa
+                    displayName: Hoa
+                    avatarUrl: null
+                  body: Count me in.
+                  createdAt: "2026-12-13T08:20:00Z"
+                  editedAt: null
+                  replies: null
+              nextCursor: null
+        nextCursor: null
+    ReplyPage:
+      value:
+        items:
+          - id: "193848201234567897"
+            postId: "193848201234567893"
+            parentId: "193848201234567895"
+            deleted: false
+            author:
+              id: "193848201234567896"
+              username: hoa
+              displayName: Hoa
+              avatarUrl: null
+            body: Count me in.
+            createdAt: "2026-12-13T08:20:00Z"
+            editedAt: null
+            replies: null
+        nextCursor: null
     PostPhoto:
       value:
         id: "193848201234567894"
@@ -1884,6 +2198,14 @@ components:
       schema:
         $ref: "#/components/schemas/SnowflakeId"
       example: "193848201234567893"
+    CommentIdPath:
+      name: id
+      in: path
+      required: true
+      description: Decimal Snowflake comment id.
+      schema:
+        $ref: "#/components/schemas/SnowflakeId"
+      example: "193848201234567895"
     PostMediaIdPath:
       name: id
       in: path
@@ -2311,6 +2633,24 @@ components:
         The post is missing, deleted, or hidden from the viewer, the caller
         is not the author (edit and delete), or the user is unknown or
         blocked either way. Same body in every case (no existence leak).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            missing:
+              value:
+                error:
+                  code: not_found
+                  message: Resource not found
+    CommentNotFound:
+      description: |
+        The post or comment is missing, deleted, or hidden from the viewer, or
+        the caller may not change the comment. Same body in every case (no
+        existence leak).
       headers:
         X-Request-Id:
           $ref: "#/components/headers/RequestId"
@@ -2951,6 +3291,7 @@ components:
         - photos
         - likeCount
         - likedByMe
+        - commentCount
       properties:
         id:
           $ref: "#/components/schemas/SnowflakeId"
@@ -2983,6 +3324,107 @@ components:
         likedByMe:
           type: boolean
           description: Whether the viewer likes the post. Always false when signed out.
+        commentCount:
+          type: integer
+          minimum: 0
+          description: |
+            Comments and replies that are not deleted. The same for every
+            viewer, so it can be higher than the number a viewer can see:
+            comments hidden by a block are still counted.
+    CommentBody:
+      type: string
+      minLength: 1
+      maxLength: 8000
+      description: |
+        Plain text. 1 to 2000 Unicode code points after trimming (the server
+        counts code points; `maxLength` here is a byte-safe upper bound). Line
+        breaks and tabs are allowed; other control characters are rejected.
+    Comment:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - postId
+        - parentId
+        - deleted
+        - author
+        - body
+        - createdAt
+        - editedAt
+        - replies
+      properties:
+        id:
+          $ref: "#/components/schemas/SnowflakeId"
+        postId:
+          $ref: "#/components/schemas/SnowflakeId"
+        parentId:
+          description: The comment this replies to. Null for a top-level comment.
+          oneOf:
+            - $ref: "#/components/schemas/SnowflakeId"
+            - type: "null"
+        deleted:
+          type: boolean
+          description: True for a placeholder, kept because it still has replies.
+        author:
+          description: Null for a placeholder.
+          oneOf:
+            - $ref: "#/components/schemas/FriendUser"
+            - type: "null"
+        body:
+          type:
+            - string
+            - "null"
+          maxLength: 8000
+          description: Null for a placeholder.
+        createdAt:
+          type: string
+          format: date-time
+        editedAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Set when the text last changed. Null for a placeholder.
+        replies:
+          description: The first replies, oldest first. Null on a reply and after an edit.
+          oneOf:
+            - $ref: "#/components/schemas/CommentList"
+            - type: "null"
+    CommentList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Comment"
+        nextCursor:
+          type:
+            - string
+            - "null"
+          maxLength: 256
+    CreateCommentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body
+      properties:
+        body:
+          $ref: "#/components/schemas/CommentBody"
+        parentId:
+          $ref: "#/components/schemas/SnowflakeId"
+    PatchCommentRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - body
+      properties:
+        body:
+          $ref: "#/components/schemas/CommentBody"
     LikeState:
       type: object
       additionalProperties: false

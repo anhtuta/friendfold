@@ -809,6 +809,117 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/posts/{id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Comments on a post
+         * @description Cursor-paginated top-level comments, newest first. Each carries its
+         *     first 3 replies, oldest first; `replies.nextCursor` continues them at
+         *     `GET /v1/comments/{id}/replies`. Session cookie is optional: whoever
+         *     can see the post can read its comments.
+         *
+         *     A deleted comment that still has replies is a placeholder: `deleted` is
+         *     true, and `author` and `body` are null. Other deleted comments are left
+         *     out.
+         *
+         *     Comments by someone who is in a block with the viewer, or with the
+         *     post's author, in either direction, are left out together with their
+         *     replies. A page can therefore hold fewer than `limit` comments, or none,
+         *     while more remain: `nextCursor` is null only on the last page.
+         *
+         *     A missing, deleted, or hidden post returns 404 `not_found`. Default
+         *     `limit` 20, maximum 50. Rate limited per user, or per IP when signed
+         *     out.
+         */
+        get: operations["listComments"];
+        put?: never;
+        /**
+         * Comment or reply
+         * @description Adds a comment to a post the caller can see. `body` is plain text, 1 to
+         *     2000 Unicode code points after trimming, with the same character rules
+         *     as a post.
+         *
+         *     `parentId` makes it a reply. The parent must be a top-level comment on
+         *     the same post: replying to a reply is 400 `validation_error`, and a
+         *     parent that is missing, deleted, hidden, or on another post is 404
+         *     `not_found`, as is a post the caller cannot see.
+         *
+         *     The caller must have a username (409 `username_required`). Rate limited
+         *     per user: 30 comments and replies together per hour; invalid requests do
+         *     not count. Origin must match `WEB_ORIGIN`. Unknown JSON fields are
+         *     rejected.
+         */
+        post: operations["createComment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/comments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a comment
+         * @description The comment's author or the post's author deletes it. A top-level
+         *     comment that still has replies stays as a placeholder without its text
+         *     or author; any other comment disappears.
+         *
+         *     Anyone else, and any missing, already deleted, or hidden comment, gets
+         *     404 `not_found`. Rate limited per user (shared with edits). Origin must
+         *     match `WEB_ORIGIN`.
+         */
+        delete: operations["deleteComment"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit a comment
+         * @description The author changes the text, with the same rules as creating it.
+         *     `editedAt` is set only when the stored text changes.
+         *
+         *     Anyone other than the author, and any missing, deleted, or hidden
+         *     comment, gets 404 `not_found`. Rate limited per user (edits and deletes
+         *     share 60 per 15 minutes). Origin must match `WEB_ORIGIN`. Unknown JSON
+         *     fields are rejected.
+         */
+        patch: operations["updateComment"];
+        trace?: never;
+    };
+    "/v1/comments/{id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Replies to a comment
+         * @description Cursor-paginated replies to a top-level comment, oldest first. Session
+         *     cookie is optional. Visibility, short pages, and rate limits work as in
+         *     `GET /v1/posts/{id}/comments`. A comment that is missing, hidden, itself
+         *     a reply, or deleted without remaining replies returns 404 `not_found`.
+         */
+        get: operations["listReplies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/users/{username}/posts": {
         parameters: {
             query?: never;
@@ -1188,6 +1299,50 @@ export interface components {
             likeCount: number;
             /** @description Whether the viewer likes the post. Always false when signed out. */
             likedByMe: boolean;
+            /**
+             * @description Comments and replies that are not deleted. The same for every
+             *     viewer, so it can be higher than the number a viewer can see:
+             *     comments hidden by a block are still counted.
+             */
+            commentCount: number;
+        };
+        /**
+         * @description Plain text. 1 to 2000 Unicode code points after trimming (the server
+         *     counts code points; `maxLength` here is a byte-safe upper bound). Line
+         *     breaks and tabs are allowed; other control characters are rejected.
+         */
+        CommentBody: string;
+        Comment: {
+            id: components["schemas"]["SnowflakeId"];
+            postId: components["schemas"]["SnowflakeId"];
+            /** @description The comment this replies to. Null for a top-level comment. */
+            parentId: components["schemas"]["SnowflakeId"] | null;
+            /** @description True for a placeholder, kept because it still has replies. */
+            deleted: boolean;
+            /** @description Null for a placeholder. */
+            author: components["schemas"]["FriendUser"] | null;
+            /** @description Null for a placeholder. */
+            body: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Set when the text last changed. Null for a placeholder.
+             */
+            editedAt: string | null;
+            /** @description The first replies, oldest first. Null on a reply and after an edit. */
+            replies: components["schemas"]["CommentList"] | null;
+        };
+        CommentList: {
+            items: components["schemas"]["Comment"][];
+            nextCursor: string | null;
+        };
+        CreateCommentRequest: {
+            body: components["schemas"]["CommentBody"];
+            parentId?: components["schemas"]["SnowflakeId"];
+        };
+        PatchCommentRequest: {
+            body: components["schemas"]["CommentBody"];
         };
         /** @description A post's likes after the request. */
         LikeState: {
@@ -1471,6 +1626,20 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
+        /**
+         * @description The post or comment is missing, deleted, or hidden from the viewer, or
+         *     the caller may not change the comment. Same body in every case (no
+         *     existence leak).
+         */
+        CommentNotFound: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
         /** @description The caller must choose a username before posting */
         PostUsernameRequired: {
             headers: {
@@ -1550,6 +1719,11 @@ export interface components {
          * @example 193848201234567893
          */
         PostIdPath: components["schemas"]["SnowflakeId"];
+        /**
+         * @description Decimal Snowflake comment id.
+         * @example 193848201234567895
+         */
+        CommentIdPath: components["schemas"]["SnowflakeId"];
         /**
          * @description Decimal Snowflake photo id (the `mediaId`).
          * @example 193848201234567894
@@ -2616,6 +2790,178 @@ export interface operations {
             403: components["responses"]["OriginMismatch"];
             404: components["responses"]["PostNotFound"];
             409: components["responses"]["UsernameRequired"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listComments: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page's `nextCursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 50. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake post id.
+                 * @example 193848201234567893
+                 */
+                id: components["parameters"]["PostIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comments page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            404: components["responses"]["CommentNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    createComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake post id.
+                 * @example 193848201234567893
+                 */
+                id: components["parameters"]["PostIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Comment created */
+            201: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["CommentNotFound"];
+            409: components["responses"]["UsernameRequired"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    deleteComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake comment id.
+                 * @example 193848201234567895
+                 */
+                id: components["parameters"]["CommentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Comment deleted */
+            204: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["CommentNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    updateComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake comment id.
+                 * @example 193848201234567895
+                 */
+                id: components["parameters"]["CommentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchCommentRequest"];
+            };
+        };
+        responses: {
+            /** @description Updated comment, without its replies */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["CommentNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listReplies: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page's `nextCursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 50. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake comment id.
+                 * @example 193848201234567895
+                 */
+                id: components["parameters"]["CommentIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Replies page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommentList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            404: components["responses"]["CommentNotFound"];
             429: components["responses"]["RateLimited"];
         };
     };
