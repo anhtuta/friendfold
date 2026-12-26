@@ -74,7 +74,7 @@ The `post` module owns these tables. IDs are Snowflake `BIGINT` ([ADR 0006](../d
 Indexes:
 
 - PK `(id)`
-- `posts_author_created_idx` on `(author_id, created_at DESC, id DESC) WHERE deleted_at IS NULL`
+- `posts_feed_idx` on `(author_id, created_at DESC, id DESC) INCLUDE (privacy) WHERE deleted_at IS NULL`. [06](06-news-feed.md) replaced `posts_author_created_idx` with it.
 
 ### `post_media`
 
