@@ -296,6 +296,16 @@ export async function fetchUserPosts(
   return (await res.json()) as PostList;
 }
 
+/** One page of the signed-in user's home feed. */
+export async function fetchFeed(cursor?: string): Promise<PostList> {
+  const query = cursor ? `?${new URLSearchParams({ cursor }).toString()}` : "";
+  const res = await apiFetch(`/v1/feed${query}`);
+  if (!res.ok) {
+    throw await readApiError(res);
+  }
+  return (await res.json()) as PostList;
+}
+
 export async function createPost(body: CreatePostRequest): Promise<Post> {
   const res = await apiFetch("/v1/posts", {
     method: "POST",

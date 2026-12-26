@@ -1,6 +1,6 @@
 # Feature 06: News feed
 
-**Status:** In progress (phases 1–3 Done)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 2
 
@@ -167,12 +167,13 @@ Dark theme tokens, text in `frontend/lib/copy.ts`, named exports.
 | --- | --- |
 | `/` signed in | `PostComposer`, then `FeedList` |
 | `/` signed out | The current welcome page |
-| `loadFeed` | Loads the first page on the Next.js server with the visitor's cookie. Never cached |
+| `loadFeed` | Loads the first page on the Next.js server with the visitor's cookie. Never cached. Also returns the viewer's ID, so a page restored by the Back button never shows one person's feed to another |
+| `HomeFeed` | The signed-in page: holds posts just written and passes them to `FeedList` |
 | `FeedList` | Shows `PostItem`s and loads more. Handles the empty, error and end-of-feed states |
 
 - **Empty:** "No posts yet. Add friends to see their posts here.", with a link to `/friends`.
 - **First page fails:** the composer still works, and the feed area shows an error with a retry button.
-- **Loading more fails:** the loaded posts stay, with a retry button below them.
+- **Loading more fails:** the loaded posts stay, with a retry button below them. It does not retry by itself.
 - **Accessibility:** loading more never moves keyboard focus, and "Loading" and "You're all caught up" are announced to screen readers.
 - Posts are matched by ID, so one that was just created is not shown twice.
 
@@ -246,7 +247,7 @@ Acceptance:
 
 ### Phase 4 — Home UI
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -254,11 +255,11 @@ Work:
 
 Acceptance:
 
-- [ ] A new post appears at the top without a reload.
-- [ ] Scrolling loads the next page without duplicates, and it also works by keyboard.
-- [ ] Empty, error, retry and end-of-feed states work.
-- [ ] Signed-out visitors see the welcome page.
-- [ ] Before and after screenshots are in the PR.
+- [x] A new post appears at the top without a reload.
+- [x] Scrolling loads the next page without duplicates, and it also works by keyboard.
+- [x] Empty, error, retry and end-of-feed states work.
+- [x] Signed-out visitors see the welcome page.
+- [x] Before and after screenshots are in the PR.
 
 ## Testing plan
 

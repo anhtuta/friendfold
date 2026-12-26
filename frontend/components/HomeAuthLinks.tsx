@@ -2,27 +2,15 @@
 
 import Link from "next/link";
 
-import {
-  signInLabel,
-  signUpLabel,
-  signedInPrefix,
-} from "@/lib/copy";
+import { signInLabel, signUpLabel } from "@/lib/copy";
 
 import { useAuth } from "./AuthProvider";
 
 export function HomeAuthLinks() {
   const { user, ready } = useAuth();
 
-  if (!ready) {
+  if (!ready || user) {
     return null;
-  }
-
-  if (user) {
-    return (
-      <p className="text-sm text-subtle">
-        {signedInPrefix} {user.displayName}
-      </p>
-    );
   }
 
   return (
