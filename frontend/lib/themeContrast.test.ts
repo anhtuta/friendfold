@@ -4,6 +4,8 @@ import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
+import { papers } from "./personPaper";
+
 const globalsPath = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "../app/globals.css",
@@ -91,6 +93,17 @@ describe("dark theme tokens", () => {
       "border",
     ]);
     expect(tokens.filter((token) => token && !checked.has(token))).toEqual([]);
+  });
+});
+
+describe("papers", () => {
+  it("keeps initials readable on both tones of every paper", () => {
+    const css = readFileSync(globalsPath, "utf8");
+    const tones = [...css.matchAll(/--paper-(?:light|dark):\s*(#[0-9a-f]{6})/g)].map((m) => m[1]);
+    expect(tones).toHaveLength(papers.length * 2);
+    for (const tone of tones) {
+      expect(contrastRatio(themeColor(css, "on-accent"), tone ?? ""), tone).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });
 

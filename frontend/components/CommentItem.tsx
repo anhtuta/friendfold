@@ -98,7 +98,7 @@ export function CommentItem({
     >
       {author ? (
         <>
-          <Avatar displayName={author.displayName} src={author.avatarUrl} size="sm" />
+          <Avatar userId={author.id} displayName={author.displayName} src={author.avatarUrl} size="sm" />
           <div className="min-w-0 flex-1">
             <p className="flex flex-wrap items-baseline gap-x-1.5 text-xs text-subtle">
               <Link

@@ -1,19 +1,24 @@
 import { displayInitials } from "@/lib/displayInitials";
+import { personPaper } from "@/lib/personPaper";
 
 type AvatarProps = {
+  /** Decides the color when there is no photo. */
+  userId: string;
   displayName: string;
   src: string | null;
-  size?: "sm" | "md" | "lg";
+  size: "sm" | "md" | "lg" | "xl";
 };
 
 const sizeClass = {
-  sm: "h-8 w-8 shrink-0 text-xs",
-  md: "h-10 w-10 text-sm",
-  lg: "h-24 w-24 text-2xl",
+  sm: "h-10.5 w-10.5 text-base",
+  md: "h-12 w-12 text-lg",
+  lg: "h-20 w-20 text-3xl",
+  // On a profile, over the edge of the cover.
+  xl: "h-37 w-37 border-8 border-background text-[56px]",
 } as const;
 
-export function Avatar({ displayName, src, size = "lg" }: AvatarProps) {
-  const box = `overflow-hidden rounded-full border border-border bg-surface ${sizeClass[size]}`;
+export function Avatar({ userId, displayName, src, size }: AvatarProps) {
+  const box = `flex-none overflow-hidden rounded-full ${sizeClass[size]}`;
   if (src) {
     return (
       // User-controlled URL after server transcode; next/image remote allowlist is later.
@@ -21,7 +26,7 @@ export function Avatar({ displayName, src, size = "lg" }: AvatarProps) {
       <img
         src={src}
         alt={displayName}
-        className={`${box} object-cover`}
+        className={`${box} bg-surface object-cover ${size === "xl" ? "" : "border border-border"}`}
       />
     );
   }
@@ -29,7 +34,8 @@ export function Avatar({ displayName, src, size = "lg" }: AvatarProps) {
     <div
       role="img"
       aria-label={displayName}
-      className={`${box} flex items-center justify-center font-semibold text-foreground`}
+      data-paper={personPaper(userId)}
+      className={`${box} paper-folded flex items-center justify-center font-heading leading-none font-extrabold text-on-accent`}
     >
       {displayInitials(displayName)}
     </div>

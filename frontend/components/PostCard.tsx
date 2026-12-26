@@ -24,7 +24,7 @@ export function PostCard({ post, menu, children }: PostCardProps) {
   return (
     <article aria-labelledby={`post-${post.id}-author`} className={cardClass}>
       <header className="flex items-start gap-3">
-        <Avatar displayName={author.displayName} src={author.avatarUrl} size="md" />
+        <Avatar userId={author.id} displayName={author.displayName} src={author.avatarUrl} size="md" />
         <div className="min-w-0 flex-1">
           <Link
             id={`post-${post.id}-author`}

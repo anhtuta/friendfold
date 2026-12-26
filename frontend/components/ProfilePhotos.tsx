@@ -78,7 +78,7 @@ export function ProfilePhotos({ profile, refresh }: ProfilePhotosProps) {
       <div>
         <p className="text-sm text-muted">{avatarLabel}</p>
         <div className="mt-2 flex items-center gap-4">
-          <Avatar displayName={profile.displayName} src={profile.avatarUrl} size="md" />
+          <Avatar userId={profile.id} displayName={profile.displayName} src={profile.avatarUrl} size="lg" />
           <label className={fileLinkClass}>
             {chooseAvatarLabel}
             <input
@@ -110,7 +110,7 @@ export function ProfilePhotos({ profile, refresh }: ProfilePhotosProps) {
       <div>
         <p className="text-sm text-muted">{coverLabel}</p>
         <div className="mt-2 overflow-hidden rounded-[14px]">
-          <CoverPhoto displayName={profile.displayName} src={profile.coverUrl} />
+          <CoverPhoto userId={profile.id} displayName={profile.displayName} src={profile.coverUrl} />
         </div>
         <div className="mt-2 flex gap-4">
           <label className={fileLinkClass}>

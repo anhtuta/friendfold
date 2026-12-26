@@ -29,10 +29,10 @@ export function ProfilePage({ profile }: ProfilePageProps) {
 
   return (
     <main>
-      <CoverPhoto displayName={profile.displayName} src={profile.coverUrl} />
-      <div className="mx-auto max-w-xl px-6 pb-16">
-        <div className="-mt-12">
-          <Avatar displayName={profile.displayName} src={profile.avatarUrl} />
+      <CoverPhoto userId={profile.id} displayName={profile.displayName} src={profile.coverUrl} />
+      <div className="relative mx-auto max-w-xl px-6 pb-16">
+        <div className="-mt-18">
+          <Avatar userId={profile.id} displayName={profile.displayName} src={profile.avatarUrl} size="xl" />
         </div>
         <h1 className="mt-4 text-2xl font-semibold text-foreground">
           {profile.displayName}

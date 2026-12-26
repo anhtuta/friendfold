@@ -1,9 +1,13 @@
+import { personPaper } from "@/lib/personPaper";
+
 type CoverPhotoProps = {
+  /** Decides the color when there is no photo. */
+  userId: string;
   displayName: string;
   src: string | null;
 };
 
-export function CoverPhoto({ displayName, src }: CoverPhotoProps) {
+export function CoverPhoto({ userId, displayName, src }: CoverPhotoProps) {
   if (src) {
     return (
       // User-controlled URL after server transcode; next/image remote allowlist is later.
@@ -17,7 +21,8 @@ export function CoverPhoto({ displayName, src }: CoverPhotoProps) {
   }
   return (
     <div
-      className="h-48 w-full bg-surface"
+      data-paper={personPaper(userId)}
+      className="paper-pleated h-48 w-full"
       aria-hidden="true"
     />
   );

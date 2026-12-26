@@ -105,7 +105,7 @@ export function ProfileFriends({ username }: ProfileFriendsProps) {
         <ul className="mt-3 divide-y divide-border">
           {items.map((item) => (
             <li key={item.id} className="flex items-center gap-3 py-3">
-              <Avatar displayName={item.displayName} src={item.avatarUrl} size="md" />
+              <Avatar userId={item.id} displayName={item.displayName} src={item.avatarUrl} size="md" />
               <Link href={`/u/${item.username}`} className={nameLinkClass}>
                 {item.displayName}
               </Link>
