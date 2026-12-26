@@ -89,7 +89,7 @@ export function CommentItem({
       tabIndex={-1}
       aria-label={author ? undefined : commentDeletedLabel}
       aria-labelledby={author ? `${commentElementId(comment.id)}-author` : undefined}
-      className="flex items-start gap-3 rounded-md focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+      className="flex items-start gap-3 rounded-md focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
     >
       {author ? (
         <>
@@ -99,7 +99,7 @@ export function CommentItem({
               <Link
                 id={`${commentElementId(comment.id)}-author`}
                 href={`/u/${author.username}`}
-                className="text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 {author.displayName}
               </Link>
@@ -136,7 +136,7 @@ export function CommentItem({
                 type="button"
                 aria-label={replyToLabel(author.displayName)}
                 onClick={onReply}
-                className="-ml-2 mt-1 rounded-md px-2 py-1 text-xs font-medium text-subtle hover:bg-background hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="-ml-2 mt-1 rounded-md px-2 py-1 text-xs font-medium text-subtle hover:bg-background hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 {replyLabel}
               </button>

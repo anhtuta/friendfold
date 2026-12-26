@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -40,22 +40,71 @@ function themeColor(css: string, name: string): string {
   return value;
 }
 
+const grounds = ["background", "surface", "inset"] as const;
+
+/** WCAG 2.2 AA: each token on every background it is used on. */
+const textPairs: Record<string, readonly string[]> = {
+  foreground: [...grounds, "raised"],
+  muted: [...grounds, "raised"],
+  subtle: [...grounds, "raised"],
+  link: [...grounds, "raised"],
+  // Not on raised: it is too close to the minimum in the light theme.
+  danger: grounds,
+  success: grounds,
+  like: ["background", "surface", "like-surface"],
+  "on-accent": ["accent"],
+  "on-danger": ["danger"],
+};
+
+/** Control borders and focus rings. "border" is decoration and is left out. */
+const controlPairs: Record<string, readonly string[]> = {
+  field: grounds,
+  edge: grounds,
+  focus: [...grounds, "raised"],
+};
+
+function pairs(table: Record<string, readonly string[]>): [string, string][] {
+  return Object.entries(table).flatMap(([token, on]) =>
+    on.map((ground): [string, string] => [token, ground]),
+  );
+}
+
 describe("dark theme tokens", () => {
   const css = readFileSync(globalsPath, "utf8");
 
-  it("meets WCAG 2.2 AA contrast for text on the page background", () => {
-    const background = themeColor(css, "background");
-    for (const name of [
-      "foreground",
-      "muted",
-      "subtle",
-      "accent",
-      "danger",
-    ] as const) {
-      expect(
-        contrastRatio(background, themeColor(css, name)),
-        `${name} on background`,
-      ).toBeGreaterThanOrEqual(4.5);
-    }
+  function ratio(token: string, ground: string): number {
+    return contrastRatio(themeColor(css, token), themeColor(css, ground));
+  }
+
+  it.each(pairs(textPairs))("%s text is at least 4.5:1 on %s", (token, ground) => {
+    expect(ratio(token, ground)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(pairs(controlPairs))("%s lines are at least 3:1 on %s", (token, ground) => {
+    expect(ratio(token, ground)).toBeGreaterThanOrEqual(3);
+  });
+
+  it("checks every token except the ones that are only backgrounds or decoration", () => {
+    const tokens = [...css.matchAll(/--color-([\w-]+):/g)].map((match) => match[1]);
+    const checked = new Set([
+      ...[...pairs(textPairs), ...pairs(controlPairs)].flat(),
+      "border",
+    ]);
+    expect(tokens.filter((token) => token && !checked.has(token))).toEqual([]);
+  });
+});
+
+describe("accent", () => {
+  it("is never used for text or focus rings", () => {
+    const root = path.join(path.dirname(globalsPath), "..");
+    const files = ["app", "components", "lib"].flatMap((folder) =>
+      readdirSync(path.join(root, folder), { recursive: true, encoding: "utf8" })
+        .filter((file) => /\.tsx?$/.test(file) && !file.includes(".test."))
+        .map((file) => path.join(root, folder, file)),
+    );
+    const wrong = files.filter((file) =>
+      /(text|outline)-accent\b/.test(readFileSync(file, "utf8")),
+    );
+    expect(wrong).toEqual([]);
   });
 });

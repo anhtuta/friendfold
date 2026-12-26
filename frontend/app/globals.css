@@ -1,18 +1,35 @@
 @import "tailwindcss";
 
-/* Dark theme tokens (docs/decisions/0008-dark-theme.md). Hex values are the
-   source of truth; lib/themeContrast.test.ts asserts WCAG 2.2 AA contrast of
-   text tokens against --color-background. */
+/* Color tokens (docs/features/13-redesign-and-themes.md, Look). Only the dark
+   values exist until phase 9. lib/themeContrast.test.ts checks the contrast of
+   each token on the backgrounds it is used on.
+
+   accent is a button background. For text use link, and for focus rings use
+   focus: the yellow accent cannot be read on white in the light theme. */
 @theme {
-  --color-background: #10141c;
-  --color-foreground: #f4f6fa;
-  --color-muted: #c5ccd8;
-  --color-subtle: #a3adbd;
-  --color-accent: #8ec5ff;
-  --color-on-accent: #10141c;
-  --color-surface: #1a212d;
-  --color-border: #4a5568;
-  --color-danger: #f5a8a8;
+  --color-background: #0a0d1a;
+  --color-surface: #1f2642;
+  --color-raised: #303a61;
+  --color-inset: #0a0d1a;
+  --color-border: #46527f;
+  --color-field: #8793c4;
+  --color-foreground: #ffffff;
+  --color-muted: #d9dff2;
+  --color-subtle: #b7c0de;
+  --color-accent: #ffd233;
+  --color-on-accent: #0a0d1a;
+  --color-edge: #ffd233;
+  --color-link: #ffd233;
+  --color-focus: #ffd233;
+  --color-like: #ff8fba;
+  --color-like-surface: #4b2348;
+  --color-danger: #ffa296;
+  --color-on-danger: #0a0d1a;
+  --color-success: #7be39a;
+
+  /* The font variables are set on <html> by app/layout.tsx. */
+  --font-sans: var(--font-be-vietnam-pro), system-ui, sans-serif;
+  --font-heading: var(--font-bricolage-grotesque), "Trebuchet MS", sans-serif;
 }
 
 @layer base {
@@ -23,5 +40,11 @@
   body {
     background-color: var(--color-background);
     color: var(--color-foreground);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
   }
 }

@@ -43,7 +43,7 @@ export function SiteHeader() {
       <div className="mx-auto flex max-w-xl items-center justify-between gap-4 px-6 py-4">
         <Link
           href="/"
-          className="text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           {productName}
         </Link>
@@ -51,7 +51,7 @@ export function SiteHeader() {
           {connectionFailed ? (
             <>
               <span className="text-subtle">{headerNotConnected}</span>
-              <RetryButton className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60" />
+              <RetryButton className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60" />
             </>
           ) : !ready ? (
             <span className="text-subtle">{authLoadingLabel}</span>
@@ -64,19 +64,19 @@ export function SiteHeader() {
                 <>
                   <Link
                     href={`/u/${profile.username}`}
-                    className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     {profileNavLabel}
                   </Link>
                   <Link
                     href="/friends"
-                    className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     {friendsNavLabel}
                   </Link>
                   <Link
                     href="/settings/profile"
-                    className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                    className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
                   >
                     {settingsNavLabel}
                   </Link>
@@ -84,7 +84,7 @@ export function SiteHeader() {
               ) : null}
               <Link
                 href="/change-password"
-                className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 {changePasswordLink}
               </Link>
@@ -94,7 +94,7 @@ export function SiteHeader() {
                 onClick={() => {
                   void onSignOut();
                 }}
-                className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+                className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
               >
                 {signOutLabel}
               </button>
@@ -103,13 +103,13 @@ export function SiteHeader() {
             <>
               <Link
                 href="/login"
-                className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 {signInLabel}
               </Link>
               <Link
                 href="/signup"
-                className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
               >
                 {signUpLabel}
               </Link>

@@ -17,7 +17,7 @@ type PostPhotosProps = {
 const gridMax = 4;
 
 const tileClass =
-  "relative block overflow-hidden rounded-md bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "relative block overflow-hidden rounded-md bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 /** A post's photo grid. Each photo opens a larger view. */
 export function PostPhotos({ photos, alt }: PostPhotosProps) {

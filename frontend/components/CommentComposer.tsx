@@ -27,7 +27,7 @@ export function CommentComposer({ postId, onCreated }: CommentComposerProps) {
       <p className="text-sm">
         <Link
           href="/login"
-          className="text-accent underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           {signInToCommentLabel}
         </Link>

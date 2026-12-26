@@ -1,6 +1,6 @@
 # Feature 13: Redesign, with dark and light themes
 
-**Status:** Not started  
+**Status:** In progress (phase 1)  
 **Owner:** —  
 **Plan version:** 1
 
@@ -157,7 +157,7 @@ Dark is the only theme until phase 9.
 
 ### Phase 1 — Colors and fonts
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -166,10 +166,10 @@ Work:
 
 Acceptance:
 
-- [ ] The rules and the skill name only the redesign canvas as the one to update.
-- [ ] The contrast test covers each token on every background it is used on.
-- [ ] Vietnamese text shows in both fonts, without a fallback font.
-- [ ] The browser requests no fonts from other sites.
+- [x] The rules and the skill name only the redesign canvas as the one to update.
+- [x] The contrast test covers each token on every background it is used on.
+- [x] Vietnamese text shows in both fonts, without a fallback font.
+- [x] The browser requests no fonts from other sites.
 
 ### Phase 2 — Shared controls
 

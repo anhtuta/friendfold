@@ -130,7 +130,7 @@ export function PostComposer({ onCreated }: PostComposerProps) {
           {/* The input is the real, focusable control; the label looks like a button. */}
           <label
             htmlFor={`${id}-photos`}
-            className={`${photoPickerClass} cursor-pointer peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-accent peer-disabled:cursor-not-allowed peer-disabled:opacity-60`}
+            className={`${photoPickerClass} cursor-pointer peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-disabled:cursor-not-allowed peer-disabled:opacity-60`}
           >
             {addPhotosLabel}
           </label>

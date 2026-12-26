@@ -19,7 +19,7 @@ type DraftPhotosProps = {
 };
 
 const tileButtonClass =
-  "rounded bg-background/90 px-1.5 py-0.5 text-xs font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-accent disabled:opacity-60";
+  "rounded bg-background/90 px-1.5 py-0.5 text-xs font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-60";
 
 /** Thumbnails of the photos in a draft post, with upload status. */
 export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: DraftPhotosProps) {

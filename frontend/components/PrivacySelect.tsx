@@ -29,7 +29,7 @@ export function PrivacySelect({ id, value, onChange, disabled }: PrivacySelectPr
             onChange(e.target.value);
           }
         }}
-        className="rounded-md border border-border bg-surface px-2 py-1.5 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60"
+        className="rounded-md border border-border bg-surface px-2 py-1.5 text-sm text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
       >
         {order.map((p) => (
           <option key={p} value={p}>

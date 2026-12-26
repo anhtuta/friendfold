@@ -19,7 +19,7 @@ type PostCardProps = {
 };
 
 const linkClass =
-  "underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 export function PostCard({ post, menu, children }: PostCardProps) {
   const { author } = post;
@@ -68,7 +68,7 @@ export function PostCard({ post, menu, children }: PostCardProps) {
         <Link
           href={`/p/${post.id}#comments`}
           aria-label={commentLinkName(post.commentCount)}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-subtle hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-subtle hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
         >
           <svg
             aria-hidden="true"
