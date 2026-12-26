@@ -4,6 +4,7 @@ import type { Comment } from "@/lib/api/client";
 import {
   appendComments,
   focusAfterRemoval,
+  mergeReplies,
   removeComment,
   replaceComment,
 } from "@/lib/commentThreads";
@@ -25,6 +26,17 @@ describe("commentThreads", () => {
   it("shows a comment once when a page repeats it", () => {
     const more = [makeComment({ id: "1" }), makeComment({ id: "0" })];
     expect(outline(appendComments(threads, more))).toBe("3 2[21 22] 1 0");
+  });
+
+  it("puts replies in order around one that was just written", () => {
+    // 99 was written here while 23 and 24 were not loaded yet.
+    const thread = [makeThread("2", ["21", "22"], {}, "example-cursor"), makeComment({ id: "1" })];
+    const written = mergeReplies(thread, "2", [makeReply("99", "2")]);
+    expect(outline(written)).toBe("2[21 22 99+] 1");
+    const page = ["23", "24"].map((id) => makeReply(id, "2"));
+    expect(outline(mergeReplies(written, "2", page, "example-next"))).toBe("2[21 22 23 24 99+] 1");
+    const last = ["100", "99"].map((id) => makeReply(id, "2"));
+    expect(outline(mergeReplies(written, "2", last, null))).toBe("2[21 22 99 100] 1");
   });
 
   it("keeps the replies of an edited comment", () => {

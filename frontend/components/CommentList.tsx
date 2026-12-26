@@ -6,6 +6,7 @@ import { ApiError, fetchComments, type Comment, type Post } from "@/lib/api/clie
 import {
   appendComments,
   focusAfterRemoval,
+  mergeReplies,
   removeComment,
   replaceComment,
 } from "@/lib/commentThreads";
@@ -18,13 +19,15 @@ import {
   commentsMoreError,
   feedLoadingLabel,
   loadMoreLabel,
+  replyAddedStatus,
   retryLabel,
 } from "@/lib/copy";
 import type { CommentsResult } from "@/lib/loadComments";
 import { secondaryButtonClass } from "@/lib/postStyles";
 
 import { CommentComposer } from "./CommentComposer";
-import { CommentItem, commentElementId } from "./CommentItem";
+import { commentElementId } from "./CommentItem";
+import { CommentThread } from "./CommentThread";
 
 type CommentListProps = {
   post: Pick<Post, "id" | "author">;
@@ -116,13 +119,25 @@ export function CommentList({ post, initial, onCountChange }: CommentListProps) 
         <ul className="flex flex-col gap-5">
           {items.map((comment) => (
             <li key={comment.id}>
-              <CommentItem
+              <CommentThread
                 comment={comment}
                 postAuthorId={post.author.id}
                 onChanged={(saved) => {
                   setItems((prev) => replaceComment(prev, saved));
                 }}
                 onDeleted={removed}
+                onReplied={(reply) => {
+                  focusNext.current = commentElementId(reply.id);
+                  setItems((prev) => mergeReplies(prev, comment.id, [reply]));
+                  setStatus(replyAddedStatus);
+                  onCountChange(1);
+                }}
+                onRepliesLoaded={(page, takeFocus) => {
+                  if (takeFocus) {
+                    focusNext.current = commentElementId(page.items[0]?.id ?? comment.id);
+                  }
+                  setItems((prev) => mergeReplies(prev, comment.id, page.items, page.nextCursor));
+                }}
               />
             </li>
           ))}
