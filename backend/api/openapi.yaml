@@ -39,6 +39,8 @@ tags:
     description: Text posts with privacy, edits, deletes, permalinks, and profile timelines.
   - name: feed
     description: The signed-in user's home feed.
+  - name: reaction
+    description: Likes on posts.
 security: []
 paths:
   /v1/health:
@@ -1474,6 +1476,88 @@ paths:
           $ref: "#/components/responses/PostNotFound"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /v1/posts/{id}/like:
+    put:
+      operationId: likePost
+      tags:
+        - reaction
+      summary: Like a post
+      description: |
+        The caller likes the post. Liking it again succeeds and changes
+        nothing, so a user counts at most once. Authors can like their own
+        posts.
+
+        A missing, deleted, or hidden post returns 404 `not_found`, with the
+        same visibility rules as `GET /v1/posts/{id}`. The caller must have a
+        username (409 `username_required`). Rate limited per user: 200 likes
+        and unlikes together per hour. Origin must match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostIdPath"
+      responses:
+        "200":
+          description: The post's likes after the request
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeState"
+              examples:
+                liked:
+                  value:
+                    likeCount: 4
+                    likedByMe: true
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/PostNotFound"
+        "409":
+          $ref: "#/components/responses/UsernameRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+    delete:
+      operationId: unlikePost
+      tags:
+        - reaction
+      summary: Unlike a post
+      description: |
+        The caller stops liking the post. Succeeds and changes nothing if
+        they did not like it. Otherwise the same rules and the same rate limit
+        as liking.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/PostIdPath"
+      responses:
+        "200":
+          description: The post's likes after the request
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LikeState"
+              examples:
+                unliked:
+                  value:
+                    likeCount: 3
+                    likedByMe: false
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/PostNotFound"
+        "409":
+          $ref: "#/components/responses/UsernameRequired"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /v1/users/{username}/posts:
     get:
       operationId: listUserPosts
@@ -1521,6 +1605,8 @@ paths:
                         createdAt: "2026-12-13T08:00:00Z"
                         editedAt: null
                         photos: []
+                        likeCount: 3
+                        likedByMe: false
                     nextCursor: null
         "400":
           $ref: "#/components/responses/ValidationError"
@@ -1576,6 +1662,8 @@ paths:
                         createdAt: "2026-12-13T08:00:00Z"
                         editedAt: null
                         photos: []
+                        likeCount: 3
+                        likedByMe: false
                     nextCursor: null
                 empty:
                   value:
@@ -1734,6 +1822,8 @@ components:
         createdAt: "2026-12-13T08:00:00Z"
         editedAt: null
         photos: []
+        likeCount: 3
+        likedByMe: false
     PostEdited:
       value:
         id: "193848201234567893"
@@ -1747,6 +1837,8 @@ components:
         createdAt: "2026-12-13T08:00:00Z"
         editedAt: "2026-12-13T08:05:00Z"
         photos: []
+        likeCount: 3
+        likedByMe: false
     PostPhoto:
       value:
         id: "193848201234567894"
@@ -2247,6 +2339,21 @@ components:
                 error:
                   code: username_required
                   message: Choose a username before posting
+    UsernameRequired:
+      description: The caller must choose a username first
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            usernameRequired:
+              value:
+                error:
+                  code: username_required
+                  message: Choose a username first
     PostCreateError:
       description: |
         `validation_error`: bad JSON, unknown field, empty post, body too long,
@@ -2842,6 +2949,8 @@ components:
         - createdAt
         - editedAt
         - photos
+        - likeCount
+        - likedByMe
       properties:
         id:
           $ref: "#/components/schemas/SnowflakeId"
@@ -2867,6 +2976,26 @@ components:
           description: Attached photos in display order. Empty for a text post.
           items:
             $ref: "#/components/schemas/PostPhoto"
+        likeCount:
+          type: integer
+          minimum: 0
+          description: Number of people who like the post. The same for every viewer.
+        likedByMe:
+          type: boolean
+          description: Whether the viewer likes the post. Always false when signed out.
+    LikeState:
+      type: object
+      additionalProperties: false
+      description: A post's likes after the request.
+      required:
+        - likeCount
+        - likedByMe
+      properties:
+        likeCount:
+          type: integer
+          minimum: 0
+        likedByMe:
+          type: boolean
     PostList:
       type: object
       additionalProperties: false
