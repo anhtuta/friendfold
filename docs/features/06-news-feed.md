@@ -2,197 +2,341 @@
 
 **Status:** Not started  
 **Owner:** —  
-**Plan version:** 1
+**Plan version:** 2
+
+> The owner confirmed all six decisions below, the [details](#confirmed-details) and [ADR 0012](../decisions/0012-feed-reads-from-postgres.md) on 2026-12-26. Implement phases in order.
 
 ## Goal
 
-A signed-in user opening Home sees **friends' posts they are allowed to see**, newest first, and can keep scrolling (infinite scroll / cursor). This is a chronological friends feed. A ranked "For You" feed is explicitly later. The write/read path is designed so ordinary users use **fan-out-on-write** and high-degree accounts use **fan-out-on-read**.
+A signed-in user opens Home and sees their friends' posts and their own, newest first, and can keep scrolling. They only see posts they are allowed to see.
 
 ## Scope
 
 ### In scope
 
-- Home timeline API and UI: infinite scroll, newest first.
-- Hybrid fan-out as specified below.
-- Respect post privacy, deletions, blocks, unfriends (eventually consistent within a short bound).
-- Empty state when the user has no friends / no posts.
+- `GET /v1/feed` with cursor pagination.
+- Home for signed-in users: composer, feed, loading more, empty and error states.
+- An index on `posts` that keeps the feed query fast.
 
 ### Out of scope
 
-- Ranked feed, ads, reels, suggested strangers' public posts in the home feed.
-- Comments/likes in the feed card beyond counts — counts come in [07](07-likes-and-comments.md); until then omit or show 0.
-- Read-state ("seen") tracking.
+- Ranking, suggestions, ads, and posts from people who are not friends (Q3).
+- Redis timelines (Q1).
+- Live updates and "new posts" notices (Q6), and tracking which posts were seen.
+- Like and comment counts. [07](07-likes-and-comments.md) adds them to `Post`, so feed cards get them too.
 
 ## User stories
 
-- As a **user**, I want to open Friendfold and see what my friends posted lately, newest first.
-- As a **user**, I want to scroll for more without paging controls.
-- As a **user with many friends**, I still want Home to load quickly.
+- As a **user**, I want to open Friendfold and see what my friends posted, newest first.
+- As a **user**, I want to keep scrolling without choosing page numbers.
+- As a **new user**, I want Home to tell me what to do when it is empty.
 
 ## Functional requirements
 
 | ID | Requirement |
 | --- | --- |
-| F-06-01 | `GET /v1/feed?cursor&limit` returns posts for the session user, newest first, only `CanView`. |
-| F-06-02 | Infinite scroll in the Home route; same `PostCard` as 05; composer at top. |
-| F-06-03 | Default `limit=20`, max 50. Cursor opaque (base64 of `{createdAt, id}`). |
-| F-06-04 | Unfriend/block: their posts disappear from subsequent fetches (Redis timeline entries may lag; **max lag 60 s** or next write repair). |
-| F-06-05 | Deleted posts: skip; do not 500. |
-| F-06-06 | Own posts **do** appear in Home. |
-| F-06-07 | Anonymous `/` does not show a feed; it shows the marketing/login page. |
+| F-06-01 | `GET /v1/feed` returns posts by the viewer's friends with privacy `public` or `friends`, and all of the viewer's own posts, including `onlyMe`. |
+| F-06-02 | Order is `created_at` descending, then `id` descending. Editing a post does not move it. |
+| F-06-03 | `limit` defaults to 20, maximum 50. `cursor` is opaque and uses the same format as profile timelines. Scrolling does not repeat or skip posts that share a timestamp. |
+| F-06-04 | Deleting a post, changing its privacy, unfriending and blocking all apply to the next request. |
+| F-06-05 | A new friend's older posts appear in the feed at their original dates. |
+| F-06-06 | A failed friendship lookup is a 500. The feed never falls back to showing more posts. |
+| F-06-07 | Posts whose author no longer exists are left out. A page can then hold fewer than `limit` posts, so clients rely on `nextCursor`, not the page length. |
+| F-06-08 | A post created from Home appears at the top at once. This replaces the "View post" link from [05](05-posts.md) (F-05-08). |
+| F-06-09 | Signed-out visitors to `/` see the current welcome page and no feed. |
 
 ## Data model
 
-Postgres remains source of truth (`posts` + `friendships`). Redis holds precomputed timelines.
+No new tables or Redis timelines. One index changes, in the `post` module.
 
-### Redis `timeline:{userId}`
-
-- Type: **ZSET**, score = post created_at millis (or Snowflake id, which is time-ordered).
-- Member: post ID string.
-- Cap: **1000** entries (trim on write). Older history is **fan-out-on-read** / SQL fallback.
-- TTL: none (trim by rank). If the key is missing, rebuild from SQL (last N posts from friends + self, privacy-aware — expensive; cache the result).
-
-### Redis `user:fanout_mode:{userId}`
-
-- `write` (default) or `read` (celebrity / high-degree).
-- Threshold: **friend count ≥ 5,000** (or the friend cap from 04) flips the user to `read` mode. Until we have celebrities, almost everyone is `write`.
-
-### Optional `feed_items` (not required for MVP)
-
-A Postgres table of precomputed edges is a later scale-up; skip unless Redis rebuilds are too slow. If added:
-
-| Column | Type | Notes |
-| --- | --- | --- |
-| `user_id` | `BIGINT` | timeline owner |
-| `post_id` | `BIGINT` | |
-| `author_id` | `BIGINT` | |
-| `created_at` | `timestamptz` | |
-
-PK `(user_id, post_id)`, index `(user_id, created_at DESC)`.
-
-### Hybrid fan-out
-
-**Fan-out-on-write (default authors):**
-
-1. User A creates a post that is `public` or `friends`.
-2. For each friend B of A (and A themselves), `ZADD timeline:{B} score postId`.
-3. `only_me` posts go only to `timeline:{A}`.
-4. If A has > threshold friends, **skip** 2 and mark A `read` mode.
-
-**Fan-out-on-read (high-degree authors):**
-
-At read time for viewer V:
-
-1. `ZREVRANGE timeline:{V}` for the cached ordinary-friends posts.
-2. Load the small set of V's friends who are in `read` mode (Redis SET `friends_read_mode:{V}` maintained on friendship changes, expected tiny).
-3. For each such friend C, fetch C's recent post IDs from Postgres `(author_id=C ORDER BY created_at DESC LIMIT k)` with privacy.
-4. Merge-sort by time, apply `CanView`, paginate.
-
-This is the Instagram/Twitter hybrid: pay write amplification for typical friend graphs; pay read merge for the rare huge degree.
-
-**Fan-out-on-read fallback for everyone** (phase 1): if Redis is empty, SQL:
+`posts_feed_idx` replaces `posts_author_created_idx`:
 
 ```sql
-SELECT p.* FROM posts p
-JOIN friendships f ON f.friend_id = p.author_id
-WHERE f.user_id = $viewer
-  AND p.deleted_at IS NULL
-  AND p.created_at < $cursor
-  AND (p.privacy = 'public' OR p.privacy = 'friends' OR p.author_id = $viewer)
-ORDER BY p.created_at DESC, p.id DESC
-LIMIT $limit
+CREATE INDEX posts_feed_idx
+    ON posts (author_id, created_at DESC, id DESC) INCLUDE (privacy)
+    WHERE deleted_at IS NULL;
 ```
 
-Plus viewer's own posts (already included if self-friend is stored — **do not** insert a self-friendship; `UNION` own posts). Still filter blocks.
+It has the same columns and order, so profile timelines can use it too. With `privacy` included, Postgres can choose the posts for a page from the index alone.
 
-Phase 1 may ship **only** this SQL (plus Redis cache of the page). Phase 2 adds write fan-out. Phase 3 adds hybrid read-mode.
+### Feed query
+
+For each author, take their newest `limit + 1` matching posts from the index. Keep the newest `limit + 1` overall, and only then load those rows.
+
+```sql
+SELECT p.*
+FROM (
+    SELECT c.id
+    FROM unnest(@author_ids::bigint[]) AS a (id)
+    CROSS JOIN LATERAL (
+        SELECT id, created_at
+        FROM posts
+        WHERE author_id = a.id
+          AND deleted_at IS NULL
+          AND (privacy IN ('public', 'friends') OR author_id = @viewer_id)
+          AND (created_at, id) < (@created_at, @id) -- left out on the first page
+        ORDER BY created_at DESC, id DESC
+        LIMIT @fetch_limit
+    ) AS c
+    ORDER BY c.created_at DESC, c.id DESC
+    LIMIT @fetch_limit
+) AS k
+JOIN posts AS p ON p.id = k.id
+ORDER BY p.created_at DESC, p.id DESC;
+```
+
+### Measured speed
+
+| Friends | Version 1 style of query | This query with the new index |
+| --- | --- | --- |
+| 200 | 88–118 ms | 2 ms |
+| 1,000 | 2.7–3.5 s | 8 ms |
+| 5,000 (the friend cap) | 11–12 s | 37 ms |
+
+These are repeat runs of the first page. The first run at 5,000 friends, before the data was cached, took 234 ms. Older pages took about the same time as the first page. "Version 1 style" selects every friend's posts and sorts them.
+
+The test used Postgres 16 in Docker on a laptop, with 2 million posts by 20,000 authors. It measures the main query only, not loading photos and authors or sending the response. The numbers show which design is faster; they do not predict production. Phase 3 repeats the measurement on the finished endpoint.
+
+### Redis
+
+| Key | Limit |
+| --- | --- |
+| `rate:feed:get:{userId}` | 120 per 15 min. Allows the request if Redis is down, like other reads |
+
+## Who can see a post in the feed
+
+| Post by | `public` | `friends` | `onlyMe` |
+| --- | --- | --- | --- |
+| The viewer | yes | yes | yes |
+| A friend | yes | yes | no |
+| Anyone else, including blocked users | no | no | no |
+
+These are the rules from [05](05-posts.md), limited to friends and the viewer. Blocking someone already ends the friendship. The friend list query also excludes blocked pairs in either direction, so a leftover friendship row could not show a hidden post.
 
 ## API endpoints
 
+The spec in `backend/api/openapi.yaml` lands first.
+
 | Method | Path | Auth | Purpose |
 | --- | --- | --- | --- |
-| `GET` | `/v1/feed` | user | Home timeline page |
+| `GET` | `/v1/feed` | user | One page of the feed |
 
-No write endpoints. This module implements the `Events` interface from [05](05-posts.md): `PostCreated`, `PostPrivacyChanged` and `PostDeleted`.
+The response is the existing `PostList`: `items` and `nextCursor`, which is null on the last page.
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `validation_error` | Bad `cursor` or `limit` |
+| 401 | `unauthenticated` | No valid session. A Redis failure is a 500, not a 401 |
+| 429 | `rate_limited` | With `Retry-After` |
+
+## Module boundaries
+
+`internal/feed` owns the endpoint, the rate limit and the choice of authors. It reads no tables. It defines two interfaces, wired in `cmd/api` ([ADR 0004](../decisions/0004-modular-monolith.md)):
+
+```go
+type Friends interface {
+    // At most 5,000 IDs, without blocked pairs.
+    FriendIDs(ctx context.Context, userID int64) ([]int64, error)
+}
+
+type Posts interface {
+    // Posts by authorIDs that viewerID may see, with authors and photos.
+    // The caller passes only the viewer and the viewer's friends.
+    ListForFeed(ctx context.Context, viewerID int64, authorIDs []int64, cursor string, limit int32) (post.Page, error)
+}
+```
+
+- `friend.Service` and `post.Service` implement them. `feed` may use the `post` module's exported types, but not its store.
+- `post` exports the function that turns a post into JSON, so a feed card and a permalink cannot drift apart.
+- The `Events` interface from 05 stays a no-op. Redis timelines would use it later.
 
 ## Frontend pages / components
 
+Dark theme tokens, text in `frontend/lib/copy.ts`, named exports.
+
 | Route or component | Responsibility |
 | --- | --- |
-| `/` (authenticated) | Composer + infinite list |
-| `FeedList` | Intersection Observer / "Load more", error retry |
-| Empty state | "Add friends to see posts" → `/friends` |
+| `/` signed in | `PostComposer`, then `FeedList` |
+| `/` signed out | The current welcome page |
+| `loadFeed` | Loads the first page on the Next.js server with the visitor's cookie. Never cached |
+| `FeedList` | Shows `PostItem`s and loads more. Handles the empty, error and end-of-feed states |
+
+- **Empty:** "No posts yet. Add friends to see their posts here.", with a link to `/friends`.
+- **First page fails:** the composer still works, and the feed area shows an error with a retry button.
+- **Loading more fails:** the loaded posts stay, with a retry button below them.
+- **Accessibility:** loading more never moves keyboard focus, and "Loading" and "You're all caught up" are announced to screen readers.
+- Posts are matched by ID, so one that was just created is not shown twice.
 
 ## Non-functional and scaling considerations
 
-- First page p95 **150 ms** with warm Redis; SQL fallback p95 **300 ms** at modest degree.
-- Write fan-out of 500 friends must finish **asynchronously** if it would exceed the 200 ms post-create budget: the author gets 201/200 immediately; workers push Redis. MVP: **in-process goroutine with bounded concurrency**, not Kafka. Kafka is the later replacement (overview).
-- 100M users: Redis timeline memory ≈ DAU × 1000 × ~40 bytes. Size it when we have DAU, not now.
-- Never `OFFSET`. Never `SELECT * FROM posts ORDER BY created_at` globally.
+- **Target:** first page 150 ms p95, from the [overview](../00-project-overview.md).
+- **Queries per page:** five, whatever the number of friends: friend IDs, posts, photos, and two for authors. [TD-02](../tech-debt.md) must be merged first, because without it a page takes two queries per author.
+- **Cost grows with the number of friends.** The 5,000-friend cap ([04](04-friends.md)) limits the worst case.
+- **Primary database:** the feed uses it, like every other read today. A replica can lag, which would break F-06-04.
+- **At 100M users** this query will not be enough. [ADR 0012](../decisions/0012-feed-reads-from-postgres.md#options-for-later) lists the options for scaling and when to use each. The API stays the same.
 
 ## Security and privacy
 
-- Always re-check `CanView` at read even if the ID is in Redis (privacy may have changed, block may have landed).
-- Feed is authenticated; do not offer a public global firehose.
-- Do not leak `only_me` posts of others via timing (skip, don't 403).
+- The feed is only for the signed-in user. There is no public feed and no way to request someone else's.
+- Posts left out of the feed are not mentioned in the response.
+- Logs may contain user ID, request ID and post counts, never post text or photo URLs.
+- Photo links behave as described in [ADR 0011](../decisions/0011-post-photo-access.md).
 
 ## Dependencies on other features
 
-- Requires: [05](05-posts.md), [04](04-friends.md).
-- Enables: 07 (engagement on cards), 08 (not required for feed).
+- Requires: [04](04-friends.md) and [05](05-posts.md), both Done, and [TD-02](../tech-debt.md).
+- Enables: like and comment counts on feed cards in [07](07-likes-and-comments.md).
 
 ## Implementation phases
 
-### Phase 1 — SQL chronological feed + Home UI + infinite scroll
+Each phase is **one PR**, merged in this order.
+
+### Phase 1 — API contract
 
 **Status:** Not started  
 
 Work:
 
-- `GET /v1/feed` SQL implementation, OpenAPI, Home route, infinite scroll, empty state. 05's `Events` stay no-op.
+- Add `GET /v1/feed` to `openapi.yaml` and regenerate the frontend types.
 
 Acceptance:
 
-- [ ] Friend's new post appears on Home after refresh/scroll from top.
-- [ ] Stranger's public post does **not** appear unless they are a friend (home is friends-only, including their public posts).
-- [ ] `onlyMe` of a friend does not appear.
-- [ ] Infinite scroll fetches the next cursor without duplicates.
+- [ ] The spec passes lint and the generated types are up to date.
+- [ ] The description says whose posts are included, and that a page can be shorter than `limit`.
 
-### Phase 2 — Fan-out-on-write to Redis ZSETs
+### Phase 2 — Feed index
 
 **Status:** Not started  
 
 Work:
 
-- `PostCreated` / `PostDeleted` / `PostPrivacyChanged` / unfriend repair; read path prefers ZSET then hydrates posts by ID; miss rebuilds from SQL.
+- Add a migration that creates `posts_feed_idx` and drops `posts_author_created_idx`. Create the index without blocking new posts.
 
 Acceptance:
 
-- [ ] After create, friend's next `GET /v1/feed` can be served from Redis (test with a spy or key assert).
-- [ ] Delete removes the member from affected timelines (best-effort + skip on hydrate).
-- [ ] Cap 1000 enforced.
+- [ ] The migration runs up and down against Postgres in CI.
+- [ ] Profile timelines use the new index.
 
-### Phase 3 — Fan-out-on-read for high-degree authors
+### Phase 3 — Feed backend
 
 **Status:** Not started  
 
 Work:
 
-- `fanout_mode`, skip write fan-out above threshold, merge at read, fixture test with a fake high-degree user (threshold injectable, e.g. 3 in tests).
+- Add `internal/feed`, `FriendIDs` in `friend` and `ListForFeed` in `post`.
 
 Acceptance:
 
-- [ ] Author over threshold: no `ZADD` to all friends (assert write count).
-- [ ] Viewer still sees that author's viewable posts in the merged page, correctly ordered.
+- [ ] Every cell of the visibility table is tested against Postgres.
+- [ ] A stranger's public post does not appear.
+- [ ] Delete, privacy change, unfriend and block apply to the next request.
+- [ ] Paging does not skip or repeat posts that share a timestamp.
+- [ ] A failed friendship lookup returns 500, and a missing session returns 401.
+- [ ] The number of queries per page is the same for 1 and 50 authors.
+- [ ] The PR reports the endpoint's response time with 200 and 5,000 friends.
+
+### Phase 4 — Home UI
+
+**Status:** Not started  
+
+Work:
+
+- Add `loadFeed` and `FeedList`, show the feed on Home, and remove the "View post" link.
+
+Acceptance:
+
+- [ ] A new post appears at the top without a reload.
+- [ ] Scrolling loads the next page without duplicates, and it also works by keyboard.
+- [ ] Empty, error, retry and end-of-feed states work.
+- [ ] Signed-out visitors see the welcome page.
+- [ ] Before and after screenshots are in the PR.
 
 ## Testing plan
 
-- Unit: merge of ZSET + celebrity SQL, cursor encoding, `CanView` on hydrate.
-- Handler: empty feed, pagination uniqueness, unauthenticated 401.
-- Frontend: scroll loads page 2; composer at top; empty state CTA.
+- Service: choice of authors, limits, cursors, failed lookups.
+- Handler: signed out, bad cursor and limit, rate limit, Redis failure.
+- Postgres: visibility table, order, paging, blocked pairs, query count.
+- Frontend: first page, loading more, retry, empty, end of feed, new post at the top.
+- Manual: two friends in two browsers. Post, change privacy, delete, unfriend and block, reloading Home each time.
+
+## Decisions
+
+The owner confirmed all six on 2026-12-26, choosing the recommended option each time.
+
+### Q1 — Where does the feed come from?
+
+**Status:** Decided — option A
+
+**Context:** Version 1 planned three steps: a database query, then a Redis timeline for every user, then special handling for people with 5,000 or more friends. Friendships are capped at 5,000, so the third step would have almost nobody to serve.
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **A. Postgres only, with written conditions for adding Redis (chosen)** | Fast enough at the friend cap in our test; privacy changes and blocks apply at once; least code | Every page load uses the primary database; Redis timelines remain later work |
+| B. Postgres, then Redis timelines in this feature | Less database work per page at high traffic | Each post is copied to every friend's timeline; needs background work, repair after unfriending and rebuilds after data loss, before we have the traffic |
+| C. All three steps from version 1 | Ready for accounts with huge audiences | The most code, for accounts the friend cap does not allow |
+
+[ADR 0012](../decisions/0012-feed-reads-from-postgres.md) records this, the conditions for changing it, and [when each alternative would make sense](../decisions/0012-feed-reads-from-postgres.md#options-for-later).
+
+### Q2 — How does the feed get posts from other modules?
+
+**Status:** Decided — option A
+
+**Context:** Version 1 joined `posts` and `friendships` in one query. ADR 0004 does not allow a module to read another module's tables.
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **A. A `feed` module that asks `friend` for IDs, then `post` for posts (chosen)** | Follows ADR 0004; Redis can be added later inside `feed` | One extra query; sends up to 5,000 IDs to Postgres |
+| B. One query across both tables | One query fewer | Breaks ADR 0004 and makes splitting modules harder |
+| C. Put the endpoint in `post` | One module fewer | `post` takes on feed rules, and the planned `internal/feed` is dropped |
+
+### Q3 — Whose posts appear?
+
+**Status:** Decided — option A
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **A. Friends and yourself (chosen)** | Matches the product goal; you can see that your post worked | Empty for people without friends |
+| B. Friends only | Only other people's posts | Your new post does not appear on Home |
+| C. Also public posts from other people | Never empty | Shows strangers' content before reporting tools exist ([09](09-safety-basics.md)) |
+
+### Q4 — How do people load more posts?
+
+**Status:** Decided — option A
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **A. Automatically near the end, with a "Load more" button as a fallback (chosen)** | Continuous scrolling, as the overview asks; the button serves keyboard users and retries | Slightly more to build and test |
+| B. "Load more" button only | Same as profiles; simplest | A click every 20 posts |
+
+Profiles keep their button.
+
+### Q5 — Where is the first page loaded?
+
+**Status:** Decided — option A
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **A. On the Next.js server (chosen)** | Posts are in the first response; follows [ADR 0002](../decisions/0002-nextjs-frontend.md); same approach as `/p/[id]` | `/` can no longer be a static page |
+| B. In the browser | `/` stays static; same approach as profile timelines | Posts appear later, after the page has loaded and checked the session |
+
+### Q6 — What happens when friends post while Home is open?
+
+**Status:** Decided — option A
+
+| Option | Pros | Cons |
+| --- | --- | --- |
+| **A. Nothing until the page is reloaded (chosen)** | Simple; no background requests | An open page becomes outdated |
+| B. Check every minute and show a "New posts" button | Feels current | Extra requests from every open tab, plus a new endpoint or parameter |
+
+Option B can be added later without changing the feed itself.
+
+## Confirmed details
+
+- Your own `onlyMe` posts appear in your feed, with the private icon.
+- The feed allows 120 requests per 15 minutes, separately from the limit for opening posts.
+- A new friend's older posts appear at their original dates, not at the top.
+- `posts_feed_idx` replaces the current index. It was about 23% larger in the test (95 MB instead of 77 MB).
 
 ## Open questions
 
-- **Include public posts from non-friends?** Default **no** (pure friends feed).
-- **Async fan-out in MVP:** Default **goroutine**; Kafka later.
-- **Threshold 5000:** injectable config `FEED_WRITE_FANOUT_MAX_FRIENDS`.
+None.

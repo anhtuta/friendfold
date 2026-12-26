@@ -54,7 +54,7 @@ Requests are **not** sharded copies. They are keyed from both ends with partial 
 ### What we are not deciding
 
 - Redis `friends:{userId}` SET as a cache. Postgres at cap 5 000 is enough for MVP list/count/`AreFriends`. A SET can be added later without a schema change.
-- Follow graphs, pages, or high-out-degree fan-out. Friendfold is **friends**, not follows. Feed hybrid fan-out stays in [06](../features/06-news-feed.md).
+- Follow graphs, pages, or high-out-degree fan-out. Friendfold is **friends**, not follows. How the feed scales is in [ADR 0012](0012-feed-reads-from-postgres.md).
 - Recreating friendship on unblock.
 
 ## Consequences

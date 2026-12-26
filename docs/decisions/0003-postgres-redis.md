@@ -18,7 +18,7 @@ We need a system of record for users, graphs, posts, and moderation, plus a low-
 | Sessions | Redis (required) |
 | Rate-limit counters | Redis (required) |
 | Like/comment/friend/unread counts | Redis cache, Postgres authoritative |
-| Home timelines | Redis lists/ZSETs, rebuilt from Postgres on miss |
+| Home timelines | Postgres, read on demand ([ADR 0012](0012-feed-reads-from-postgres.md)). Redis timelines only if traffic needs them |
 | Email one-time tokens | Postgres (hashed) + short Redis lock for single use is acceptable |
 
 Access: pgx pool + sqlc. Separate **read** and **write** pool config from day one even if both point at the same instance locally.

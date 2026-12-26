@@ -37,7 +37,7 @@ Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR 
 
 ## Decisions
 
-Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0012**.
+Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0013**.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -52,6 +52,7 @@ Architecture Decision Records. Write a new one when a choice is expensive to rev
 | [0009](decisions/0009-object-storage.md) | Object storage behind `ObjectStore` (fs / S3-compatible) | Accepted |
 | [0010](decisions/0010-symmetric-friendships-and-blocks.md) | Dual-row friendships and one-way blocks (mutual hide) | Accepted |
 | [0011](decisions/0011-post-photo-access.md) | Post photos use unguessable public URLs | Accepted |
+| [0012](decisions/0012-feed-reads-from-postgres.md) | The feed reads from Postgres until traffic needs Redis timelines | Accepted |
 
 ## Agent rules
 
