@@ -977,6 +977,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's notifications
+         * @description Cursor-paginated notifications for the signed-in user, latest activity
+         *     (`updatedAt`) first.
+         *
+         *     Notifications about someone who is in a block with the caller, in
+         *     either direction, or who no longer exists, are left out after the page
+         *     is read. A page can therefore hold fewer than `limit` notifications, or
+         *     none, while more remain: `nextCursor` is null only on the last page.
+         *
+         *     All likes on one post share one notification. A new like marks it
+         *     unread and moves it to the top, so it can appear again on a later
+         *     request: match items by `id`.
+         *
+         *     Default `limit` 20, maximum 50. Rate limited per user: 300 requests per
+         *     15 minutes, together with `GET /v1/notifications/unread-count`.
+         */
+        get: operations["listNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unread count
+         * @description How many of the caller's notifications are unread. Counting stops at
+         *     100, so 100 means "100 or more" and is shown as "99+". Shares its rate
+         *     limit with `GET /v1/notifications`.
+         */
+        get: operations["getUnreadNotificationCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/{id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one notification as read
+         * @description Marks one of the caller's notifications as read and returns the new
+         *     unread count. Repeating it changes nothing. A notification that is
+         *     missing or belongs to someone else is 404 `not_found`.
+         *
+         *     Rate limited per user: 120 requests per 15 minutes, together with
+         *     `POST /v1/notifications/read-all`. Origin must match `WEB_ORIGIN`.
+         */
+        post: operations["markNotificationRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark all notifications as read
+         * @description Marks every notification of the caller as read and returns the new
+         *     unread count. It is above 0 only if something new arrived meanwhile.
+         *     Shares its rate limit with `POST /v1/notifications/{id}/read`. Origin
+         *     must match `WEB_ORIGIN`.
+         */
+        post: operations["markAllNotificationsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/post-media": {
         parameters: {
             query?: never;
@@ -1351,6 +1454,46 @@ export interface components {
             /** @description Whether the viewer likes the post. */
             likedByMe: boolean;
         };
+        /** @enum {string} */
+        NotificationType: "friend_request" | "friend_accept" | "post_like" | "post_comment" | "comment_reply";
+        /** @description Never contains post or comment text. */
+        Notification: {
+            id: components["schemas"]["SnowflakeId"];
+            type: components["schemas"]["NotificationType"];
+            /**
+             * @description Who did it. For `post_like`, the latest person who liked the post
+             *     and can be shown, or null if none of the latest few can.
+             */
+            actor: components["schemas"]["FriendUser"] | null;
+            /**
+             * @description How many people the notification covers. For `post_like`, everyone
+             *     who likes the post except its author, including people hidden by a
+             *     block, as in `likeCount`. 1 for every other type.
+             */
+            actorCount: number;
+            /** @description The post it opens. Null for friend requests and acceptances. */
+            postId: components["schemas"]["SnowflakeId"] | null;
+            /** @description The new comment or reply. Null for other types. */
+            commentId: components["schemas"]["SnowflakeId"] | null;
+            /**
+             * Format: date-time
+             * @description Null while unread.
+             */
+            readAt: string | null;
+            /**
+             * Format: date-time
+             * @description Latest activity. Marking as read does not change it.
+             */
+            updatedAt: string;
+        };
+        NotificationList: {
+            items: components["schemas"]["Notification"][];
+            nextCursor: string | null;
+        };
+        UnreadCount: {
+            /** @description Unread notifications. Counting stops at 100, which means "100 or more". */
+            unreadCount: number;
+        };
         PostList: {
             items: components["schemas"]["Post"][];
             nextCursor: string | null;
@@ -1677,6 +1820,29 @@ export interface components {
             };
         };
         /**
+         * @description The notification is missing or belongs to someone else. Same body in
+         *     both cases (no existence leak).
+         */
+        NotificationNotFound: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["ErrorEnvelope"];
+            };
+        };
+        /** @description The caller's unread count */
+        UnreadCount: {
+            headers: {
+                "X-Request-Id": components["headers"]["RequestId"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["UnreadCount"];
+            };
+        };
+        /**
          * @description The photo does not exist, belongs to someone else, or is already
          *     attached to a post. Same body in every case.
          */
@@ -1716,6 +1882,11 @@ export interface components {
          * @example 193848201234567895
          */
         CommentIdPath: components["schemas"]["SnowflakeId"];
+        /**
+         * @description Decimal Snowflake notification id.
+         * @example 193848201234567897
+         */
+        NotificationIdPath: components["schemas"]["SnowflakeId"];
         /**
          * @description Decimal Snowflake photo id (the `mediaId`).
          * @example 193848201234567894
@@ -3018,6 +3189,87 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    listNotifications: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page's `nextCursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 50. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Notifications page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getUnreadNotificationCount: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["UnreadCount"];
+            401: components["responses"]["Unauthenticated"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    markNotificationRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /**
+                 * @description Decimal Snowflake notification id.
+                 * @example 193848201234567897
+                 */
+                id: components["parameters"]["NotificationIdPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["UnreadCount"];
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
+            404: components["responses"]["NotificationNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    markAllNotificationsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["UnreadCount"];
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["OriginMismatch"];
             429: components["responses"]["RateLimited"];
         };
     };

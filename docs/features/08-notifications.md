@@ -1,6 +1,6 @@
 # Feature 08: Notifications
 
-**Status:** Not started  
+**Status:** In progress (phase 1)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -258,7 +258,7 @@ Each phase is **one PR**, merged in this order. Notifications are usable after p
 
 ### Phase 1 — API contract
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -266,8 +266,8 @@ Work:
 
 Acceptance:
 
-- [ ] The spec passes lint, the generated types are up to date, and the frontend type check passes.
-- [ ] The descriptions explain short pages, `actorCount` and the limit of 100.
+- [x] The spec passes lint, the generated types are up to date, and the frontend type check passes.
+- [x] The descriptions explain short pages, `actorCount` and the limit of 100.
 
 ### Phase 2 — Outbox (backend)
 
