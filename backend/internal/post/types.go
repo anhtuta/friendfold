@@ -86,6 +86,13 @@ type Post struct {
 	EditedAt time.Time
 	// Photos are in display order. Empty for a text post.
 	Photos []Media
+	Likes  Likes
+}
+
+// Likes is a post's like count, and whether the viewer is one of them.
+type Likes struct {
+	Count int
+	ByMe  bool
 }
 
 // Media is one post_media row: a photo stored in two sizes. PostID is 0

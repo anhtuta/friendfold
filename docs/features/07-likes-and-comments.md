@@ -1,6 +1,6 @@
 # Feature 07: Likes and comments
 
-**Status:** In progress (phase 2)  
+**Status:** In progress (phase 3)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -246,7 +246,7 @@ Acceptance:
 
 ### Phase 2 — Likes: backend
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -254,10 +254,10 @@ Work:
 
 Acceptance:
 
-- [ ] The migration runs up and down against Postgres in CI.
-- [ ] Repeated and simultaneous likes by one user count once. Simultaneous likes by different users are all counted.
-- [ ] Liking a post the viewer cannot see returns the same 404 as a missing post, including for a blocked pair.
-- [ ] Feed, profile and permalink return the same counts, and the number of queries per page is the same for 1 and 50 posts.
+- [x] The migration runs up and down against Postgres in CI.
+- [x] Repeated and simultaneous likes by one user count once. Simultaneous likes by different users are all counted.
+- [x] Liking a post the viewer cannot see returns the same 404 as a missing post, including for a blocked pair.
+- [x] Feed, profile and permalink return the same counts, and the number of queries per page is the same for 1 and 50 posts.
 
 ### Phase 3 — Likes: UI
 

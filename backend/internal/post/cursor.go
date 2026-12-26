@@ -48,9 +48,9 @@ func ParseLimit(raw string) (int32, error) {
 	return int32(n), nil
 }
 
-// parseSnowflake maps anything that is not a positive decimal int64 to 404,
+// ParseID maps anything that is not a positive decimal int64 to 404,
 // so malformed ids look the same as missing ones.
-func parseSnowflake(raw string) (int64, error) {
+func ParseID(raw string) (int64, error) {
 	if raw == "" || len(raw) > 20 {
 		return 0, ErrNotFound
 	}
