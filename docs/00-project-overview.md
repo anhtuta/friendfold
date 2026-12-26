@@ -79,7 +79,7 @@ Measured at the Go API edge, cached where the plan says to cache, p95 over a 5-m
 
 Pagination is **cursor-based** everywhere. Default page size 20, max 50. No `OFFSET` on unbounded lists.
 
-Friend and unread notification counts are cached in Redis and reconciled from Postgres. Like and comment counts are read from Postgres, with a Redis cache only if measurements show a need ([07](features/07-likes-and-comments.md)).
+Friend counts are cached in Redis and reconciled from Postgres. The unread notification count is read from Postgres and stops at 100 ([08](features/08-notifications.md)). Like and comment counts are read from Postgres, with a Redis cache only if measurements show a need ([07](features/07-likes-and-comments.md)).
 
 ### Availability
 
