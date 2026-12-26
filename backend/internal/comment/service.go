@@ -505,7 +505,7 @@ func normalizeBody(raw string) (string, error) {
 	case errors.Is(err, plaintext.ErrControl):
 		return "", post.ValidationError{Msg: "body must not contain control characters"}
 	case errors.Is(err, plaintext.ErrTooLong):
-		return "", post.ValidationError{Msg: "body must be at most 2000 characters"}
+		return "", post.ValidationError{Msg: fmt.Sprintf("body must be at most %d characters", MaxBodyRunes)}
 	case err != nil:
 		return "", err
 	case s == "":

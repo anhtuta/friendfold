@@ -2,6 +2,7 @@ package post
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/plaintext"
@@ -14,7 +15,7 @@ func normalizeBody(raw string) (string, error) {
 	case errors.Is(err, plaintext.ErrControl):
 		return "", ValidationError{Msg: "body must not contain control characters"}
 	case errors.Is(err, plaintext.ErrTooLong):
-		return "", ValidationError{Msg: "body must be at most 5000 characters"}
+		return "", ValidationError{Msg: fmt.Sprintf("body must be at most %d characters", MaxBodyRunes)}
 	}
 	return s, err
 }
