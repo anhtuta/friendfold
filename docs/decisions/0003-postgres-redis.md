@@ -17,7 +17,8 @@ We need a system of record for users, graphs, posts, and moderation, plus a low-
 | Users, credentials, profiles, friendships, posts, comments, reports | Postgres |
 | Sessions | Redis (required) |
 | Rate-limit counters | Redis (required) |
-| Like/comment/friend/unread counts | Redis cache, Postgres authoritative |
+| Like and comment counts | Postgres ([07](../features/07-likes-and-comments.md)). Redis cache only if measurements show a need |
+| Friend and unread counts | Redis cache, Postgres authoritative |
 | Home timelines | Postgres, read on demand ([ADR 0012](0012-feed-reads-from-postgres.md)). Redis timelines only if traffic needs them |
 | Email one-time tokens | Postgres (hashed) + short Redis lock for single use is acceptable |
 
