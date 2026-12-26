@@ -19,14 +19,14 @@ type Pinger interface {
 	Ping(ctx context.Context) error
 }
 
-// ReadyDeps are the downstreams GET /v1/ready must reach.
+// ReadyDeps are the downstreams GET /v1/ready must reach. The read pool is left
+// out because nothing queries it yet; add it with the first query that does.
 type ReadyDeps struct {
 	Write Pinger
-	Read  Pinger
 	Redis Pinger
 }
 
-// Ready is GET /v1/ready: Postgres (write + read) and Redis reachability.
+// Ready is GET /v1/ready: write Postgres and Redis reachability.
 func Ready(logger *slog.Logger, deps ReadyDeps) http.HandlerFunc {
 	if logger == nil {
 		logger = slog.Default()
@@ -53,12 +53,6 @@ func pingAll(ctx context.Context, deps ReadyDeps) error {
 	}
 	if err := deps.Write.Ping(ctx); err != nil {
 		return fmt.Errorf("postgres write: %w", err)
-	}
-	if deps.Read == nil {
-		return fmt.Errorf("postgres read: not configured")
-	}
-	if err := deps.Read.Ping(ctx); err != nil {
-		return fmt.Errorf("postgres read: %w", err)
 	}
 	if deps.Redis == nil {
 		return fmt.Errorf("redis: not configured")

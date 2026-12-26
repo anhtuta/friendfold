@@ -33,8 +33,8 @@ export interface paths {
         };
         /**
          * Postgres and Redis reachability
-         * @description Returns 200 when the write Postgres pool, read Postgres pool, and Redis
-         *     all ping. Returns 503 otherwise. Does not check process-only liveness
+         * @description Returns 200 when the write Postgres pool and Redis both ping. Returns
+         *     503 otherwise. The read pool is not checked until a query uses it. Does not check process-only liveness
          *     details and does not report which dependency failed (public probe).
          *     Application errors still use `ErrorEnvelope`; this probe does not.
          */

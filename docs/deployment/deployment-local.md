@@ -99,7 +99,7 @@ Never edit a migration that already landed on `main`; add a new file.
 
 ## Backend (Go API)
 
-Module `github.com/anhtuta/friendfold/backend`. Process: `backend/cmd/api`. Health: `GET /v1/health` (no DB). Ready: `GET /v1/ready` (Postgres + Redis ping).
+Module `github.com/anhtuta/friendfold/backend`. Process: `backend/cmd/api`. Health: `GET /v1/health` (no DB). Ready: `GET /v1/ready` (write Postgres + Redis ping).
 
 ```bash
 make api            # CGO_ENABLED=0 go run ./cmd/api  (alias: make backend)
@@ -141,7 +141,7 @@ Names live in `.env.example`. Empty values fall back to these (see `backend/inte
 | Variable | Default | Used by |
 | --- | --- | --- |
 | `DATABASE_URL` | `postgres://friendfold:friendfold@127.0.0.1:5435/friendfold?sslmode=disable` | API, `make migrate` |
-| `DATABASE_READ_URL` | same as `DATABASE_URL` | API read pool |
+| `DATABASE_READ_URL` | same as `DATABASE_URL` | API read pool; no query uses it yet, so ready does not check it |
 | `REDIS_URL` | `redis://127.0.0.1:6377/0` | API |
 | `API_ADDR` | `:8080` | API listen |
 | `WEB_ORIGIN` | `http://localhost:3000` | API CORS allowlist; email links |
