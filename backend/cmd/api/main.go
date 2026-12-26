@@ -223,12 +223,7 @@ func run() int {
 		cfg.WebOrigin,
 	).Mount(mux)
 
-	// ReadHeaderTimeout bounds Slowloris-style header reads.
-	srv := &http.Server{
-		Addr:              cfg.APIAddr,
-		Handler:           mux,
-		ReadHeaderTimeout: 5 * time.Second,
-	}
+	srv := newServer(cfg.APIAddr, mux)
 
 	// Buffered so ListenAndServe can still send after Shutdown takes the
 	// signal path and run() is already leaving the select.

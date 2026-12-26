@@ -3,10 +3,13 @@ package httpx
 import (
 	"bytes"
 	"errors"
+	"io"
+	"log/slog"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 )
 
 func uploadRequest(t *testing.T, data []byte, fields ...string) *http.Request {
@@ -70,5 +73,79 @@ func TestReadUpload(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// slowBody sends its first half, pauses, then sends the rest.
+type slowBody struct {
+	first, rest io.Reader
+	pause       time.Duration
+	paused      bool
+}
+
+func (b *slowBody) Read(p []byte) (int, error) {
+	if n, err := b.first.Read(p); err == nil {
+		return n, nil
+	}
+	if !b.paused {
+		b.paused = true
+		time.Sleep(b.pause)
+	}
+	return b.rest.Read(p)
+}
+
+// Runs behind the real middleware, whose response wrappers must let the
+// deadline changes through.
+func TestReadUploadOutlivesServerTimeouts(t *testing.T) {
+	t.Parallel()
+	const limit = 1 << 10
+	readErrs := make(chan error, 1)
+	mux := http.NewServeMux()
+	mux.HandleFunc("/upload", func(w http.ResponseWriter, r *http.Request) {
+		_, err := ReadUpload(w, r, limit)
+		readErrs <- err
+		w.WriteHeader(http.StatusNoContent)
+	})
+	mux.HandleFunc("/other", func(_ http.ResponseWriter, r *http.Request) {
+		_, err := io.ReadAll(r.Body)
+		readErrs <- err
+	})
+	srv := httptest.NewUnstartedServer(AccessLog(slog.New(slog.NewTextHandler(io.Discard, nil)))(Recover(mux)))
+	srv.Config.ReadTimeout = 200 * time.Millisecond
+	srv.Config.WriteTimeout = 300 * time.Millisecond
+	srv.Start()
+	t.Cleanup(srv.Close)
+
+	send := func(path string) (*http.Response, error) {
+		form := uploadRequest(t, make([]byte, limit), "file")
+		raw, err := io.ReadAll(form.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		half := len(raw) / 2
+		req, err := http.NewRequest(http.MethodPost, srv.URL+path, &slowBody{
+			first: bytes.NewReader(raw[:half]), rest: bytes.NewReader(raw[half:]), pause: 600 * time.Millisecond,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Content-Type", form.Header.Get("Content-Type"))
+		return srv.Client().Do(req)
+	}
+
+	res, err := send("/upload")
+	if err != nil {
+		t.Fatalf("slow upload: %v", err)
+	}
+	_ = res.Body.Close()
+	if err := <-readErrs; err != nil || res.StatusCode != http.StatusNoContent {
+		t.Fatalf("slow upload = %d, read err %v", res.StatusCode, err)
+	}
+
+	if res, err := send("/other"); err == nil {
+		_ = res.Body.Close()
+	}
+	if err := <-readErrs; err == nil {
+		t.Fatal("a slow body on another route was not cut off")
 	}
 }
