@@ -6,10 +6,12 @@ type AvatarProps = {
   userId: string;
   displayName: string;
   src: string | null;
-  size: "sm" | "md" | "lg" | "xl";
+  size: "xs" | "sm" | "md" | "lg" | "xl";
 };
 
 const sizeClass = {
+  // In the header.
+  xs: "h-10 w-10 text-[15px]",
   sm: "h-10.5 w-10.5 text-base",
   md: "h-12 w-12 text-lg",
   lg: "h-20 w-20 text-3xl",

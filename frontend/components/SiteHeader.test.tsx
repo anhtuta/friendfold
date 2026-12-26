@@ -1,110 +1,205 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  accountMenuLabel,
+  authLoadingLabel,
   changePasswordLink,
   friendsNavLabel,
+  headerNotConnected,
+  homeNavLabel,
+  mainNavLabel,
   profileNavLabel,
+  retryLabel,
   settingsNavLabel,
   signInLabel,
+  signOutFailed,
   signOutLabel,
   signUpLabel,
 } from "@/lib/copy";
+import { minhAuth, signedOutAuth } from "@/lib/testAuth";
 
 import { AuthContext, type AuthState } from "./AuthProvider";
 import { SiteHeader } from "./SiteHeader";
 
-function renderHeader(state: Partial<AuthState> = {}) {
-  const logout = state.logout ?? (async () => {});
-  const value: AuthState = {
-    user: state.user ?? null,
-    profile: state.profile ?? null,
-    ready: state.ready ?? true,
-    connectionFailed: false,
-    profileFailed: false,
-    refresh: state.refresh ?? (async () => {}),
-    logout,
-  };
-  return { ...render(
-    <AuthContext.Provider value={value}>
+const nav = vi.hoisted(() => ({ pathname: "/" }));
+
+vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
+
+function renderHeader(state: AuthState) {
+  return render(
+    <AuthContext.Provider value={state}>
       <SiteHeader />
     </AuthContext.Provider>,
-  ), logout };
+  );
 }
 
+async function openMenu() {
+  const user = userEvent.setup();
+  const button = screen.getByRole("button", { name: accountMenuLabel });
+  await user.click(button);
+  const menu = screen.getByRole("navigation", { name: accountMenuLabel });
+  return { user, button, menu };
+}
+
+beforeEach(() => {
+  nav.pathname = "/";
+});
+
 describe("SiteHeader", () => {
-  it("links to sign-in and sign-up when anonymous", () => {
-    renderHeader();
-    expect(screen.getByRole("link", { name: signInLabel })).toHaveAttribute(
-      "href",
-      "/login",
-    );
-    expect(screen.getByRole("link", { name: signUpLabel })).toHaveAttribute(
-      "href",
-      "/signup",
-    );
-    expect(
-      screen.queryByRole("link", { name: changePasswordLink }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: friendsNavLabel }),
-    ).not.toBeInTheDocument();
+  it("links to sign-in and sign-up when signed out", () => {
+    renderHeader(signedOutAuth);
+    expect(screen.getByRole("link", { name: signInLabel })).toHaveAttribute("href", "/login");
+    expect(screen.getByRole("link", { name: signUpLabel })).toHaveAttribute("href", "/signup");
+    expect(screen.queryByRole("navigation", { name: mainNavLabel })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: accountMenuLabel })).not.toBeInTheDocument();
   });
 
-  it("signs out the current user", async () => {
+  it("says that the account is loading", () => {
+    renderHeader({ ...signedOutAuth, ready: false });
+    expect(screen.getByText(authLoadingLabel)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: signInLabel })).not.toBeInTheDocument();
+  });
+
+  it("offers a retry when there is no connection", async () => {
+    const refresh = vi.fn(async () => {});
+    renderHeader({ ...signedOutAuth, ready: false, connectionFailed: true, refresh });
+    expect(screen.getByText(headerNotConnected)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: retryLabel }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["/", homeNavLabel],
+    ["/friends", friendsNavLabel],
+    ["/u/minh", profileNavLabel],
+  ])("marks only the current page on %s", (pathname, label) => {
+    nav.pathname = pathname;
+    renderHeader(minhAuth);
+    const links = within(screen.getByRole("navigation", { name: mainNavLabel })).getAllByRole(
+      "link",
+    );
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/", "/friends", "/u/minh"]);
+    expect(
+      links.filter((link) => link.hasAttribute("aria-current")).map((link) => link.textContent),
+    ).toEqual([label]);
+  });
+
+  it("marks nothing on another person's profile", () => {
+    nav.pathname = "/u/lan";
+    renderHeader(minhAuth);
+    expect(screen.queryByRole("link", { current: "page" })).not.toBeInTheDocument();
+  });
+
+  it("leaves out Profile until the username is known", () => {
+    renderHeader({ ...minhAuth, profile: null, profileFailed: true });
+    expect(screen.getByRole("link", { name: friendsNavLabel })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: profileNavLabel })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: accountMenuLabel })).toBeInTheDocument();
+  });
+
+  it("only offers signing out to someone without a username", async () => {
     const logout = vi.fn(async () => {});
-    renderHeader({
-      user: {
-        id: "1",
-        email: "minh@example.com",
-        emailVerified: false,
-        displayName: "Minh",
-      },
-      logout,
-    });
-    const user = userEvent.setup();
-    expect(
-      screen.getByRole("link", { name: changePasswordLink }),
-    ).toHaveAttribute("href", "/change-password");
-    await user.click(screen.getByRole("button", { name: signOutLabel }));
+    const profile = minhAuth.profile && { ...minhAuth.profile, username: null };
+    renderHeader({ ...minhAuth, profile, logout });
+    expect(screen.queryByRole("navigation", { name: mainNavLabel })).not.toBeInTheDocument();
+    expect(screen.getByText(/Minh/)).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole("button", { name: signOutLabel }));
     expect(logout).toHaveBeenCalledTimes(1);
-    expect(
-      screen.queryByRole("link", { name: profileNavLabel }),
-    ).not.toBeInTheDocument();
   });
+});
 
-  it("links to the public profile when a username is set", () => {
-    renderHeader({
-      user: {
-        id: "1",
-        email: "minh@example.com",
-        emailVerified: true,
-        displayName: "Minh",
-      },
-      profile: {
-        id: "1",
-        username: "minh",
-        displayName: "Minh",
-        bio: "",
-        avatarUrl: null,
-        coverUrl: null,
-        email: "minh@example.com",
-        emailVerified: true,
-        usernameChangedAt: "2026-11-17T12:00:00Z",
-      },
-    });
-    expect(screen.getByRole("link", { name: profileNavLabel })).toHaveAttribute(
-      "href",
-      "/u/minh",
-    );
-    expect(screen.getByRole("link", { name: friendsNavLabel })).toHaveAttribute(
-      "href",
-      "/friends",
-    );
-    expect(screen.getByRole("link", { name: settingsNavLabel })).toHaveAttribute(
+describe("Account menu", () => {
+  it("opens and closes with its button", async () => {
+    renderHeader(minhAuth);
+    const { user, button, menu } = await openMenu();
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(button).toHaveAttribute("aria-controls", menu.id);
+    expect(within(menu).getByRole("link", { name: settingsNavLabel })).toHaveAttribute(
       "href",
       "/settings/profile",
     );
+    expect(within(menu).getByRole("link", { name: changePasswordLink })).toHaveAttribute(
+      "href",
+      "/change-password",
+    );
+    await user.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(menu).not.toBeInTheDocument();
+  });
+
+  it("works by keyboard, and Escape returns focus to the button", async () => {
+    renderHeader(minhAuth);
+    const user = userEvent.setup();
+    const button = screen.getByRole("button", { name: accountMenuLabel });
+    button.focus();
+    await user.keyboard("{Enter}");
+    await user.tab();
+    expect(screen.getByRole("link", { name: settingsNavLabel })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("link", { name: settingsNavLabel })).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it("closes after choosing a link", async () => {
+    renderHeader(minhAuth);
+    const { user, menu } = await openMenu();
+    const link = within(menu).getByRole("link", { name: settingsNavLabel });
+    // jsdom cannot navigate.
+    link.addEventListener("click", (e) => {
+      e.preventDefault();
+    });
+    await user.click(link);
+    expect(menu).not.toBeInTheDocument();
+  });
+
+  it("closes when the user clicks elsewhere or tabs past it", async () => {
+    renderHeader(minhAuth);
+    const { user, button, menu } = await openMenu();
+    await user.click(document.body);
+    expect(menu).not.toBeInTheDocument();
+
+    await user.click(button);
+    screen.getByRole("link", { name: settingsNavLabel }).focus();
+    await user.tab({ shift: true });
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    await user.tab({ shift: true });
+    expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("signs out once, however often it is pressed", async () => {
+    let finish = () => {};
+    const logout = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finish = resolve;
+        }),
+    );
+    renderHeader({ ...minhAuth, logout });
+    const { user, menu } = await openMenu();
+    const signOut = within(menu).getByRole("button", { name: signOutLabel });
+    await user.click(signOut);
+    await user.click(signOut);
+    expect(logout).toHaveBeenCalledTimes(1);
+    expect(signOut).toHaveAttribute("aria-disabled", "true");
+    finish();
+    await vi.waitFor(() => {
+      expect(menu).not.toBeInTheDocument();
+    });
+  });
+
+  it("says when signing out failed", async () => {
+    renderHeader({
+      ...minhAuth,
+      logout: async () => {
+        throw new Error("offline");
+      },
+    });
+    const { user, button, menu } = await openMenu();
+    await user.click(within(menu).getByRole("button", { name: signOutLabel }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(signOutFailed);
+    expect(menu).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
   });
 });

@@ -5,7 +5,7 @@ import { useState } from "react";
 import type { Post } from "@/lib/api/client";
 import { homeHeading } from "@/lib/copy";
 import type { FeedResult } from "@/lib/loadFeed";
-import { cardClass } from "@/lib/styles";
+import { cardClass, columnWidthClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { FeedList } from "./FeedList";
@@ -18,7 +18,7 @@ export function HomeFeed({ initial }: { initial: FeedResult }) {
   const checking = !connectionFailed && (!ready || (user !== null && !profile && !profileFailed));
 
   return (
-    <main className="mx-auto flex max-w-xl flex-col gap-4 px-6 py-10">
+    <main className={`${columnWidthClass} flex flex-col gap-4 py-10`}>
       <h1 className="sr-only">{homeHeading}</h1>
       {profile?.username ? (
         <PostComposer

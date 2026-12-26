@@ -1,6 +1,6 @@
 # Feature 13: Redesign, with dark and light themes
 
-**Status:** In progress (phase 3)  
+**Status:** In progress (phase 4)  
 **Owner:** —  
 **Plan version:** 1
 
@@ -199,7 +199,7 @@ Acceptance:
 
 ### Phase 4 — Header and account menu
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -208,8 +208,8 @@ Work:
 Acceptance:
 
 - [ ] The menu works by keyboard, touch and screen reader, and closes after choosing a link.
-- [ ] Loading, not connected, signed out, no username yet, and failed sign-out all work.
-- [ ] It fits at 320px width, with room for the bell from [08](08-notifications.md).
+- [x] Loading, not connected, signed out, no username yet, and failed sign-out all work.
+- [x] It fits at 320px width, with room for the bell from [08](08-notifications.md).
 
 ### Phase 5 — Welcome, account, error and status pages
 

@@ -12,7 +12,7 @@ import {
   loadMoreLabel,
   unblockLabel,
 } from "@/lib/copy";
-import { nameLinkClass, secondaryButtonClass } from "@/lib/styles";
+import { columnWidthClass, nameLinkClass, secondaryButtonClass } from "@/lib/styles";
 
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
@@ -77,14 +77,14 @@ export function BlocksPage() {
 
   if (!ready || !user) {
     return (
-      <main className="mx-auto max-w-xl px-6 py-16">
+      <main className={`${columnWidthClass} py-16`}>
         <AuthPending />
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-xl px-6 py-16">
+    <main className={`${columnWidthClass} py-16`}>
       <h1 className="text-2xl font-semibold text-foreground">{blocksHeading}</h1>
       {error ? (
         <Note kind="error" className="mt-4">{error}</Note>

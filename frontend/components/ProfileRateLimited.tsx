@@ -1,8 +1,9 @@
 import { profileRateLimitedBody, profileRateLimitedHeading } from "@/lib/copy";
+import { columnWidthClass } from "@/lib/styles";
 
 export function ProfileRateLimited() {
   return (
-    <main className="mx-auto max-w-xl px-6 py-16">
+    <main className={`${columnWidthClass} py-16`}>
       <h1 className="text-2xl font-semibold text-foreground">
         {profileRateLimitedHeading}
       </h1>
