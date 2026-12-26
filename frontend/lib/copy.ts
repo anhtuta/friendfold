@@ -367,3 +367,48 @@ export function likesCount(count: number): string {
 export function likeButtonName(count: number): string {
   return `${likeLabel}, ${likesCount(count)}`;
 }
+
+export const commentsHeading = "Comments";
+
+export const commentsEmpty = "No comments yet.";
+
+export const commentsLoadError = "Could not load comments.";
+
+export const commentsMoreError = "Could not load more comments.";
+
+export const commentLabel = "Write a comment";
+
+export const commentPlaceholder = "Write a comment…";
+
+export const commentSubmitLabel = "Comment";
+
+export const commentAddedStatus = "Comment added";
+
+export const commentDeletedLabel = "Comment deleted";
+
+export const commentGoneError = "This is no longer available.";
+
+export const signInToCommentLabel = "Sign in to comment";
+
+export const editCommentLabel = "Comment text";
+
+export const savingLabel = "Saving…";
+
+export const deleteCommentConfirm = "Delete this comment? This can't be undone.";
+
+export const keepCommentLabel = "Keep comment";
+
+export const repliesLabel = "Replies";
+
+export function commentOptionsLabel(displayName: string): string {
+  return `Options for ${displayName}'s comment`;
+}
+
+export function commentLengthLabel(length: number, max: number): string {
+  return `${length} of ${max} characters`;
+}
+
+/** The comment link's name for screen readers. */
+export function commentLinkName(count: number): string {
+  return `${commentSubmitLabel}, ${count === 1 ? "1 comment" : `${count} comments`}`;
+}

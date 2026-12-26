@@ -1,14 +1,16 @@
 import type { Post } from "@/lib/api/client";
 import { postNotFoundBody, postNotFoundHeading } from "@/lib/copy";
+import type { CommentsResult } from "@/lib/loadComments";
 
 import { PermalinkPost } from "./PermalinkPost";
 
 type PostPermalinkPageProps = {
   /** null when the post is missing, deleted, or hidden from this viewer. */
   post: Post | null;
+  comments: CommentsResult;
 };
 
-export function PostPermalinkPage({ post }: PostPermalinkPageProps) {
+export function PostPermalinkPage({ post, comments }: PostPermalinkPageProps) {
   if (post === null) {
     return (
       <main className="mx-auto max-w-xl px-6 py-16">
@@ -20,7 +22,7 @@ export function PostPermalinkPage({ post }: PostPermalinkPageProps) {
   return (
     <main className="mx-auto max-w-xl px-6 py-10">
       <h1 className="sr-only">{`Post by ${post.author.displayName}`}</h1>
-      <PermalinkPost post={post} />
+      <PermalinkPost post={post} comments={comments} />
     </main>
   );
 }

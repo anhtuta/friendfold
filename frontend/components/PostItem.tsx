@@ -13,6 +13,8 @@ import { PostMenu } from "./PostMenu";
 
 type PostItemProps = {
   post: Post;
+  /** The current count, where comments can change while the post is shown. */
+  commentCount?: number;
   onChanged?: (post: Post) => void;
   onDeleted?: (post: Post) => void;
 };
@@ -20,9 +22,10 @@ type PostItemProps = {
 type Mode = "view" | "edit" | "confirmDelete";
 
 /** A post card with edit and delete for its author. Others see the plain card. */
-export function PostItem({ post: initial, onChanged, onDeleted }: PostItemProps) {
+export function PostItem({ post: initial, commentCount, onChanged, onDeleted }: PostItemProps) {
   const { user } = useAuth();
-  const [post, setPost] = useState(initial);
+  const [saved, setPost] = useState(initial);
+  const post = commentCount === undefined ? saved : { ...saved, commentCount };
   const [mode, setMode] = useState<Mode>("view");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,10 +66,10 @@ export function PostItem({ post: initial, onChanged, onDeleted }: PostItemProps)
         onCancel={() => {
           setMode("view");
         }}
-        onSaved={(saved) => {
-          setPost(saved);
+        onSaved={(edited) => {
+          setPost(edited);
           setMode("view");
-          onChanged?.(saved);
+          onChanged?.(edited);
         }}
       />
     );

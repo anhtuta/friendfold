@@ -11,7 +11,7 @@ type Visitor = {
   forwardedFor: string | null;
 };
 
-const idPattern = /^[0-9]{1,20}$/;
+export const postIdPattern = /^[0-9]{1,20}$/;
 
 /**
  * Loads one post from the Next.js server for a visitor. The visitor's session
@@ -23,7 +23,7 @@ export async function loadPost(
   visitor: Visitor,
   fetchImpl: typeof fetch = fetch,
 ): Promise<PostResult> {
-  if (!idPattern.test(id)) {
+  if (!postIdPattern.test(id)) {
     return { kind: "notFound" };
   }
   const headers = new Headers({ Accept: "application/json" });
