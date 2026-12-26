@@ -1,6 +1,6 @@
 # Feature 07: Likes and comments
 
-**Status:** In progress (phase 4)  
+**Status:** In progress (phase 5)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -159,7 +159,7 @@ The spec in `backend/api/openapi.yaml` lands before each backend phase.
 | `deleted` | true for a placeholder |
 | `author`, `body` | null for a placeholder |
 | `editedAt` | null if never edited, and for a placeholder |
-| `replies` | `items` and `nextCursor`, as in a replies page. null on a reply |
+| `replies` | `items` and `nextCursor`, as in a replies page. null on a reply, and in the response to an edit |
 
 | Status | Code | When |
 | --- | --- | --- |
@@ -276,7 +276,7 @@ Acceptance:
 
 ### Phase 4 — Comments: API contract
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -284,8 +284,8 @@ Work:
 
 Acceptance:
 
-- [ ] The spec passes lint, the generated types are up to date, and the frontend type check passes.
-- [ ] The descriptions explain placeholders, short pages, and that `commentCount` can be higher than the visible number.
+- [x] The spec passes lint, the generated types are up to date, and the frontend type check passes.
+- [x] The descriptions explain placeholders, short pages, and that `commentCount` can be higher than the visible number.
 
 ### Phase 5 — Shared text rules
 
