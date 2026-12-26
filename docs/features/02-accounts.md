@@ -329,6 +329,7 @@ Acceptance:
 
 - [ ] Deleted user cannot log in.
 - [ ] Email can be registered again.
+- [ ] Notifications about the deleted user are removed, if [08](08-notifications.md) is in place.
 - [ ] Spec and privacy policy text mention the 30-day restoration window **or** immediate deletion — **default: immediate soft-delete, hard-delete job later**.
 
 ## Testing plan

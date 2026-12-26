@@ -301,6 +301,7 @@ Acceptance:
 - [ ] A reply to the post author's own comment creates one notification.
 - [ ] A parent comment's author who can no longer see the post is not notified.
 - [ ] 50 simultaneous likes on one post create one notification.
+- [ ] A like from another person marks an existing notification unread and moves it to the top.
 - [ ] Every action saves its event in the same transaction, and a repeated like saves none.
 - [ ] If the API stops right after an action, its notification appears after a restart.
 - [ ] An event whose cause is already gone creates nothing.
@@ -349,6 +350,7 @@ Acceptance:
 
 - [ ] Every type shows the right text and opens the right page.
 - [ ] Opening one, and "Mark all as read", update the badge at once. A failure puts it back.
+- [ ] Signed-out visitors, and users without a username, see no bell.
 - [ ] Loading, empty, error and "99+" states work, also by keyboard and on a phone-sized screen.
 - [ ] Before and after screenshots are in the PR, and the design canvas is updated.
 
@@ -492,7 +494,7 @@ The owner confirmed all eleven on 2026-12-26, choosing the recommended option ea
 | **A. No (chosen)** | Follows the post's privacy; no dead links | One more visibility check per reply |
 | B. Yes | Simplest | Reveals activity on a hidden post, and opens "not found" |
 
-Notifications created before they lost access stay in the list and open "not found".
+Notifications created before they lost access, for example by unfriending, stay in the list and open "not found". Blocking is different: it removes them (Q8).
 
 ### Q8 — What happens to notifications when one person blocks another?
 

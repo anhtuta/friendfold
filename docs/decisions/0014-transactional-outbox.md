@@ -15,7 +15,7 @@ A like, comment or friend request must lead to a notification ([08](../features/
 - A module saves an **event in the same transaction** as the change it describes. Either both are saved or neither is.
 - All events, whatever their type, go into one table, `outbox_events`, owned by `internal/platform`. Modules write to it through a small platform function, never with their own SQL.
 - A **worker** in the API process picks up events every second and passes each one to the module that handles it.
-- One event is handled at a time across all replicas. The worker handles it, and deletes it, in one transaction that first takes a Postgres advisory lock. A crash therefore neither loses an event nor handles it twice.
+- One event is handled at a time across all replicas. The worker handles it, and deletes it, in one transaction that first takes a Postgres advisory lock. All workers share this one lock; it is not one lock per event. A crash therefore neither loses an event nor handles it twice.
 - A failed event stays in the table and is tried again with increasing delays, up to one hour. It is never dropped. Every failure is logged.
 - A retried event can run after newer ones, so handlers **check the current state** instead of trusting the event. For example, a like that has been removed since then creates nothing.
 - Events hold a type and IDs, never names or text.
