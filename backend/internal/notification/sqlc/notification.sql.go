@@ -11,6 +11,27 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const countUnread = `-- name: CountUnread :one
+SELECT count(*) FROM (
+    SELECT 1 FROM notifications
+    WHERE recipient_id = $1 AND read_at IS NULL
+    LIMIT $2
+) AS unread
+`
+
+type CountUnreadParams struct {
+	RecipientID int64
+	MaxCount    int32
+}
+
+// Stops counting at max_count.
+func (q *Queries) CountUnread(ctx context.Context, arg CountUnreadParams) (int64, error) {
+	row := q.db.QueryRow(ctx, countUnread, arg.RecipientID, arg.MaxCount)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
 const insertNotification = `-- name: InsertNotification :exec
 INSERT INTO notifications (id, recipient_id, type, actor_id, post_id, comment_id, created_at, updated_at)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $7)
@@ -37,6 +58,129 @@ func (q *Queries) InsertNotification(ctx context.Context, arg InsertNotification
 		arg.At,
 	)
 	return err
+}
+
+const listNotifications = `-- name: ListNotifications :many
+SELECT id, recipient_id, type, actor_id, post_id, comment_id, read_at, created_at, updated_at FROM notifications
+WHERE recipient_id = $1
+ORDER BY updated_at DESC, id DESC
+LIMIT $2
+`
+
+type ListNotificationsParams struct {
+	RecipientID int64
+	FetchLimit  int32
+}
+
+func (q *Queries) ListNotifications(ctx context.Context, arg ListNotificationsParams) ([]Notification, error) {
+	rows, err := q.db.Query(ctx, listNotifications, arg.RecipientID, arg.FetchLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Notification{}
+	for rows.Next() {
+		var i Notification
+		if err := rows.Scan(
+			&i.ID,
+			&i.RecipientID,
+			&i.Type,
+			&i.ActorID,
+			&i.PostID,
+			&i.CommentID,
+			&i.ReadAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listNotificationsAfter = `-- name: ListNotificationsAfter :many
+SELECT id, recipient_id, type, actor_id, post_id, comment_id, read_at, created_at, updated_at FROM notifications
+WHERE recipient_id = $1
+  AND (updated_at, id) < ($2::timestamptz, $3::bigint)
+ORDER BY updated_at DESC, id DESC
+LIMIT $4
+`
+
+type ListNotificationsAfterParams struct {
+	RecipientID int64
+	UpdatedAt   pgtype.Timestamptz
+	ID          int64
+	FetchLimit  int32
+}
+
+func (q *Queries) ListNotificationsAfter(ctx context.Context, arg ListNotificationsAfterParams) ([]Notification, error) {
+	rows, err := q.db.Query(ctx, listNotificationsAfter,
+		arg.RecipientID,
+		arg.UpdatedAt,
+		arg.ID,
+		arg.FetchLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Notification{}
+	for rows.Next() {
+		var i Notification
+		if err := rows.Scan(
+			&i.ID,
+			&i.RecipientID,
+			&i.Type,
+			&i.ActorID,
+			&i.PostID,
+			&i.CommentID,
+			&i.ReadAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const markAllRead = `-- name: MarkAllRead :exec
+UPDATE notifications
+SET read_at = now()
+WHERE recipient_id = $1 AND read_at IS NULL
+`
+
+func (q *Queries) MarkAllRead(ctx context.Context, recipientID int64) error {
+	_, err := q.db.Exec(ctx, markAllRead, recipientID)
+	return err
+}
+
+const markRead = `-- name: MarkRead :execrows
+UPDATE notifications
+SET read_at = COALESCE(read_at, now())
+WHERE id = $1 AND recipient_id = $2
+`
+
+type MarkReadParams struct {
+	ID          int64
+	RecipientID int64
+}
+
+// Keeps the time it was first read. 0 rows: it is missing or someone else's.
+func (q *Queries) MarkRead(ctx context.Context, arg MarkReadParams) (int64, error) {
+	result, err := q.db.Exec(ctx, markRead, arg.ID, arg.RecipientID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const removeBetween = `-- name: RemoveBetween :exec

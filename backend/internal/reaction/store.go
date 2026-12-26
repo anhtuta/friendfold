@@ -104,3 +104,25 @@ func (s *Store) LikesForPosts(ctx context.Context, viewerID int64, postIDs []int
 	}
 	return out, nil
 }
+
+// Likers is who likes a post, without its author.
+type Likers struct {
+	// Latest are the last few people who liked it, newest first.
+	Latest []int64
+	// Count is everyone who likes it.
+	Count int
+}
+
+// LatestLikers makes one query for posts that are all by authorID, and names at
+// most perPost people for each. Posts that never had a like are left out.
+func (s *Store) LatestLikers(ctx context.Context, authorID int64, postIDs []int64, perPost int32) (map[int64]Likers, error) {
+	rows, err := s.q.LatestLikers(ctx, sqlc.LatestLikersParams{AuthorID: authorID, PostIds: postIDs, PerPost: perPost})
+	if err != nil {
+		return nil, fmt.Errorf("latest likers: %w", err)
+	}
+	out := make(map[int64]Likers, len(rows))
+	for _, row := range rows {
+		out[row.PostID] = Likers{Latest: row.Latest, Count: int(row.Others)}
+	}
+	return out, nil
+}

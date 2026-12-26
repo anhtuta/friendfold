@@ -267,9 +267,23 @@ func run() int {
 		cfg.MediaPublicBaseURL,
 	).Mount(mux)
 
+	// Notifications ask the other modules whether an event still holds, and whom
+	// to name, so this module does not SELECT their tables.
+	notifications := notification.NewService(notification.Deps{
+		Store:    notification.NewStore(pools.Write),
+		Posts:    postSvc,
+		Friends:  friendSvc,
+		Likes:    reactionStore,
+		Comments: commentStore,
+		People:   postPeople{people: people},
+		IDs:      gen,
+		Limiter:  limiter,
+		Logger:   logger,
+	})
+	notification.NewHandler(notifications, sessStore, cfg.WebOrigin).Mount(mux)
+
 	// Handles events that modules save together with their changes (ADR 0014).
 	// It starts after every module exists, because handlers call them.
-	notifications := notification.NewService(postSvc, friendSvc, reactionStore, commentStore, gen)
 	events := outbox.NewWorker(pools.Write, notifications.Handlers(), logger)
 	events.Start(context.Background())
 

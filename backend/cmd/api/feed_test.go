@@ -74,8 +74,12 @@ func newFeedFixture(t *testing.T) *feedFixture {
 	likes := reaction.NewStore(txDB, events)
 	comments := comment.NewStore(txDB, events)
 	f.post.WithLikes(likes).WithComments(comments)
-	f.notify = notification.NewService(f.post, f.friend, likes, comments, &f.ids)
+	f.notify = notification.NewService(notification.Deps{
+		Store: notification.NewStore(db), Posts: f.post, Friends: f.friend, Likes: likes, Comments: comments,
+		People: postPeople{people: people}, IDs: &f.ids,
+	})
 	r := chi.NewRouter()
+	notification.NewHandler(f.notify, f.sess, testOrigin).Mount(r)
 	friend.NewHandler(f.friend, f.sess, testOrigin).Mount(r)
 	post.NewHandler(f.post, f.sess, testOrigin).Mount(r)
 	reaction.NewHandler(reaction.NewService(likes, f.post, postPeople{people: people}, nil, nil), f.sess, testOrigin).Mount(r)

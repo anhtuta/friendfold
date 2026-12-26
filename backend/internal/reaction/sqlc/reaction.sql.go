@@ -77,6 +77,57 @@ func (q *Queries) HasLikeByOthers(ctx context.Context, arg HasLikeByOthersParams
 	return exists, err
 }
 
+const latestLikers = `-- name: LatestLikers :many
+SELECT
+    c.post_id,
+    (c.like_count - (
+        SELECT count(*) FROM reactions AS own
+        WHERE own.post_id = c.post_id AND own.user_id = $1
+    ))::int AS others,
+    ARRAY(
+        SELECT r.user_id FROM reactions AS r
+        WHERE r.post_id = c.post_id AND r.user_id <> $1
+        ORDER BY r.created_at DESC, r.user_id
+        LIMIT $2
+    )::bigint[] AS latest
+FROM reaction_counts AS c
+WHERE c.post_id = ANY($3::bigint[])
+`
+
+type LatestLikersParams struct {
+	AuthorID int64
+	PerPost  int32
+	PostIds  []int64
+}
+
+type LatestLikersRow struct {
+	PostID int64
+	Others int32
+	Latest []int64
+}
+
+// For each post: the latest per_post people who like it, newest first, and how
+// many like it, both without author_id. Posts that never had a like have no row.
+func (q *Queries) LatestLikers(ctx context.Context, arg LatestLikersParams) ([]LatestLikersRow, error) {
+	rows, err := q.db.Query(ctx, latestLikers, arg.AuthorID, arg.PerPost, arg.PostIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LatestLikersRow{}
+	for rows.Next() {
+		var i LatestLikersRow
+		if err := rows.Scan(&i.PostID, &i.Others, &i.Latest); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const likesForPosts = `-- name: LikesForPosts :many
 SELECT
     c.post_id,
