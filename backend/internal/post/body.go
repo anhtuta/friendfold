@@ -1,29 +1,22 @@
 package post
 
 import (
+	"errors"
 	"strings"
-	"unicode"
-	"unicode/utf8"
+
+	"github.com/anhtuta/friendfold/backend/internal/platform/plaintext"
 )
 
-// normalizeBody stores CRLF and lone CR as LF, trims, and rejects control
-// characters other than line breaks and tabs.
+// normalizeBody applies the shared text rules with a post's length limit.
 func normalizeBody(raw string) (string, error) {
-	s := strings.ReplaceAll(raw, "\r\n", "\n")
-	s = strings.ReplaceAll(s, "\r", "\n")
-	s = strings.TrimSpace(s)
-	for _, r := range s {
-		if r == '\n' || r == '\t' {
-			continue
-		}
-		if unicode.IsControl(r) {
-			return "", ValidationError{Msg: "body must not contain control characters"}
-		}
-	}
-	if utf8.RuneCountInString(s) > MaxBodyRunes {
+	s, err := plaintext.Normalize(raw, MaxBodyRunes)
+	switch {
+	case errors.Is(err, plaintext.ErrControl):
+		return "", ValidationError{Msg: "body must not contain control characters"}
+	case errors.Is(err, plaintext.ErrTooLong):
 		return "", ValidationError{Msg: "body must be at most 5000 characters"}
 	}
-	return s, nil
+	return s, err
 }
 
 // parsePrivacy maps the API spelling to the stored value.

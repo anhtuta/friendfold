@@ -1,6 +1,6 @@
 # Feature 07: Likes and comments
 
-**Status:** In progress (phase 5)  
+**Status:** In progress (phase 6)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -289,7 +289,7 @@ Acceptance:
 
 ### Phase 5 — Shared text rules
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -297,7 +297,7 @@ Work:
 
 Acceptance:
 
-- [ ] Posts behave exactly as before, and the existing post tests pass unchanged.
+- [x] Posts behave exactly as before, and the existing post tests pass unchanged.
 
 ### Phase 6 — Comments: writing (backend)
 
