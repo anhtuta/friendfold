@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
-  blocksSettingsLink,
+  blocksHeading,
   settingsProfileHeading,
   settingsProfileSaved,
   settingsProfileSubmit,
@@ -61,7 +61,7 @@ describe("SettingsProfileForm", () => {
       screen.getByRole("heading", { level: 1, name: settingsProfileHeading }),
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: settingsProfileSubmit })).toBeEnabled();
-    expect(screen.getByRole("link", { name: blocksSettingsLink })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: blocksHeading })).toHaveAttribute(
       "href",
       "/settings/blocks",
     );

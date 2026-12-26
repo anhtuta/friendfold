@@ -14,11 +14,18 @@ import {
   newPasswordLabel,
   passwordMismatch,
 } from "@/lib/copy";
-import { fieldClass, labelClass, submitButtonClass } from "@/lib/styles";
+import {
+  columnWidthClass,
+  fieldClass,
+  formCardClass,
+  labelClass,
+  submitButtonClass,
+} from "@/lib/styles";
 
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
 import { Note } from "./Note";
+import { SettingsLayout } from "./SettingsLayout";
 
 export function ChangePasswordForm() {
   const router = useRouter();
@@ -67,21 +74,20 @@ export function ChangePasswordForm() {
 
   if (!ready || !user) {
     return (
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 px-6 py-16">
+      <main className={`${columnWidthClass} flex grow flex-col justify-center py-16`}>
         <AuthPending />
       </main>
     );
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-        {changePasswordHeading}
-      </h1>
+    <SettingsLayout current="/change-password" heading={changePasswordHeading}>
       {done ? (
-        <Note kind="success">{changePasswordSuccess}</Note>
+        <div className={formCardClass}>
+          <Note kind="success">{changePasswordSuccess}</Note>
+        </div>
       ) : (
-        <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+        <form onSubmit={onSubmit} className={formCardClass} noValidate>
           {error ? (
             <Note kind="error">{error}</Note>
           ) : null}
@@ -131,12 +137,12 @@ export function ChangePasswordForm() {
           <button
             type="submit"
             disabled={pending}
-            className={`${submitButtonClass} mt-1`}
+            className={`${submitButtonClass} self-start`}
           >
             {changePasswordSubmit}
           </button>
         </form>
       )}
-    </main>
+    </SettingsLayout>
   );
 }

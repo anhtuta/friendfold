@@ -1,13 +1,11 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { patchMyProfile, type MeProfile } from "@/lib/api/client";
 import {
   bioLabel,
-  blocksSettingsLink,
   displayNameLabel,
   genericAuthError,
   profileLoadFailed,
@@ -19,9 +17,10 @@ import {
   usernameLabel,
 } from "@/lib/copy";
 import {
+  columnWidthClass,
   fieldClass,
+  formCardClass,
   labelClass,
-  linkClass,
   lockedFieldClass,
   submitButtonClass,
 } from "@/lib/styles";
@@ -32,6 +31,7 @@ import { useAuth } from "./AuthProvider";
 import { LoadError } from "./LoadError";
 import { Note } from "./Note";
 import { ProfilePhotos } from "./ProfilePhotos";
+import { SettingsLayout } from "./SettingsLayout";
 
 export function SettingsProfileForm() {
   const router = useRouter();
@@ -43,14 +43,20 @@ export function SettingsProfileForm() {
     }
   }, [ready, user, router]);
 
+  if (user && !profile && profileFailed) {
+    return (
+      <SettingsLayout current="/settings/profile" heading={settingsProfileHeading}>
+        <div className={formCardClass}>
+          <LoadError message={profileLoadFailed} />
+        </div>
+      </SettingsLayout>
+    );
+  }
+
   if (!ready || !user || !profile) {
     return (
-      <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 px-6 py-16">
-        {user && profileFailed ? (
-          <LoadError message={profileLoadFailed} />
-        ) : (
-          <AuthPending />
-        )}
+      <main className={`${columnWidthClass} flex grow flex-col justify-center py-16`}>
+        <AuthPending />
       </main>
     );
   }
@@ -102,23 +108,15 @@ function SettingsProfileFields({
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-        {settingsProfileHeading}
-      </h1>
-      <p>
-        <Link href="/settings/blocks" className={`${linkClass} text-sm`}>
-          {blocksSettingsLink}
-        </Link>
-      </p>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <SettingsLayout current="/settings/profile" heading={settingsProfileHeading}>
+      <ProfilePhotos profile={profile} refresh={refresh} />
+      <form onSubmit={onSubmit} className={formCardClass} noValidate>
         {error ? (
           <Note kind="error">{error}</Note>
         ) : null}
         {saved ? (
           <Note kind="success">{settingsProfileSaved}</Note>
         ) : null}
-        <ProfilePhotos profile={profile} refresh={refresh} />
         <label className={labelClass}>
           {displayNameLabel}
           <input
@@ -157,17 +155,17 @@ function SettingsProfileFields({
             onChange={(e) => setUsername(e.target.value)}
           />
         </label>
-        <p className="text-sm text-subtle">
+        <p className="-mt-3 text-sm text-subtle">
           {usernameLocked ? usernameCooldownMessage : usernameHint}
         </p>
         <button
           type="submit"
           disabled={pending}
-          className={`${submitButtonClass} mt-1`}
+          className={`${submitButtonClass} self-start`}
         >
           {settingsProfileSubmit}
         </button>
       </form>
-    </main>
+    </SettingsLayout>
   );
 }
