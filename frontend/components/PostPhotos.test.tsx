@@ -10,6 +10,7 @@ import {
   previousPhotoLabel,
 } from "@/lib/copy";
 import { makePhoto, makePost } from "@/lib/testPosts";
+import { renderAs } from "@/lib/testRender";
 
 import { PostCard } from "./PostCard";
 import { PostPhotos } from "./PostPhotos";
@@ -75,17 +76,17 @@ describe("PostPhotos", () => {
 
 describe("PostCard photos", () => {
   it("uses the post text as alternative text", () => {
-    render(<PostCard post={makePost({ body: "Lake at dawn", photos: [makePhoto("1")] })} />);
+    renderAs(<PostCard post={makePost({ body: "Lake at dawn", photos: [makePhoto("1")] })} />);
     expect(screen.getByAltText("Lake at dawn")).toBeInTheDocument();
   });
 
   it("names the author when the post has no text", () => {
-    render(<PostCard post={makePost({ body: "", photos: [makePhoto("1")] })} />);
+    renderAs(<PostCard post={makePost({ body: "", photos: [makePhoto("1")] })} />);
     expect(screen.getByAltText("Photo by Minh")).toBeInTheDocument();
   });
 
   it("shows no grid for a text post", () => {
-    render(<PostCard post={makePost()} />);
+    renderAs(<PostCard post={makePost()} />);
     expect(screen.queryByRole("button", { name: /open photo/i })).toBeNull();
   });
 });

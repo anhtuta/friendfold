@@ -5,6 +5,7 @@ import type { Post } from "@/lib/api/client";
 import { photoByAlt, postEditedLabel } from "@/lib/copy";
 
 import { Avatar } from "./Avatar";
+import { LikeButton } from "./LikeButton";
 import { PostPhotos } from "./PostPhotos";
 import { PostTime } from "./PostTime";
 import { PrivacyIcon } from "./PrivacyIcon";
@@ -62,6 +63,9 @@ export function PostCard({ post, menu, children }: PostCardProps) {
         photos={post.photos}
         alt={post.body.trim() !== "" ? post.body : photoByAlt(author.displayName)}
       />
+      <footer className="-mx-2 -mb-2 mt-3 flex flex-wrap items-center gap-x-4 px-2 [&>button]:-ml-2">
+        <LikeButton post={post} />
+      </footer>
     </article>
   );
 }

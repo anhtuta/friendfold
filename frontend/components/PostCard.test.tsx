@@ -1,14 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { postEditedLabel } from "@/lib/copy";
 import { makePost } from "@/lib/testPosts";
+import { renderAs } from "@/lib/testRender";
 
 import { PostCard } from "./PostCard";
 
 describe("PostCard", () => {
   it("shows the author, time, privacy and text", () => {
-    render(<PostCard post={makePost()} />);
+    renderAs(<PostCard post={makePost()} />);
     expect(screen.getByRole("link", { name: "Minh" })).toHaveAttribute("href", "/u/minh");
     const time = screen.getByText((_, el) => el?.tagName === "TIME");
     expect(time).toHaveAttribute("dateTime", "2026-12-13T08:00:00Z");
@@ -23,20 +24,20 @@ describe("PostCard", () => {
       ["public", "Public"],
       ["onlyMe", "Only me"],
     ] as const) {
-      const { unmount } = render(<PostCard post={makePost({ privacy })} />);
+      const { unmount } = renderAs(<PostCard post={makePost({ privacy })} />);
       expect(screen.getByRole("img", { name })).toBeInTheDocument();
       unmount();
     }
   });
 
   it("marks an edited post", () => {
-    render(<PostCard post={makePost({ editedAt: "2026-12-13T08:05:00Z" })} />);
+    renderAs(<PostCard post={makePost({ editedAt: "2026-12-13T08:05:00Z" })} />);
     expect(screen.getByText(postEditedLabel)).toBeInTheDocument();
   });
 
   it("keeps line breaks and shows markup as plain text", () => {
     const body = "line one\nline two <b>not bold</b>";
-    const { container } = render(<PostCard post={makePost({ body })} />);
+    const { container } = renderAs(<PostCard post={makePost({ body })} />);
     const text = screen.getByText(/line one/);
     expect(text.textContent).toBe(body);
     expect(text).toHaveClass("whitespace-pre-wrap");
