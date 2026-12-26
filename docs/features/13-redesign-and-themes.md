@@ -1,6 +1,6 @@
 # Feature 13: Redesign, with dark and light themes
 
-**Status:** In progress (phase 9)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 1
 
@@ -116,6 +116,7 @@ No changes. The Home side column uses `GET /v1/friends`, which already returns `
 | `HomeSide` (new) | Your profile card, and up to three friends with a link to all |
 | `SettingsLayout` (new) | The shared settings menu |
 | `/settings/appearance`, `ThemePicker` (new) | The theme choice |
+| `app/not-found.tsx` (new) | For unknown addresses, in the "not found" layout. The page built into Next.js ignores the saved choice |
 | All other existing pages and components | New look, same behavior |
 
 New text goes in `frontend/lib/copy.ts`. The only existing text that changes is on the Welcome page (Home when signed out): its heading, "Friendfold" today, becomes "Into the fold of friends." The tagline below it, which says the same, is removed.
@@ -279,7 +280,7 @@ Acceptance:
 
 ### Phase 10 — Appearance setting
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -287,10 +288,10 @@ Work:
 
 Acceptance:
 
-- [ ] A choice applies at once, also in other open tabs, and stays after a reload and after signing out.
-- [ ] With a choice that differs from the device, no page shows the other theme first, including signed-out and static pages.
-- [ ] "Use device setting" removes the saved choice.
-- [ ] The app works when browser storage is blocked, or holds an unknown value.
+- [x] A choice applies at once, also in other open tabs, and stays after a reload and after signing out.
+- [x] With a choice that differs from the device, no page shows the other theme first, including signed-out and static pages.
+- [x] "Use device setting" removes the saved choice.
+- [x] The app works when browser storage is blocked, or holds an unknown value.
 
 ## Testing plan
 

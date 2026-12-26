@@ -70,10 +70,15 @@
     --card-line: var(--color-border);
   }
 
+  /* The device setting, unless a choice is saved (lib/theme.ts). */
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       @apply theme-dark;
     }
+  }
+
+  :root[data-theme="dark"] {
+    @apply theme-dark;
   }
 
   body {

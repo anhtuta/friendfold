@@ -10,9 +10,8 @@ description: >-
 # Keep the design canvas in step with the app
 
 The canvas holds the design of the web app: every screen, its main states, and
-the component boards, in dark and in light. Until
-[feature 13](../../../docs/features/13-redesign-and-themes.md) is done, it also
-shows screens that are not built yet. It is the target for those phases.
+the component boards, in dark and in light. Some features are drawn here and
+approved by the owner before they are built. Their plan says so.
 
 - Canvas: <https://claude.ai/artifact/4ivCSWcNpFKkeghsPUi2nK>
 - Slug: `1e25b1cb-9b99-470e-9224-e165327ba5c0`
@@ -22,10 +21,10 @@ the PR screenshots are done, so the owner can review both together.
 
 ## 0. Rules
 
-- **Feature 13 phases build what the canvas shows.** First compare the PR's
-  screenshots with the artboards. If they match, change nothing and say so in
-  the PR. Change the canvas only where the app ends up different, and tell the
-  reviewer why. Never undo parts that belong to a later phase.
+- **For a feature drawn here first, build what the canvas shows.** First
+  compare the PR's screenshots with the artboards. If they match, change nothing
+  and say so in the PR. Change the canvas only where the app ends up different,
+  and tell the reviewer why. Never undo parts that belong to a later phase.
 - **For everything else, the code is the source of truth.** Draw what the PR
   builds. Do not add ideas or fix design problems on the canvas; tell the owner
   instead.

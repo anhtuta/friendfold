@@ -3,8 +3,10 @@ import { Be_Vietnam_Pro, Bricolage_Grotesque } from "next/font/google";
 
 import { AuthProvider } from "@/components/AuthProvider";
 import { SiteHeader } from "@/components/SiteHeader";
+import { ThemeSync } from "@/components/ThemeSync";
 import { UnverifiedEmailBanner } from "@/components/UnverifiedEmailBanner";
 import { UsernameGate } from "@/components/UsernameGate";
+import { themeScript } from "@/lib/theme";
 
 import "./globals.css";
 
@@ -34,9 +36,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
+      // themeScript adds data-theme before React starts.
+      suppressHydrationWarning
       className={`${beVietnamPro.variable} ${bricolageGrotesque.variable} bg-background text-foreground`}
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
+        <ThemeSync />
         <AuthProvider>
           <UsernameGate>
             <SiteHeader />

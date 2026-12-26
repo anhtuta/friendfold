@@ -18,8 +18,14 @@ describe("SettingsLayout", () => {
       "/settings/profile",
       "/settings/blocks",
       "/change-password",
+      "/settings/appearance",
     ]);
-    expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, "page", null]);
+    expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([
+      null,
+      "page",
+      null,
+      null,
+    ]);
     expect(screen.getByRole("heading", { level: 1, name: blocksHeading })).toBeInTheDocument();
   });
 });

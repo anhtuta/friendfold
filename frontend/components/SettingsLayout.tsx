@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import {
+  appearanceHeading,
   blocksHeading,
   changePasswordLink,
   settingsNavLabel,
@@ -13,6 +14,7 @@ const pages = [
   { href: "/settings/profile", label: settingsProfileHeading },
   { href: "/settings/blocks", label: blocksHeading },
   { href: "/change-password", label: changePasswordLink },
+  { href: "/settings/appearance", label: appearanceHeading },
 ] as const;
 
 type SettingsLayoutProps = {
