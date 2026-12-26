@@ -62,6 +62,28 @@ func (m *memRepo) Delete(_ context.Context, c Comment, at time.Time) error {
 	return m.err
 }
 
+func (m *memRepo) list(match func(Comment) bool) ([]Comment, error) {
+	var out []Comment
+	for _, c := range m.comments {
+		if match(c) {
+			out = append(out, c)
+		}
+	}
+	return out, m.err
+}
+
+func (m *memRepo) ListTop(_ context.Context, postID int64, _ position, _ int32) ([]Comment, error) {
+	return m.list(func(c Comment) bool { return c.PostID == postID && c.ParentID == 0 })
+}
+
+func (m *memRepo) ListReplies(_ context.Context, parentID int64, _ position, _ int32) ([]Comment, error) {
+	return m.list(func(c Comment) bool { return c.ParentID == parentID })
+}
+
+func (m *memRepo) FirstReplies(context.Context, []int64, int32) ([]Comment, error) {
+	return m.list(func(c Comment) bool { return c.ParentID != 0 })
+}
+
 // fakes knows one visible post, 10 by minh, and nobody is blocked.
 type fakes struct {
 	postsErr, blocksErr, peopleErr, eventsErr error
@@ -293,4 +315,67 @@ func TestWriteRateLimits(t *testing.T) {
 	f.limits.Close()
 	want("limiter down", f.do(t, lan, http.MethodPost, comments, webOrigin, `{"body":"hi"}`), 201)
 	want("limiter down", f.do(t, lan, http.MethodDelete, "/v1/comments/21", webOrigin, ""), 204)
+}
+
+func TestReadErrors(t *testing.T) {
+	t.Parallel()
+	const list, replies = "/v1/posts/10/comments", "/v1/comments/20/replies"
+	cases := []struct {
+		name   string
+		paths  []string
+		setup  func(*fixture)
+		status int
+		code   string
+	}{
+		{"works", []string{list, replies}, nil, 200, ""},
+		{"hidden post", []string{"/v1/posts/11/comments"}, nil, 404, "not_found"},
+		{"missing comment", []string{"/v1/comments/99/replies"}, nil, 404, "not_found"},
+		{"replies to a reply", []string{"/v1/comments/21/replies"}, nil, 404, "not_found"},
+		{"bad id", []string{"/v1/posts/x/comments", "/v1/comments/x/replies"}, nil, 404, "not_found"},
+		{"bad cursor", []string{list + "?cursor=x", replies + "?cursor=x"}, nil, 400, "validation_error"},
+		{"bad limit", []string{list + "?limit=0", list + "?limit=51", replies + "?limit=x"}, nil, 400, "validation_error"},
+		{"visibility check fails", []string{list, replies}, func(f *fixture) { f.postsErr = errDown }, 500, "internal_error"},
+		{"people lookup fails", []string{list, replies}, func(f *fixture) { f.peopleErr = errDown }, 500, "internal_error"},
+		{"block lookup fails", []string{list, replies}, func(f *fixture) { f.blocksErr = errDown }, 500, "internal_error"},
+		{"database fails", []string{list, replies}, func(f *fixture) { f.repo.err = errDown }, 500, "internal_error"},
+	}
+	for _, tc := range cases {
+		for _, path := range tc.paths {
+			for _, viewer := range []int64{0, lan} {
+				t.Run(tc.name+path, func(t *testing.T) {
+					t.Parallel()
+					f := newFixture(t)
+					if tc.setup != nil {
+						tc.setup(f)
+					}
+					rec := f.do(t, viewer, http.MethodGet, path, "", "")
+					var got struct{ Error struct{ Code string } }
+					_ = json.Unmarshal(rec.Body.Bytes(), &got)
+					if rec.Code != tc.status || got.Error.Code != tc.code {
+						t.Errorf("viewer %d got %d %s, want %d %s", viewer, rec.Code, rec.Body.String(), tc.status, tc.code)
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestReadRateLimit(t *testing.T) {
+	t.Parallel()
+	f := newFixture(t)
+	for _, viewer := range []int64{0, lan} { // per IP, then per user
+		for i := range readLimit {
+			path := "/v1/posts/10/comments"
+			if i%2 == 1 {
+				path = "/v1/comments/20/replies"
+			}
+			if rec := f.do(t, viewer, http.MethodGet, path, "", ""); rec.Code != http.StatusOK {
+				t.Fatalf("viewer %d request %d = %d", viewer, i, rec.Code)
+			}
+		}
+		rec := f.do(t, viewer, http.MethodGet, "/v1/posts/10/comments", "", "")
+		if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") == "" {
+			t.Errorf("viewer %d over the limit = %d, Retry-After %q", viewer, rec.Code, rec.Header().Get("Retry-After"))
+		}
+	}
 }

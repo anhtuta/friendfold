@@ -51,3 +51,48 @@ WHERE post_id = $1;
 SELECT post_id, comment_count
 FROM comment_counts
 WHERE post_id = ANY(@post_ids::bigint[]);
+
+-- name: ListTopComments :many
+SELECT * FROM comments
+WHERE post_id = @post_id
+  AND parent_id IS NULL
+  AND (deleted_at IS NULL OR reply_count > 0)
+ORDER BY created_at DESC, id DESC
+LIMIT @fetch_limit;
+
+-- name: ListTopCommentsAfter :many
+SELECT * FROM comments
+WHERE post_id = @post_id
+  AND parent_id IS NULL
+  AND (deleted_at IS NULL OR reply_count > 0)
+  AND (created_at, id) < (@created_at::timestamptz, @id::bigint)
+ORDER BY created_at DESC, id DESC
+LIMIT @fetch_limit;
+
+-- name: ListReplies :many
+SELECT * FROM comments
+WHERE parent_id = @parent_id::bigint
+  AND deleted_at IS NULL
+ORDER BY created_at, id
+LIMIT @fetch_limit;
+
+-- name: ListRepliesAfter :many
+SELECT * FROM comments
+WHERE parent_id = @parent_id::bigint
+  AND deleted_at IS NULL
+  AND (created_at, id) > (@created_at::timestamptz, @id::bigint)
+ORDER BY created_at, id
+LIMIT @fetch_limit;
+
+-- name: FirstReplies :many
+-- The first per_parent replies of each parent, however many it has.
+SELECT r.*
+FROM unnest(@parent_ids::bigint[]) AS p(id)
+CROSS JOIN LATERAL (
+    SELECT c.* FROM comments AS c
+    WHERE c.parent_id = p.id
+      AND c.deleted_at IS NULL
+    ORDER BY c.created_at, c.id
+    LIMIT @per_parent
+) AS r
+ORDER BY r.parent_id, r.created_at, r.id;
