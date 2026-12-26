@@ -38,7 +38,7 @@ func (h *Handler) Mount(r chi.Router) {
 		r.Post("/cover", h.postCover)
 		r.Delete("/cover", h.deleteCover)
 	})
-	r.Get("/v1/users/{username}", h.getPublic)
+	r.With(httpx.OptionalSession(h.sessions)).Get("/v1/users/{username}", h.getPublic)
 	r.Get("/v1/media/*", h.getMedia)
 }
 
@@ -138,24 +138,12 @@ func (h *Handler) getMedia(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) getPublic(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.GetPublic(r.Context(), chi.URLParam(r, "username"), h.optionalUserID(r), httpx.ClientIP(r))
+	out, err := h.svc.GetPublic(r.Context(), chi.URLParam(r, "username"), httpx.SessionUserID(r), httpx.ClientIP(r))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
 	}
 	writePublic(w, out)
-}
-
-func (h *Handler) optionalUserID(r *http.Request) int64 {
-	c, err := r.Cookie(httpx.SessionCookieName)
-	if err != nil || c.Value == "" {
-		return 0
-	}
-	rec, err := h.sessions.GetAndTouch(r.Context(), c.Value)
-	if err != nil {
-		return 0
-	}
-	return rec.UserID
 }
 
 func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {

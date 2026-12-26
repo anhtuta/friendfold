@@ -410,6 +410,9 @@ export interface paths {
          *     blocked viewer/owner pairs (once friends/blocks exist) all return
          *     404 `not_found` with the same body.
          *
+         *     If a session cookie is sent but the session cannot be checked, the
+         *     response is 500, because blocks could not be applied.
+         *
          *     Rate limited per IP.
          */
         get: operations["getUserProfile"];
