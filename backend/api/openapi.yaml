@@ -1352,7 +1352,7 @@ paths:
         "403":
           $ref: "#/components/responses/OriginMismatch"
         "409":
-          $ref: "#/components/responses/PostUsernameRequired"
+          $ref: "#/components/responses/UsernameRequired"
         "429":
           $ref: "#/components/responses/RateLimited"
   /v1/posts/{id}:
@@ -2664,21 +2664,6 @@ components:
                 error:
                   code: not_found
                   message: Resource not found
-    PostUsernameRequired:
-      description: The caller must choose a username before posting
-      headers:
-        X-Request-Id:
-          $ref: "#/components/headers/RequestId"
-      content:
-        application/json:
-          schema:
-            $ref: "#/components/schemas/ErrorEnvelope"
-          examples:
-            usernameRequired:
-              value:
-                error:
-                  code: username_required
-                  message: Choose a username before posting
     UsernameRequired:
       description: The caller must choose a username first
       headers:
@@ -3436,8 +3421,10 @@ components:
         likeCount:
           type: integer
           minimum: 0
+          description: Number of people who like the post. The same for every viewer.
         likedByMe:
           type: boolean
+          description: Whether the viewer likes the post.
     PostList:
       type: object
       additionalProperties: false

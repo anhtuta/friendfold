@@ -49,9 +49,12 @@ export function CommentList({ post, initial, onCountChange }: CommentListProps) 
   const heading = useRef<HTMLHeadingElement>(null);
   const more = useRef<HTMLButtonElement>(null);
   const focusNext = useRef<string | null>(null);
+  // The list on the page now. A delete can finish after it changed.
+  const latest = useRef(items);
 
   // Moves the focus once the list has changed on the page.
   useEffect(() => {
+    latest.current = items;
     if (focusNext.current !== null) {
       (document.getElementById(focusNext.current) ?? heading.current)?.focus();
       focusNext.current = null;
@@ -86,9 +89,10 @@ export function CommentList({ post, initial, onCountChange }: CommentListProps) 
   }
 
   function removed(comment: Comment) {
-    const left = removeComment(items, comment);
-    focusNext.current = commentElementId(focusAfterRemoval(items, left, comment.id) ?? "");
-    setItems(left);
+    const before = latest.current;
+    const left = removeComment(before, comment);
+    focusNext.current = commentElementId(focusAfterRemoval(before, left, comment.id) ?? "");
+    setItems((prev) => removeComment(prev, comment));
     setStatus(commentDeletedLabel);
     onCountChange(-1);
   }

@@ -1346,7 +1346,9 @@ export interface components {
         };
         /** @description A post's likes after the request. */
         LikeState: {
+            /** @description Number of people who like the post. The same for every viewer. */
             likeCount: number;
+            /** @description Whether the viewer likes the post. */
             likedByMe: boolean;
         };
         PostList: {
@@ -1632,16 +1634,6 @@ export interface components {
          *     existence leak).
          */
         CommentNotFound: {
-            headers: {
-                "X-Request-Id": components["headers"]["RequestId"];
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["ErrorEnvelope"];
-            };
-        };
-        /** @description The caller must choose a username before posting */
-        PostUsernameRequired: {
             headers: {
                 "X-Request-Id": components["headers"]["RequestId"];
                 [name: string]: unknown;
@@ -2631,7 +2623,7 @@ export interface operations {
             400: components["responses"]["PostCreateError"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["OriginMismatch"];
-            409: components["responses"]["PostUsernameRequired"];
+            409: components["responses"]["UsernameRequired"];
             429: components["responses"]["RateLimited"];
         };
     };

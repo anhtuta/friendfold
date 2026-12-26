@@ -56,6 +56,7 @@ Rate-limit starting values:
 | Friend request send / user | 50 / day |
 | Post create / user | 10 / hour and 50 / day |
 | Comment create / user | 30 / hour |
+| Like and unlike / user | 200 / hour |
 | Report create / user | 10 / hour |
 | Media upload / user | 60 / hour |
 
