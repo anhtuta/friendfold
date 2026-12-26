@@ -65,6 +65,55 @@ func (q *Queries) CountNewComment(ctx context.Context, postID int64) error {
 	return err
 }
 
+const firstReplies = `-- name: FirstReplies :many
+SELECT r.id, r.post_id, r.author_id, r.parent_id, r.body, r.reply_count, r.created_at, r.edited_at, r.deleted_at
+FROM unnest($1::bigint[]) AS p(id)
+CROSS JOIN LATERAL (
+    SELECT c.id, c.post_id, c.author_id, c.parent_id, c.body, c.reply_count, c.created_at, c.edited_at, c.deleted_at FROM comments AS c
+    WHERE c.parent_id = p.id
+      AND c.deleted_at IS NULL
+    ORDER BY c.created_at, c.id
+    LIMIT $2
+) AS r
+ORDER BY r.parent_id, r.created_at, r.id
+`
+
+type FirstRepliesParams struct {
+	ParentIds []int64
+	PerParent int32
+}
+
+// The first per_parent replies of each parent, however many it has.
+func (q *Queries) FirstReplies(ctx context.Context, arg FirstRepliesParams) ([]Comment, error) {
+	rows, err := q.db.Query(ctx, firstReplies, arg.ParentIds, arg.PerParent)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Comment{}
+	for rows.Next() {
+		var i Comment
+		if err := rows.Scan(
+			&i.ID,
+			&i.PostID,
+			&i.AuthorID,
+			&i.ParentID,
+			&i.Body,
+			&i.ReplyCount,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getComment = `-- name: GetComment :one
 SELECT id, post_id, author_id, parent_id, body, reply_count, created_at, edited_at, deleted_at FROM comments WHERE id = $1
 `
@@ -124,6 +173,196 @@ func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) (C
 		&i.DeletedAt,
 	)
 	return i, err
+}
+
+const listReplies = `-- name: ListReplies :many
+SELECT id, post_id, author_id, parent_id, body, reply_count, created_at, edited_at, deleted_at FROM comments
+WHERE parent_id = $1::bigint
+  AND deleted_at IS NULL
+ORDER BY created_at, id
+LIMIT $2
+`
+
+type ListRepliesParams struct {
+	ParentID   int64
+	FetchLimit int32
+}
+
+func (q *Queries) ListReplies(ctx context.Context, arg ListRepliesParams) ([]Comment, error) {
+	rows, err := q.db.Query(ctx, listReplies, arg.ParentID, arg.FetchLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Comment{}
+	for rows.Next() {
+		var i Comment
+		if err := rows.Scan(
+			&i.ID,
+			&i.PostID,
+			&i.AuthorID,
+			&i.ParentID,
+			&i.Body,
+			&i.ReplyCount,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listRepliesAfter = `-- name: ListRepliesAfter :many
+SELECT id, post_id, author_id, parent_id, body, reply_count, created_at, edited_at, deleted_at FROM comments
+WHERE parent_id = $1::bigint
+  AND deleted_at IS NULL
+  AND (created_at, id) > ($2::timestamptz, $3::bigint)
+ORDER BY created_at, id
+LIMIT $4
+`
+
+type ListRepliesAfterParams struct {
+	ParentID   int64
+	CreatedAt  pgtype.Timestamptz
+	ID         int64
+	FetchLimit int32
+}
+
+func (q *Queries) ListRepliesAfter(ctx context.Context, arg ListRepliesAfterParams) ([]Comment, error) {
+	rows, err := q.db.Query(ctx, listRepliesAfter,
+		arg.ParentID,
+		arg.CreatedAt,
+		arg.ID,
+		arg.FetchLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Comment{}
+	for rows.Next() {
+		var i Comment
+		if err := rows.Scan(
+			&i.ID,
+			&i.PostID,
+			&i.AuthorID,
+			&i.ParentID,
+			&i.Body,
+			&i.ReplyCount,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTopComments = `-- name: ListTopComments :many
+SELECT id, post_id, author_id, parent_id, body, reply_count, created_at, edited_at, deleted_at FROM comments
+WHERE post_id = $1
+  AND parent_id IS NULL
+  AND (deleted_at IS NULL OR reply_count > 0)
+ORDER BY created_at DESC, id DESC
+LIMIT $2
+`
+
+type ListTopCommentsParams struct {
+	PostID     int64
+	FetchLimit int32
+}
+
+func (q *Queries) ListTopComments(ctx context.Context, arg ListTopCommentsParams) ([]Comment, error) {
+	rows, err := q.db.Query(ctx, listTopComments, arg.PostID, arg.FetchLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Comment{}
+	for rows.Next() {
+		var i Comment
+		if err := rows.Scan(
+			&i.ID,
+			&i.PostID,
+			&i.AuthorID,
+			&i.ParentID,
+			&i.Body,
+			&i.ReplyCount,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTopCommentsAfter = `-- name: ListTopCommentsAfter :many
+SELECT id, post_id, author_id, parent_id, body, reply_count, created_at, edited_at, deleted_at FROM comments
+WHERE post_id = $1
+  AND parent_id IS NULL
+  AND (deleted_at IS NULL OR reply_count > 0)
+  AND (created_at, id) < ($2::timestamptz, $3::bigint)
+ORDER BY created_at DESC, id DESC
+LIMIT $4
+`
+
+type ListTopCommentsAfterParams struct {
+	PostID     int64
+	CreatedAt  pgtype.Timestamptz
+	ID         int64
+	FetchLimit int32
+}
+
+func (q *Queries) ListTopCommentsAfter(ctx context.Context, arg ListTopCommentsAfterParams) ([]Comment, error) {
+	rows, err := q.db.Query(ctx, listTopCommentsAfter,
+		arg.PostID,
+		arg.CreatedAt,
+		arg.ID,
+		arg.FetchLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Comment{}
+	for rows.Next() {
+		var i Comment
+		if err := rows.Scan(
+			&i.ID,
+			&i.PostID,
+			&i.AuthorID,
+			&i.ParentID,
+			&i.Body,
+			&i.ReplyCount,
+			&i.CreatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const lockComment = `-- name: LockComment :one

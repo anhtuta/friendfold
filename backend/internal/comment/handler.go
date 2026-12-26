@@ -1,6 +1,7 @@
 package comment
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -28,6 +29,9 @@ func NewHandler(svc *Service, sessions *session.Store, webOrigin string) *Handle
 // Mount registers the comment routes on r. Some sit next to the post module's
 // /v1/posts routes.
 func (h *Handler) Mount(r chi.Router) {
+	read := r.With(httpx.OptionalSession(h.sessions))
+	read.Get("/v1/posts/{id}/comments", h.list(h.svc.List))
+	read.Get("/v1/comments/{id}/replies", h.list(h.svc.ListReplies))
 	write := r.With(httpx.RequireOrigin(h.webOrigin), httpx.RequireSession(h.sessions))
 	write.Post("/v1/posts/{id}/comments", h.create)
 	write.Patch("/v1/comments/{id}", h.update)
@@ -41,6 +45,28 @@ type createBody struct {
 
 type patchBody struct {
 	Body string `json:"body"`
+}
+
+// list serves both lists: comments by post ID, and replies by comment ID.
+func (h *Handler) list(page func(ctx context.Context, viewerID, id int64, cursor string, limit int32, ip string) (Page, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		id, err := post.ParseID(chi.URLParam(r, "id"))
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		limit, err := post.ParseLimit(r.URL.Query().Get("limit"))
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		out, err := page(r.Context(), httpx.SessionUserID(r), id, r.URL.Query().Get("cursor"), limit, httpx.ClientIP(r))
+		if err != nil {
+			writeErr(w, r, err)
+			return
+		}
+		httpx.WriteJSON(w, http.StatusOK, newPageJSON(out))
+	}
 }
 
 func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
@@ -66,11 +92,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, r, err)
 		return
 	}
-	out := newCommentJSON(c)
-	if c.ParentID == 0 {
-		out.Replies = &pageJSON{Items: []commentJSON{}}
-	}
-	httpx.WriteJSON(w, http.StatusCreated, out)
+	httpx.WriteJSON(w, http.StatusCreated, newCommentJSON(c))
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
@@ -129,8 +151,15 @@ type pageJSON struct {
 	NextCursor *string       `json:"nextCursor"`
 }
 
-// newCommentJSON leaves Replies null. A deleted comment carries neither its
-// text nor its author.
+func newPageJSON(page Page) pageJSON {
+	items := make([]commentJSON, 0, len(page.Items))
+	for _, c := range page.Items {
+		items = append(items, newCommentJSON(c))
+	}
+	return pageJSON{Items: items, NextCursor: strPtr(page.NextCursor)}
+}
+
+// newCommentJSON leaves out the text and author of a deleted comment.
 func newCommentJSON(c Comment) commentJSON {
 	out := commentJSON{
 		ID:        strconv.FormatInt(c.ID, 10),
@@ -139,6 +168,10 @@ func newCommentJSON(c Comment) commentJSON {
 	}
 	if c.ParentID != 0 {
 		out.ParentID = strPtr(strconv.FormatInt(c.ParentID, 10))
+	}
+	if c.Replies != nil {
+		replies := newPageJSON(*c.Replies)
+		out.Replies = &replies
 	}
 	if !c.DeletedAt.IsZero() {
 		out.Deleted = true
