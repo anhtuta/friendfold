@@ -118,7 +118,7 @@ No changes. The Home side column uses `GET /v1/friends`, which already returns `
 | `/settings/appearance`, `ThemePicker` (new) | The theme choice |
 | All other existing pages and components | New look, same behavior |
 
-New text goes in `frontend/lib/copy.ts`. The only existing text that changes is the Welcome heading, which becomes "Into the fold of friends."
+New text goes in `frontend/lib/copy.ts`. The only existing text that changes is on the Welcome page (Home when signed out): its heading, "Friendfold" today, becomes "Into the fold of friends." The tagline below it, which says the same, is removed.
 
 ## Accessibility
 
@@ -210,7 +210,7 @@ Acceptance:
 - [ ] Loading, not connected, signed out, no username yet, and failed sign-out all work.
 - [ ] It fits at 320px width, with room for the bell from [08](08-notifications.md).
 
-### Phase 5 — Welcome, account and message pages
+### Phase 5 — Welcome, account, error and status pages
 
 **Status:** Not started  
 
@@ -283,7 +283,7 @@ Acceptance:
 
 Work:
 
-- Add `/settings/appearance` and saving the choice.
+- Add `/settings/appearance` and saving the choice. Other open tabs follow through the browser's `storage` event.
 
 Acceptance:
 
