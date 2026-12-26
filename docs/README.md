@@ -14,7 +14,7 @@ Root [README.md](../README.md) is a short public intro and is owned by a separat
 
 ## Feature plans
 
-Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR first, then owner confirmation, then implementation. One phase per PR (stacked PRs state merge order); update **Status** when a phase ships.
+Build in number order, except that phases 1–4 of 13 come before phases 6–9 of 08 ([why](features/13-redesign-and-themes.md#q1--when-do-we-build-this-relative-to-notifications)). Numbers 10–12 are under [Agent tooling](#agent-tooling). Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR first, then owner confirmation, then implementation. One phase per PR (stacked PRs state merge order); update **Status** when a phase ships.
 
 | # | Feature | Doc | User-visible? |
 | --- | --- | --- | --- |
@@ -27,6 +27,7 @@ Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR 
 | 07 | Likes and comments | [features/07-likes-and-comments.md](features/07-likes-and-comments.md) | Yes |
 | 08 | Notifications | [features/08-notifications.md](features/08-notifications.md) | Yes |
 | 09 | Safety basics | [features/09-safety-basics.md](features/09-safety-basics.md) | Yes (report); admin review is staff-only |
+| 13 | Redesign, with dark and light themes | [features/13-redesign-and-themes.md](features/13-redesign-and-themes.md) | Yes |
 
 ## Bugs and tech debt
 
@@ -37,7 +38,7 @@ Build in number order. Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR 
 
 ## Decisions
 
-Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0015**.
+Architecture Decision Records. Write a new one when a choice is expensive to reverse. New ADRs start as **Proposed**; they become **Accepted** only after the owner confirms. Next number: **0016**.
 
 | # | Decision | Status |
 | --- | --- | --- |
@@ -48,13 +49,14 @@ Architecture Decision Records. Write a new one when a choice is expensive to rev
 | [0005](decisions/0005-monorepo-layout.md) | Monorepo: `frontend/`, `backend/`, `docs/` | Accepted |
 | [0006](decisions/0006-snowflake-ids.md) | 64-bit Snowflake IDs (`BIGINT` in DB, strings on the wire) | Accepted |
 | [0007](decisions/0007-tailwind-css.md) | Tailwind CSS for the Next.js app | Accepted |
-| [0008](decisions/0008-dark-theme.md) | Dark theme as the default look | Accepted |
+| [0008](decisions/0008-dark-theme.md) | Dark theme as the default look | Superseded by 0015 |
 | [0009](decisions/0009-object-storage.md) | Object storage behind `ObjectStore` (fs / S3-compatible) | Accepted |
 | [0010](decisions/0010-symmetric-friendships-and-blocks.md) | Dual-row friendships and one-way blocks (mutual hide) | Accepted |
 | [0011](decisions/0011-post-photo-access.md) | Post photos use unguessable public URLs | Accepted |
 | [0012](decisions/0012-feed-reads-from-postgres.md) | The feed reads from Postgres until traffic needs Redis timelines | Accepted |
 | [0013](decisions/0013-realtime-sse-redis-pubsub.md) | Live updates use SSE and Redis pub/sub | Accepted |
 | [0014](decisions/0014-transactional-outbox.md) | Events that must not be lost go through a Postgres outbox | Accepted |
+| [0015](decisions/0015-dark-and-light-themes.md) | Dark and light themes, chosen per device | Accepted |
 
 ## Agent rules
 

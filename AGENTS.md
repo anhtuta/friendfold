@@ -90,15 +90,16 @@ Accepted ADRs already in the repo:
 - [0005](docs/decisions/0005-monorepo-layout.md) — monorepo layout
 - [0006](docs/decisions/0006-snowflake-ids.md) — 64-bit Snowflake IDs
 - [0007](docs/decisions/0007-tailwind-css.md) — Tailwind CSS
-- [0008](docs/decisions/0008-dark-theme.md) — dark theme as the default look
+- [0008](docs/decisions/0008-dark-theme.md) — dark theme as the default look (superseded by 0015)
 - [0009](docs/decisions/0009-object-storage.md) — object storage behind an interface (fs / S3-compatible)
 - [0010](docs/decisions/0010-symmetric-friendships-and-blocks.md) — dual-row friendships and one-way blocks
 - [0011](docs/decisions/0011-post-photo-access.md) — post photos use unguessable public URLs
 - [0012](docs/decisions/0012-feed-reads-from-postgres.md) — feed reads from Postgres until traffic needs Redis timelines
 - [0013](docs/decisions/0013-realtime-sse-redis-pubsub.md) — SSE and Redis pub/sub for live updates
 - [0014](docs/decisions/0014-transactional-outbox.md) — Postgres outbox for events that must not be lost
+- [0015](docs/decisions/0015-dark-and-light-themes.md) — dark and light themes, chosen per device (the app is dark only until [feature 13](docs/features/13-redesign-and-themes.md) phase 9)
 
-Next number is `0015`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
+Next number is `0016`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
 
 ## (d) API contract first
 
