@@ -38,6 +38,13 @@ type People interface {
 	ByIDs(ctx context.Context, ids []int64) (map[int64]Person, error)
 }
 
+// LikeCounts gives posts their likes. reaction.Store implements it.
+type LikeCounts interface {
+	// LikesForPosts leaves out posts without likes. viewerID is 0 when signed
+	// out.
+	LikesForPosts(ctx context.Context, viewerID int64, postIDs []int64) (map[int64]Likes, error)
+}
+
 // Events lets another module follow post changes, such as stored feed timelines
 // if ADR 0012 is ever revisited. Errors are logged, never
 // returned to the client.
@@ -69,6 +76,8 @@ type Service struct {
 	logger  *slog.Logger
 	now     func() time.Time
 
+	likes LikeCounts // nil until WithLikes
+
 	// Photos; nil until WithMedia.
 	blobs      blobStore
 	images     imageProcessor
@@ -95,6 +104,12 @@ func NewService(repo repo, friends Friends, people People, events Events, ids id
 		now:      time.Now,
 		newToken: newPhotoToken,
 	}
+}
+
+// WithLikes makes every post carry its likes. Without it they are all zero.
+func (s *Service) WithLikes(likes LikeCounts) *Service {
+	s.likes = likes
+	return s
 }
 
 // Create publishes a post by authorID.
@@ -160,6 +175,28 @@ func (s *Service) Get(ctx context.Context, viewerID, id int64, ip string) (Post,
 	if err := s.hitRead(ctx, viewerID, ip); err != nil {
 		return Post{}, err
 	}
+	p, err := s.visible(ctx, viewerID, id)
+	if err != nil {
+		return Post{}, err
+	}
+	one := []Post{p}
+	if err := s.withDetails(ctx, viewerID, one); err != nil {
+		return Post{}, err
+	}
+	return one[0], nil
+}
+
+// VisibleAuthor returns the author of a post viewerID may see, or ErrNotFound.
+// It lets likes and comments apply the same rules as Get, without using up the
+// viewer's limit for opening posts.
+func (s *Service) VisibleAuthor(ctx context.Context, viewerID, id int64) (int64, error) {
+	p, err := s.visible(ctx, viewerID, id)
+	return p.AuthorID, err
+}
+
+// visible loads a post and its author, or ErrNotFound if viewerID may not see
+// it. viewerID 0 is signed out.
+func (s *Service) visible(ctx context.Context, viewerID, id int64) (Post, error) {
 	p, err := s.repo.Live(ctx, id)
 	if err != nil {
 		return Post{}, err
@@ -174,11 +211,7 @@ func (s *Service) Get(ctx context.Context, viewerID, id int64, ip string) (Post,
 	if p.Author, err = s.author(ctx, p.AuthorID); err != nil {
 		return Post{}, err
 	}
-	one := []Post{p}
-	if err := s.withPhotos(ctx, one); err != nil {
-		return Post{}, err
-	}
-	return one[0], nil
+	return p, nil
 }
 
 // CanView reports whether viewerID (0 = signed out) may see p.
@@ -236,7 +269,7 @@ func (s *Service) ListByAuthor(ctx context.Context, viewerID int64, username, cu
 	for i := range rows {
 		rows[i].Author = author
 	}
-	if err := s.withPhotos(ctx, rows); err != nil {
+	if err := s.withDetails(ctx, viewerID, rows); err != nil {
 		return Page{}, err
 	}
 	page.Items = rows
@@ -278,10 +311,36 @@ func (s *Service) ListForFeed(ctx context.Context, viewerID int64, authorIDs []i
 	if page.Items, err = s.withAuthors(ctx, rows); err != nil {
 		return Page{}, err
 	}
-	if err := s.withPhotos(ctx, page.Items); err != nil {
+	if err := s.withDetails(ctx, viewerID, page.Items); err != nil {
 		return Page{}, err
 	}
 	return page, nil
+}
+
+// withDetails fills in photos and likes, with one query each.
+func (s *Service) withDetails(ctx context.Context, viewerID int64, posts []Post) error {
+	if err := s.withPhotos(ctx, posts); err != nil {
+		return err
+	}
+	if s.likes == nil || len(posts) == 0 {
+		return nil
+	}
+	likes, err := s.likes.LikesForPosts(ctx, viewerID, postIDs(posts))
+	if err != nil {
+		return err
+	}
+	for i := range posts {
+		posts[i].Likes = likes[posts[i].ID]
+	}
+	return nil
+}
+
+func postIDs(posts []Post) []int64 {
+	ids := make([]int64, 0, len(posts))
+	for _, p := range posts {
+		ids = append(ids, p.ID)
+	}
+	return ids
 }
 
 // withAuthors fills in author cards with one lookup, and drops posts whose
@@ -344,7 +403,7 @@ func (s *Service) Update(ctx context.Context, viewerID, id int64, in PatchInput)
 		return Post{}, ErrNotFound
 	}
 	one := []Post{old}
-	if err := s.withPhotos(ctx, one); err != nil {
+	if err := s.withDetails(ctx, viewerID, one); err != nil {
 		return Post{}, err
 	}
 	old = one[0]
@@ -370,7 +429,7 @@ func (s *Service) Update(ctx context.Context, viewerID, id int64, in PatchInput)
 	if err != nil {
 		return Post{}, err
 	}
-	updated.Photos = old.Photos
+	updated.Photos, updated.Likes = old.Photos, old.Likes
 	if updated.Author, err = s.author(ctx, updated.AuthorID); err != nil {
 		return Post{}, err
 	}

@@ -32,6 +32,7 @@ import (
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
 	"github.com/anhtuta/friendfold/backend/internal/post"
 	"github.com/anhtuta/friendfold/backend/internal/profile"
+	"github.com/anhtuta/friendfold/backend/internal/reaction"
 )
 
 func main() {
@@ -210,6 +211,7 @@ func run() int {
 	// does not SELECT graph, profile, or auth tables. Events are no-op:
 	// nothing follows post changes yet. Post photos share blobs and the image
 	// processor with profiles.
+	reactionStore := reaction.NewStore(pools.Write)
 	postSvc := post.NewService(
 		post.NewStore(pools.Write),
 		friendSvc,
@@ -218,8 +220,23 @@ func run() int {
 		gen,
 		limiter,
 		logger,
-	).WithMedia(blobs, images, cfg.MediaPublicBaseURL)
+	).WithMedia(blobs, images, cfg.MediaPublicBaseURL).WithLikes(reactionStore)
 	post.NewHandler(postSvc, sessStore, cfg.WebOrigin).Mount(mux)
+
+	// Likes ask postSvc who may see a post, and postSvc reads its like counts
+	// from reactionStore. Events are no-op until notifications (08).
+	reaction.NewHandler(
+		reaction.NewService(
+			reactionStore,
+			postSvc,
+			postPeople{people: people},
+			reaction.NoopEvents{},
+			limiter,
+			logger,
+		),
+		sessStore,
+		cfg.WebOrigin,
+	).Mount(mux)
 
 	// The home feed owns no tables: friendSvc says whose posts to show and
 	// postSvc loads them (ADR 0012).

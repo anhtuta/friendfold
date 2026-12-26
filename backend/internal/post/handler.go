@@ -63,7 +63,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	for _, raw := range body.MediaIDs {
-		id, err := parseSnowflake(raw)
+		id, err := ParseID(raw)
 		if err != nil {
 			h.writeErr(w, r, ValidationError{Msg: "mediaIds must be photo ids"})
 			return
@@ -79,7 +79,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
-	id, err := parseSnowflake(chi.URLParam(r, "id"))
+	id, err := ParseID(chi.URLParam(r, "id"))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -93,7 +93,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
-	id, err := parseSnowflake(chi.URLParam(r, "id"))
+	id, err := ParseID(chi.URLParam(r, "id"))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -112,7 +112,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
-	id, err := parseSnowflake(chi.URLParam(r, "id"))
+	id, err := ParseID(chi.URLParam(r, "id"))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -139,7 +139,7 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) removeMedia(w http.ResponseWriter, r *http.Request) {
-	id, err := parseSnowflake(chi.URLParam(r, "id"))
+	id, err := ParseID(chi.URLParam(r, "id"))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return

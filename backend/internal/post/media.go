@@ -148,11 +148,7 @@ func (s *Service) withPhotos(ctx context.Context, posts []Post) error {
 	if len(posts) == 0 {
 		return nil
 	}
-	ids := make([]int64, 0, len(posts))
-	for _, p := range posts {
-		ids = append(ids, p.ID)
-	}
-	byPost, err := s.repo.MediaForPosts(ctx, ids)
+	byPost, err := s.repo.MediaForPosts(ctx, postIDs(posts))
 	if err != nil {
 		return err
 	}
