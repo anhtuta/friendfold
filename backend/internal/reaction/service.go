@@ -46,23 +46,16 @@ type People interface {
 	ByIDs(ctx context.Context, ids []int64) (map[int64]post.Person, error)
 }
 
-// Like is one new like, for Events.
+// EventPostLiked is the outbox event saved with a new like. Its payload is a
+// Like.
+const EventPostLiked = "post.liked"
+
+// Like is one user's like on a post.
 type Like struct {
-	PostID       int64
-	PostAuthorID int64
-	UserID       int64
+	PostID       int64 `json:"postId,string"`
+	PostAuthorID int64 `json:"postAuthorId,string"`
+	UserID       int64 `json:"userId,string"`
 }
-
-// Events lets notifications (08) follow likes. Errors are logged, never
-// returned to the client.
-type Events interface {
-	PostLiked(ctx context.Context, l Like) error
-}
-
-// NoopEvents ignores every event.
-type NoopEvents struct{}
-
-func (NoopEvents) PostLiked(context.Context, Like) error { return nil }
 
 type limiter interface {
 	Allow(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Result, error)
@@ -73,21 +66,17 @@ type Service struct {
 	repo    repo
 	posts   Posts
 	people  People
-	events  Events
 	limiter limiter
 	logger  *slog.Logger
 	now     func() time.Time
 }
 
-// NewService wires dependencies. events, limiter, and logger may be nil.
-func NewService(repo repo, posts Posts, people People, events Events, limiter limiter, logger *slog.Logger) *Service {
+// NewService wires dependencies. limiter and logger may be nil.
+func NewService(repo repo, posts Posts, people People, limiter limiter, logger *slog.Logger) *Service {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	if events == nil {
-		events = NoopEvents{}
-	}
-	return &Service{repo: repo, posts: posts, people: people, events: events, limiter: limiter, logger: logger, now: time.Now}
+	return &Service{repo: repo, posts: posts, people: people, limiter: limiter, logger: logger, now: time.Now}
 }
 
 // Like makes userID like the post. Liking it again changes nothing.
@@ -96,15 +85,9 @@ func (s *Service) Like(ctx context.Context, userID, postID int64) (post.Likes, e
 	if err != nil {
 		return post.Likes{}, err
 	}
-	added, err := s.repo.Like(ctx, postID, userID, s.now().UTC())
-	if err != nil {
+	like := Like{PostID: postID, PostAuthorID: authorID, UserID: userID}
+	if _, err := s.repo.Like(ctx, like, s.now().UTC()); err != nil {
 		return post.Likes{}, err
-	}
-	if added {
-		if err := s.events.PostLiked(ctx, Like{PostID: postID, PostAuthorID: authorID, UserID: userID}); err != nil {
-			s.logger.Error("reaction event",
-				slog.Int64("post_id", postID), slog.Int64("user_id", userID), slog.String("error", err.Error()))
-		}
 	}
 	return s.likes(ctx, userID, postID)
 }

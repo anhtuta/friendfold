@@ -158,7 +158,7 @@ These defaults apply only when `APP_ENV=development`. Otherwise the API does not
 | `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8080` | Browser → API. Fixed when the web app is built, so set it for `pnpm build`, not only `pnpm start` |
 | `SNOWFLAKE_WORKER_ID` | `1` (0–1023) | API |
 | `LOG_LEVEL` | `info` | API (`debug`/`info`/`warn`/`error`) |
-| `PGX_MAX_CONNS` | `10` (1–100) | API |
+| `PGX_MAX_CONNS` | `10` (2–100) | API |
 | `COOKIE_SECURE` | unset → false on `http` `WEB_ORIGIN`, true on `https` | API session cookie |
 | `SMTP_HOST` | `127.0.0.1` | API |
 | `SMTP_PORT` | `1025` | API |

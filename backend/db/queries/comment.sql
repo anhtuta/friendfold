@@ -2,6 +2,11 @@
 -- Deleted comments too; the caller decides what they mean.
 SELECT * FROM comments WHERE id = $1;
 
+-- name: IsLiveComment :one
+SELECT EXISTS (
+    SELECT 1 FROM comments WHERE id = $1 AND deleted_at IS NULL
+);
+
 -- name: LockLiveTopComment :one
 -- Holds the parent while a reply is added, so it cannot be deleted meanwhile.
 SELECT id FROM comments

@@ -24,6 +24,12 @@ SET like_count = c.like_count - 1
 FROM removed
 WHERE c.post_id = removed.post_id;
 
+-- name: HasLike :one
+SELECT EXISTS (
+    SELECT 1 FROM reactions
+    WHERE post_id = @post_id AND user_id = @user_id
+);
+
 -- name: LikesForPosts :many
 -- Posts that never had a like have no row.
 SELECT

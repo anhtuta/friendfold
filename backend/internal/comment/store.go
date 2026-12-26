@@ -10,14 +10,16 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/anhtuta/friendfold/backend/internal/comment/sqlc"
+	"github.com/anhtuta/friendfold/backend/internal/platform/outbox"
 	"github.com/anhtuta/friendfold/backend/internal/post"
 )
 
 type repo interface {
 	// Get returns deleted comments too, or post.ErrNotFound.
 	Get(ctx context.Context, id int64) (Comment, error)
-	// Insert returns post.ErrNotFound if the parent was deleted meanwhile.
-	Insert(ctx context.Context, c Comment) (Comment, error)
+	// Insert saves EventCreated with the comment. It returns post.ErrNotFound if
+	// the parent was deleted meanwhile.
+	Insert(ctx context.Context, c Comment, event Created) (Comment, error)
 	UpdateBody(ctx context.Context, id, authorID int64, body string, at time.Time) (Comment, error)
 	// Delete returns post.ErrNotFound if c was already deleted.
 	Delete(ctx context.Context, c Comment, at time.Time) error
@@ -40,13 +42,14 @@ type position struct {
 // Store is the Postgres implementation of repo. It also gives the post module
 // its comment counts.
 type Store struct {
-	db post.TxDB
-	q  *sqlc.Queries
+	db     post.TxDB
+	q      *sqlc.Queries
+	events *outbox.Writer
 }
 
-// NewStore wraps a pgx pool.
-func NewStore(db post.TxDB) *Store {
-	return &Store{db: db, q: sqlc.New(db)}
+// NewStore wraps a pgx pool. Events are saved through events.
+func NewStore(db post.TxDB, events *outbox.Writer) *Store {
+	return &Store{db: db, q: sqlc.New(db), events: events}
 }
 
 func (s *Store) Get(ctx context.Context, id int64) (Comment, error) {
@@ -57,9 +60,18 @@ func (s *Store) Get(ctx context.Context, id int64) (Comment, error) {
 	return fromRow(row), nil
 }
 
-func (s *Store) Insert(ctx context.Context, c Comment) (Comment, error) {
+// IsLive reports whether a comment exists and is not deleted.
+func (s *Store) IsLive(ctx context.Context, id int64) (bool, error) {
+	live, err := s.q.IsLiveComment(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("comment is live: %w", err)
+	}
+	return live, nil
+}
+
+func (s *Store) Insert(ctx context.Context, c Comment, event Created) (Comment, error) {
 	var out Comment
-	err := s.inTx(ctx, func(q *sqlc.Queries) error {
+	err := s.inTx(ctx, func(tx pgx.Tx, q *sqlc.Queries) error {
 		// Lock order everywhere: parent comment, then the post's count.
 		if c.ParentID != 0 {
 			if _, err := q.LockLiveTopComment(ctx, c.ParentID); err != nil {
@@ -86,7 +98,7 @@ func (s *Store) Insert(ctx context.Context, c Comment) (Comment, error) {
 		if err := q.CountNewComment(ctx, c.PostID); err != nil {
 			return fmt.Errorf("count comment: %w", err)
 		}
-		return nil
+		return s.events.Save(ctx, tx, EventCreated, event)
 	})
 	return out, err
 }
@@ -102,7 +114,7 @@ func (s *Store) UpdateBody(ctx context.Context, id, authorID int64, body string,
 }
 
 func (s *Store) Delete(ctx context.Context, c Comment, at time.Time) error {
-	return s.inTx(ctx, func(q *sqlc.Queries) error {
+	return s.inTx(ctx, func(_ pgx.Tx, q *sqlc.Queries) error {
 		if c.ParentID != 0 {
 			if _, err := q.LockComment(ctx, c.ParentID); err != nil {
 				return mapErr(err, "lock parent comment")
@@ -172,13 +184,13 @@ func (s *Store) CommentCountsForPosts(ctx context.Context, postIDs []int64) (map
 	return out, nil
 }
 
-func (s *Store) inTx(ctx context.Context, fn func(q *sqlc.Queries) error) error {
+func (s *Store) inTx(ctx context.Context, fn func(tx pgx.Tx, q *sqlc.Queries) error) error {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("comment begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	if err := fn(sqlc.New(tx)); err != nil {
+	if err := fn(tx, sqlc.New(tx)); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {

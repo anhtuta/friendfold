@@ -373,9 +373,9 @@ func TestLoadRejectsInvalidMediaDriver(t *testing.T) {
 }
 
 func TestLoadRejectsPGXMaxConnsOutOfRange(t *testing.T) {
-	t.Setenv("PGX_MAX_CONNS", "0")
+	t.Setenv("PGX_MAX_CONNS", "1")
 	if _, err := Load(); err == nil {
-		t.Fatal("expected error for PGX_MAX_CONNS 0")
+		t.Fatal("expected error for PGX_MAX_CONNS 1")
 	}
 	t.Setenv("PGX_MAX_CONNS", "101")
 	if _, err := Load(); err == nil {

@@ -3,6 +3,7 @@ package comment
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/dbtest"
+	"github.com/anhtuta/friendfold/backend/internal/platform/outbox/outboxtest"
 	"github.com/anhtuta/friendfold/backend/internal/post"
 )
 
@@ -23,12 +25,13 @@ func testStore(t *testing.T) (*pgxpool.Pool, *Store) {
 	if _, err := post.NewStore(pool).Insert(context.Background(), p); err != nil {
 		t.Fatal(err)
 	}
-	return pool, NewStore(pool)
+	return pool, NewStore(pool, outboxtest.NewWriter())
 }
 
 func add(t *testing.T, s *Store, id, parent int64) Comment {
 	t.Helper()
-	c, err := s.Insert(context.Background(), Comment{ID: id, PostID: 10, AuthorID: 1, ParentID: parent, Body: "hi", CreatedAt: at})
+	c, err := s.Insert(context.Background(), Comment{ID: id, PostID: 10, AuthorID: 1, ParentID: parent, Body: "hi", CreatedAt: at},
+		Created{CommentID: id, PostID: 10, PostAuthorID: 1, AuthorID: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +89,7 @@ func TestStoreWrites(t *testing.T) {
 	}
 	for _, parent := range []int64{1, 2, 99} { // deleted, a reply, missing
 		c := Comment{ID: 3, PostID: 10, AuthorID: 1, ParentID: parent, Body: "hi", CreatedAt: at}
-		if _, err := s.Insert(ctx, c); !errors.Is(err, post.ErrNotFound) {
+		if _, err := s.Insert(ctx, c, Created{}); !errors.Is(err, post.ErrNotFound) {
 			t.Errorf("reply to %d = %v", parent, err)
 		}
 	}
@@ -115,7 +118,7 @@ func TestStoreSimultaneousWrites(t *testing.T) {
 		for n := range int64(each) {
 			wg.Go(func() {
 				c := Comment{ID: 1000 + i*each + n, PostID: 10, AuthorID: 1, ParentID: 1 + i, Body: "hi", CreatedAt: at}
-				_, err := s.Insert(ctx, c)
+				_, err := s.Insert(ctx, c, Created{})
 				if err != nil && !errors.Is(err, post.ErrNotFound) {
 					t.Error(err)
 				}
@@ -147,4 +150,36 @@ func TestStoreSimultaneousWrites(t *testing.T) {
 		}
 	}
 	wantCounts(t, pool, s, "after the race", added)
+}
+
+func TestStoreSavesEventsWithComments(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool, s := testStore(t)
+	c := Comment{ID: 1, PostID: 10, AuthorID: 1, Body: "hi", CreatedAt: at}
+	event := Created{CommentID: 1, PostID: 10, PostAuthorID: 1, AuthorID: 1}
+
+	// Without its event, the comment is not saved either.
+	if _, err := NewStore(pool, outboxtest.Failing()).Insert(ctx, c, event); !errors.Is(err, outboxtest.ErrSave) {
+		t.Errorf("Insert = %v, want the outbox error", err)
+	}
+	wantCounts(t, pool, s, "event not saved", 0)
+	if live, err := s.IsLive(ctx, 1); err != nil || live {
+		t.Errorf("IsLive before = %v, %v", live, err)
+	}
+
+	add(t, s, 1, 0)
+	want := []string{`comment.created {"postId": "10", "authorId": "1", "commentId": "1", "postAuthorId": "1", "parentAuthorId": "0"}`}
+	if got := outboxtest.Saved(t, pool); !slices.Equal(got, want) {
+		t.Errorf("events = %q, want %q", got, want)
+	}
+	if live, err := s.IsLive(ctx, 1); err != nil || !live {
+		t.Errorf("IsLive = %v, %v", live, err)
+	}
+	if err := s.Delete(ctx, c, at); err != nil {
+		t.Fatal(err)
+	}
+	if live, err := s.IsLive(ctx, 1); err != nil || live {
+		t.Errorf("IsLive after deleting = %v, %v", live, err)
+	}
 }

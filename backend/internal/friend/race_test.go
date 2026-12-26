@@ -49,8 +49,8 @@ func newRace(t *testing.T) (slow, fast *Service, hooks *raceRepo) {
 	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
 	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
 	hooks = &raceRepo{Store: store}
-	slow = NewService(hooks, people, nil, &seqGen{}, nil, nil)
-	fast = NewService(store, people, nil, &seqGen{}, nil, nil)
+	slow = NewService(hooks, people, &seqGen{}, nil, nil)
+	fast = NewService(store, people, &seqGen{}, nil, nil)
 	return slow, fast, hooks
 }
 

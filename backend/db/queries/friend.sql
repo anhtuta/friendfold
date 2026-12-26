@@ -1,4 +1,5 @@
 -- name: InsertFriendRequest :one
+-- No row: the pair already has a pending request in this direction.
 INSERT INTO friend_requests (
     id,
     from_user_id,
@@ -9,6 +10,7 @@ INSERT INTO friend_requests (
 ) VALUES (
     $1, $2, $3, $4, $5, $6
 )
+ON CONFLICT (from_user_id, to_user_id) WHERE status = 'pending' DO NOTHING
 RETURNING id, from_user_id, to_user_id, status, created_at, responded_at;
 
 -- name: GetFriendRequestByID :one

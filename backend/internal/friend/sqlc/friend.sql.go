@@ -210,6 +210,7 @@ INSERT INTO friend_requests (
 ) VALUES (
     $1, $2, $3, $4, $5, $6
 )
+ON CONFLICT (from_user_id, to_user_id) WHERE status = 'pending' DO NOTHING
 RETURNING id, from_user_id, to_user_id, status, created_at, responded_at
 `
 
@@ -222,6 +223,7 @@ type InsertFriendRequestParams struct {
 	RespondedAt pgtype.Timestamptz
 }
 
+// No row: the pair already has a pending request in this direction.
 func (q *Queries) InsertFriendRequest(ctx context.Context, arg InsertFriendRequestParams) (FriendRequest, error) {
 	row := q.db.QueryRow(ctx, insertFriendRequest,
 		arg.ID,

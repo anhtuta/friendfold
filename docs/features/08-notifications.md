@@ -1,6 +1,6 @@
 # Feature 08: Notifications
 
-**Status:** In progress (phase 2)  
+**Status:** In progress (phase 3)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -180,7 +180,7 @@ Hidden notifications are left out after a page is read. A page can be short or e
 | `comment` | Comment created; *new:* comment deleted |
 | `post` | Post deleted |
 
-**How events travel (Q3):** today these modules call an `Events` interface after saving, and it does nothing. Instead, each module saves its event through `internal/platform` in the same transaction as the change. The worker then passes it to `notification`. This replaces the `Events` interfaces for the events above, so [04](04-friends.md) (F-04-16), [05](05-posts.md) (F-05-09) and [07](07-likes-and-comments.md) (F-07-13) change in the PRs that do it.
+**How events travel (Q3):** each module saves its event through `internal/platform/outbox` in the same transaction as the change. The worker then passes it to `notification`. This replaces the `Events` interfaces for the events above, so [04](04-friends.md) (F-04-16), [05](05-posts.md) (F-05-09) and [07](07-likes-and-comments.md) (F-07-13) change in the PRs that do it. The worker holds one database connection while the lookups below use another, so `PGX_MAX_CONNS` must be at least 2.
 
 **What `notification` asks for:**
 
@@ -288,7 +288,7 @@ Acceptance:
 
 ### Phase 3 — Creating notifications (backend)
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -296,16 +296,16 @@ Work:
 
 Acceptance:
 
-- [ ] The migration runs up and down against Postgres in CI.
-- [ ] Each type reaches the right people. Your own actions notify nobody.
-- [ ] A reply to the post author's own comment creates one notification.
-- [ ] A parent comment's author who can no longer see the post is not notified.
-- [ ] 50 simultaneous likes on one post create one notification.
-- [ ] A like from another person marks an existing notification unread and moves it to the top.
-- [ ] Every action saves its event in the same transaction, and a repeated like saves none.
-- [ ] If the API stops right after an action, its notification appears after a restart.
-- [ ] An event whose cause is already gone creates nothing.
-- [ ] A failure in `notification` does not affect the like, comment or request.
+- [x] The migration runs up and down against Postgres in CI.
+- [x] Each type reaches the right people. Your own actions notify nobody.
+- [x] A reply to the post author's own comment creates one notification.
+- [x] A parent comment's author who can no longer see the post is not notified.
+- [x] 50 simultaneous likes on one post create one notification.
+- [x] A like from another person marks an existing notification unread and moves it to the top.
+- [x] Every action saves its event in the same transaction, and a repeated like saves none.
+- [x] If the API stops right after an action, its notification appears after a restart.
+- [x] An event whose cause is already gone creates nothing.
+- [x] A failure in `notification` does not affect the like, comment or request.
 
 ### Phase 4 — Removing notifications (backend)
 

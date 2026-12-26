@@ -91,27 +91,20 @@ type People interface {
 	ByIDs(ctx context.Context, ids []int64) (map[int64]post.Person, error)
 }
 
-// Created is one new comment or reply, for Events.
+// EventCreated is the outbox event saved with a new comment or reply. Its
+// payload is a Created.
+const EventCreated = "comment.created"
+
+// Created describes one new comment or reply.
 type Created struct {
-	CommentID    int64
-	PostID       int64
-	PostAuthorID int64
-	AuthorID     int64
-	// ParentID and ParentAuthorID are 0 for a top-level comment.
-	ParentID       int64
-	ParentAuthorID int64
+	CommentID    int64 `json:"commentId,string"`
+	PostID       int64 `json:"postId,string"`
+	PostAuthorID int64 `json:"postAuthorId,string"`
+	AuthorID     int64 `json:"authorId,string"`
+	// ParentAuthorID wrote the comment this replies to. 0 for a top-level
+	// comment.
+	ParentAuthorID int64 `json:"parentAuthorId,string"`
 }
-
-// Events lets notifications (08) follow comments. Errors are logged, never
-// returned to the client.
-type Events interface {
-	CommentCreated(ctx context.Context, c Created) error
-}
-
-// NoopEvents ignores every event.
-type NoopEvents struct{}
-
-func (NoopEvents) CommentCreated(context.Context, Created) error { return nil }
 
 type idGen interface {
 	Next(ctx context.Context) (int64, error)
@@ -127,23 +120,19 @@ type Service struct {
 	posts   Posts
 	blocks  Blocks
 	people  People
-	events  Events
 	ids     idGen
 	limiter limiter
 	logger  *slog.Logger
 	now     func() time.Time
 }
 
-// NewService wires dependencies. events, limiter, and logger may be nil.
-func NewService(repo repo, posts Posts, blocks Blocks, people People, events Events, ids idGen, limiter limiter, logger *slog.Logger) *Service {
+// NewService wires dependencies. limiter and logger may be nil.
+func NewService(repo repo, posts Posts, blocks Blocks, people People, ids idGen, limiter limiter, logger *slog.Logger) *Service {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	if events == nil {
-		events = NoopEvents{}
-	}
 	return &Service{
-		repo: repo, posts: posts, blocks: blocks, people: people, events: events,
+		repo: repo, posts: posts, blocks: blocks, people: people,
 		ids: ids, limiter: limiter, logger: logger, now: time.Now,
 	}
 }
@@ -186,6 +175,8 @@ func (s *Service) Create(ctx context.Context, userID, postID, parentID int64, ra
 	}
 	c, err := s.repo.Insert(ctx, Comment{
 		ID: id, PostID: postID, AuthorID: userID, ParentID: parentID, Body: body, CreatedAt: s.now().UTC(),
+	}, Created{
+		CommentID: id, PostID: postID, PostAuthorID: postAuthorID, AuthorID: userID, ParentAuthorID: parent.AuthorID,
 	})
 	if err != nil {
 		return Comment{}, err
@@ -193,13 +184,6 @@ func (s *Service) Create(ctx context.Context, userID, postID, parentID int64, ra
 	c.Author = author
 	if parentID == 0 {
 		c.Replies = &Page{}
-	}
-	if err := s.events.CommentCreated(ctx, Created{
-		CommentID: c.ID, PostID: postID, PostAuthorID: postAuthorID, AuthorID: userID,
-		ParentID: parentID, ParentAuthorID: parent.AuthorID,
-	}); err != nil {
-		s.logger.Error("comment event",
-			slog.Int64("comment_id", c.ID), slog.Int64("user_id", userID), slog.String("error", err.Error()))
 	}
 	return c, nil
 }

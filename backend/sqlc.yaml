@@ -87,3 +87,12 @@ sql:
         out: internal/comment/sqlc
         sql_package: pgx/v5
         emit_empty_slices: true
+  - engine: postgresql
+    queries: db/queries/notification.sql
+    schema: db/migrations/00012_notifications.sql
+    gen:
+      go:
+        package: sqlc
+        out: internal/notification/sqlc
+        sql_package: pgx/v5
+        emit_empty_slices: true

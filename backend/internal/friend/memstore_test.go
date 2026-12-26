@@ -2,6 +2,7 @@ package friend
 
 import (
 	"context"
+	"fmt"
 	"sync"
 	"time"
 )
@@ -12,6 +13,7 @@ type memRepo struct {
 	pending  map[[2]int64]int64
 	friends  map[[2]int64]Edge
 	blocks   map[[2]int64]Block
+	events   []string // "type from→to"
 }
 
 func newMemRepo() *memRepo {
@@ -25,6 +27,14 @@ func newMemRepo() *memRepo {
 
 func (m *memRepo) InTx(_ context.Context, fn func(repo) error) error {
 	return fn(m)
+}
+
+func (m *memRepo) SaveEvent(_ context.Context, eventType string, payload any) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	e := payload.(RequestEvent)
+	m.events = append(m.events, fmt.Sprintf("%s %d→%d", eventType, e.FromUserID, e.ToUserID))
+	return nil
 }
 
 func (m *memRepo) InsertRequest(_ context.Context, r Request) (Request, error) {

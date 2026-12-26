@@ -5,15 +5,18 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/anhtuta/friendfold/backend/internal/platform/outbox"
 	"github.com/anhtuta/friendfold/backend/internal/post"
 	"github.com/anhtuta/friendfold/backend/internal/reaction/sqlc"
 )
 
 type repo interface {
-	// Like reports whether it added a like; false means it was there already.
-	Like(ctx context.Context, postID, userID int64, at time.Time) (bool, error)
+	// Like reports whether it added a like, and saves EventPostLiked with it.
+	// false means it was there already.
+	Like(ctx context.Context, l Like, at time.Time) (bool, error)
 	// Unlike reports whether it removed a like.
 	Unlike(ctx context.Context, postID, userID int64) (bool, error)
 	LikesForPosts(ctx context.Context, viewerID int64, postIDs []int64) (map[int64]post.Likes, error)
@@ -22,24 +25,43 @@ type repo interface {
 // Store is the Postgres implementation of repo. It also gives the post module
 // its like counts.
 type Store struct {
-	q *sqlc.Queries
+	db     post.TxDB
+	q      *sqlc.Queries
+	events *outbox.Writer
 }
 
-// NewStore wraps a pgx pool.
-func NewStore(db sqlc.DBTX) *Store {
-	return &Store{q: sqlc.New(db)}
+// NewStore wraps a pgx pool. Events are saved through events.
+func NewStore(db post.TxDB, events *outbox.Writer) *Store {
+	return &Store{db: db, q: sqlc.New(db), events: events}
 }
 
-func (s *Store) Like(ctx context.Context, postID, userID int64, at time.Time) (bool, error) {
-	n, err := s.q.AddLike(ctx, sqlc.AddLikeParams{
-		PostID:    postID,
-		UserID:    userID,
-		CreatedAt: pgtype.Timestamptz{Time: at, Valid: true},
+func (s *Store) Like(ctx context.Context, l Like, at time.Time) (bool, error) {
+	var added bool
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		n, err := sqlc.New(tx).AddLike(ctx, sqlc.AddLikeParams{
+			PostID:    l.PostID,
+			UserID:    l.UserID,
+			CreatedAt: pgtype.Timestamptz{Time: at, Valid: true},
+		})
+		if err != nil || n == 0 {
+			return err
+		}
+		added = true
+		return s.events.Save(ctx, tx, EventPostLiked, l)
 	})
 	if err != nil {
 		return false, fmt.Errorf("like: %w", err)
 	}
-	return n > 0, nil
+	return added, nil
+}
+
+// Liked reports whether userID likes the post now.
+func (s *Store) Liked(ctx context.Context, userID, postID int64) (bool, error) {
+	liked, err := s.q.HasLike(ctx, sqlc.HasLikeParams{PostID: postID, UserID: userID})
+	if err != nil {
+		return false, fmt.Errorf("has like: %w", err)
+	}
+	return liked, nil
 }
 
 func (s *Store) Unlike(ctx context.Context, postID, userID int64) (bool, error) {

@@ -2,7 +2,9 @@ package reaction
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -10,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/dbtest"
+	"github.com/anhtuta/friendfold/backend/internal/platform/outbox/outboxtest"
 	"github.com/anhtuta/friendfold/backend/internal/post"
 )
 
@@ -48,7 +51,7 @@ func TestStoreLikes(t *testing.T) {
 	dbtest.InsertUser(t, pool, 2, "lan@example.com")
 	insertPost(t, pool, 10, 1)
 	insertPost(t, pool, 11, 1)
-	s := NewStore(pool)
+	s := NewStore(pool, outboxtest.NewWriter())
 
 	steps := []struct {
 		name    string
@@ -69,7 +72,7 @@ func TestStoreLikes(t *testing.T) {
 		var changed bool
 		var err error
 		if step.like {
-			changed, err = s.Like(ctx, 10, step.user, at)
+			changed, err = s.Like(ctx, Like{PostID: 10, PostAuthorID: 1, UserID: step.user}, at)
 		} else {
 			changed, err = s.Unlike(ctx, 10, step.user)
 		}
@@ -99,7 +102,7 @@ func TestStoreSimultaneousLikes(t *testing.T) {
 		dbtest.InsertUser(t, pool, id, fmt.Sprintf("user%d@example.com", id))
 	}
 	insertPost(t, pool, 10, 1)
-	s := NewStore(pool)
+	s := NewStore(pool, outboxtest.NewWriter())
 	// everyone runs fn for each user three times at once.
 	everyone := func(fn func(user int64) error) {
 		var wg sync.WaitGroup
@@ -114,8 +117,43 @@ func TestStoreSimultaneousLikes(t *testing.T) {
 		}
 		wg.Wait()
 	}
-	everyone(func(user int64) error { _, err := s.Like(ctx, 10, user, at); return err })
+	everyone(func(user int64) error {
+		_, err := s.Like(ctx, Like{PostID: 10, PostAuthorID: 1, UserID: user}, at)
+		return err
+	})
 	want(t, pool, s, "all like", 10, users)
 	everyone(func(user int64) error { _, err := s.Unlike(ctx, 10, user); return err })
 	want(t, pool, s, "all unlike", 10, 0)
+}
+
+func TestStoreSavesEventsWithLikes(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := dbtest.New(t)
+	dbtest.InsertUser(t, pool, 1, "minh@example.com")
+	dbtest.InsertUser(t, pool, 2, "lan@example.com")
+	insertPost(t, pool, 10, 1)
+	like := Like{PostID: 10, PostAuthorID: 1, UserID: 2}
+
+	// Without its event, the like is not saved either.
+	if _, err := NewStore(pool, outboxtest.Failing()).Like(ctx, like, at); !errors.Is(err, outboxtest.ErrSave) {
+		t.Errorf("Like = %v, want the outbox error", err)
+	}
+	s := NewStore(pool, outboxtest.NewWriter())
+	want(t, pool, s, "event not saved", 10, 0)
+
+	for range 2 { // the second like changes nothing
+		if _, err := s.Like(ctx, like, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	events := []string{`post.liked {"postId": "10", "userId": "2", "postAuthorId": "1"}`}
+	if got := outboxtest.Saved(t, pool); !slices.Equal(got, events) {
+		t.Errorf("events = %q, want %q", got, events)
+	}
+	for user, liked := range map[int64]bool{1: false, 2: true} {
+		if got, err := s.Liked(ctx, user, 10); err != nil || got != liked {
+			t.Errorf("Liked by %d = %v, %v", user, got, err)
+		}
+	}
 }

@@ -72,10 +72,11 @@ const (
 	defaultMediaS3SecretKey = "friendfold"
 
 	maxSnowflakeWorkerID = 1023 // 10 bits in the Snowflake layout
-	minPGXMaxConns       = 1
-	maxPGXMaxConns       = 100
-	minSMTPPort          = 1
-	maxSMTPPort          = 65535
+	// The outbox worker holds one connection while its handlers use another.
+	minPGXMaxConns = 2
+	maxPGXMaxConns = 100
+	minSMTPPort    = 1
+	maxSMTPPort    = 65535
 )
 
 // Load reads configuration from environment variables. Unless APP_ENV is

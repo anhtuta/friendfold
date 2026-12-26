@@ -23,8 +23,10 @@ import (
 	"github.com/anhtuta/friendfold/backend/internal/comment"
 	"github.com/anhtuta/friendfold/backend/internal/feed"
 	"github.com/anhtuta/friendfold/backend/internal/friend"
+	"github.com/anhtuta/friendfold/backend/internal/notification"
 	"github.com/anhtuta/friendfold/backend/internal/platform/dbtest"
 	httpx "github.com/anhtuta/friendfold/backend/internal/platform/http"
+	"github.com/anhtuta/friendfold/backend/internal/platform/outbox"
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
 	"github.com/anhtuta/friendfold/backend/internal/post"
 	"github.com/anhtuta/friendfold/backend/internal/profile"
@@ -35,7 +37,8 @@ var feedNow = time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC)
 
 const testOrigin = "http://web.test"
 
-// feedFixture runs the feed, posts, likes and comments over the real modules and Postgres.
+// feedFixture runs the feed, posts, likes, comments, friends and notifications
+// over the real modules and Postgres.
 type feedFixture struct {
 	pool    *pgxpool.Pool
 	db      *countingDB
@@ -45,6 +48,7 @@ type feedFixture struct {
 	post    *post.Service
 	sess    *session.Store
 	ids     testIDs
+	notify  *notification.Service
 	h       http.Handler
 }
 
@@ -60,17 +64,22 @@ func newFeedFixture(t *testing.T) *feedFixture {
 	rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
 	t.Cleanup(func() { _ = rdb.Close() })
 	people := friendPeople{profiles: profile.NewStore(db), users: auth.NewStore(db)}
-	f := &feedFixture{pool: pool, db: db, friends: friend.NewStore(db), sess: session.NewStore(rdb)}
-	f.posts = post.NewStore(countingTxDB{countingDB: db, TxDB: pool})
-	f.friend = friend.NewService(f.friends, people, nil, nil, nil, nil)
+	txDB := countingTxDB{countingDB: db, TxDB: pool}
+	f := &feedFixture{pool: pool, db: db, sess: session.NewStore(rdb)}
+	events := outbox.NewWriter(&f.ids)
+	f.friends = friend.NewStore(txDB, events)
+	f.posts = post.NewStore(txDB)
+	f.friend = friend.NewService(f.friends, people, &f.ids, nil, nil)
 	f.post = post.NewService(f.posts, f.friend, postPeople{people: people}, nil, nil, nil, nil)
-	likes := reaction.NewStore(db)
-	comments := comment.NewStore(countingTxDB{countingDB: db, TxDB: pool})
+	likes := reaction.NewStore(txDB, events)
+	comments := comment.NewStore(txDB, events)
 	f.post.WithLikes(likes).WithComments(comments)
+	f.notify = notification.NewService(f.post, f.friend, likes, comments, &f.ids)
 	r := chi.NewRouter()
+	friend.NewHandler(f.friend, f.sess, testOrigin).Mount(r)
 	post.NewHandler(f.post, f.sess, testOrigin).Mount(r)
-	reaction.NewHandler(reaction.NewService(likes, f.post, postPeople{people: people}, nil, nil, nil), f.sess, testOrigin).Mount(r)
-	comment.NewHandler(comment.NewService(comments, f.post, f.friend, postPeople{people: people}, nil, &f.ids, nil, nil), f.sess, testOrigin).Mount(r)
+	reaction.NewHandler(reaction.NewService(likes, f.post, postPeople{people: people}, nil, nil), f.sess, testOrigin).Mount(r)
+	comment.NewHandler(comment.NewService(comments, f.post, f.friend, postPeople{people: people}, &f.ids, nil, nil), f.sess, testOrigin).Mount(r)
 	feed.NewHandler(feed.NewService(f.friend, f.post, nil, nil), f.sess, "http://media.test").Mount(r)
 	f.h = r
 	return f
