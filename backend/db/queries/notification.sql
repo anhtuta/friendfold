@@ -41,3 +41,35 @@ WHERE updated_at <= @until
     (recipient_id = @user_a::bigint AND actor_id = @user_b::bigint)
     OR (recipient_id = @user_b::bigint AND actor_id = @user_a::bigint)
   );
+
+-- name: ListNotifications :many
+SELECT * FROM notifications
+WHERE recipient_id = @recipient_id
+ORDER BY updated_at DESC, id DESC
+LIMIT @fetch_limit;
+
+-- name: ListNotificationsAfter :many
+SELECT * FROM notifications
+WHERE recipient_id = @recipient_id
+  AND (updated_at, id) < (@updated_at::timestamptz, @id::bigint)
+ORDER BY updated_at DESC, id DESC
+LIMIT @fetch_limit;
+
+-- name: CountUnread :one
+-- Stops counting at max_count.
+SELECT count(*) FROM (
+    SELECT 1 FROM notifications
+    WHERE recipient_id = @recipient_id AND read_at IS NULL
+    LIMIT @max_count
+) AS unread;
+
+-- name: MarkRead :execrows
+-- Keeps the time it was first read. 0 rows: it is missing or someone else's.
+UPDATE notifications
+SET read_at = COALESCE(read_at, now())
+WHERE id = @id AND recipient_id = @recipient_id;
+
+-- name: MarkAllRead :exec
+UPDATE notifications
+SET read_at = now()
+WHERE recipient_id = @recipient_id AND read_at IS NULL;

@@ -48,3 +48,21 @@ SELECT
     ) AS liked_by_me
 FROM reaction_counts AS c
 WHERE c.post_id = ANY(@post_ids::bigint[]);
+
+-- name: LatestLikers :many
+-- For each post: the latest per_post people who like it, newest first, and how
+-- many like it, both without author_id. Posts that never had a like have no row.
+SELECT
+    c.post_id,
+    (c.like_count - (
+        SELECT count(*) FROM reactions AS own
+        WHERE own.post_id = c.post_id AND own.user_id = @author_id
+    ))::int AS others,
+    ARRAY(
+        SELECT r.user_id FROM reactions AS r
+        WHERE r.post_id = c.post_id AND r.user_id <> @author_id
+        ORDER BY r.created_at DESC, r.user_id
+        LIMIT @per_post
+    )::bigint[] AS latest
+FROM reaction_counts AS c
+WHERE c.post_id = ANY(@post_ids::bigint[]);

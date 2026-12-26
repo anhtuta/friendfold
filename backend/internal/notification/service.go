@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -15,6 +16,7 @@ import (
 	"github.com/anhtuta/friendfold/backend/internal/comment"
 	"github.com/anhtuta/friendfold/backend/internal/friend"
 	"github.com/anhtuta/friendfold/backend/internal/platform/outbox"
+	"github.com/anhtuta/friendfold/backend/internal/platform/ratelimit"
 	"github.com/anhtuta/friendfold/backend/internal/post"
 	"github.com/anhtuta/friendfold/backend/internal/reaction"
 )
@@ -50,6 +52,9 @@ type Likes interface {
 	Liked(ctx context.Context, userID, postID int64) (bool, error)
 	// LikedByOthers reports whether anyone except authorID likes the post.
 	LikedByOthers(ctx context.Context, postID, authorID int64) (bool, error)
+	// LatestLikers returns, for posts by authorID, the last perPost people who
+	// liked each, and how many did, both without authorID.
+	LatestLikers(ctx context.Context, authorID int64, postIDs []int64, perPost int32) (map[int64]reaction.Likers, error)
 }
 
 // Comments answers whether a comment is still there. comment.Store implements
@@ -58,22 +63,56 @@ type Comments interface {
 	IsLive(ctx context.Context, commentID int64) (bool, error)
 }
 
+// People resolves user cards. Implemented over profile + auth in cmd/api.
+// ByIDs omits users who no longer exist.
+type People interface {
+	ByIDs(ctx context.Context, ids []int64) (map[int64]post.Person, error)
+}
+
 type idGen interface {
 	Next(ctx context.Context) (int64, error)
 }
 
-// Service turns events into notifications.
+type limiter interface {
+	Allow(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Result, error)
+}
+
+// Deps is what a Service needs. Limiter and Logger may be nil.
+type Deps struct {
+	Store    *Store
+	Posts    Posts
+	Friends  Friends
+	Likes    Likes
+	Comments Comments
+	People   People
+	IDs      idGen
+	Limiter  limiter
+	Logger   *slog.Logger
+}
+
+// Service turns events into notifications (this file) and shows them to their
+// recipient (read.go).
 type Service struct {
+	store    *Store
 	posts    Posts
 	friends  Friends
 	likes    Likes
 	comments Comments
+	people   People
 	ids      idGen
+	limiter  limiter
+	logger   *slog.Logger
 }
 
 // NewService wires dependencies.
-func NewService(posts Posts, friends Friends, likes Likes, comments Comments, ids idGen) *Service {
-	return &Service{posts: posts, friends: friends, likes: likes, comments: comments, ids: ids}
+func NewService(d Deps) *Service {
+	if d.Logger == nil {
+		d.Logger = slog.Default()
+	}
+	return &Service{
+		store: d.Store, posts: d.Posts, friends: d.Friends, likes: d.Likes, comments: d.Comments,
+		people: d.People, ids: d.IDs, limiter: d.Limiter, logger: d.Logger,
+	}
 }
 
 // Handlers is what the outbox worker calls for each event type.

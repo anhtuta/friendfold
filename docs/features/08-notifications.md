@@ -1,6 +1,6 @@
 # Feature 08: Notifications
 
-**Status:** In progress (phase 4)  
+**Status:** In progress (phase 5)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -189,6 +189,7 @@ Hidden notifications are left out after a page is read. A page can be short or e
 | "Can this user see post X?" | `post`, with the existing `VisibleAuthor` |
 | "Is this friend request still pending?" | `friend`, as a new lookup |
 | "Does this user still like post X?" | `reaction`, as a new lookup |
+| "Does anyone except the author like post X?" | `reaction`, as a new lookup |
 | "Is this comment still live?" | `comment`, as a new lookup |
 | Which of these users are in a block with user X | `friend`, with the existing `BlockedAmong` |
 | The latest few people who liked each post, and how many, excluding the author | `reaction`, as a new batch lookup |
@@ -325,7 +326,7 @@ Acceptance:
 
 ### Phase 5 — Reading notifications (backend)
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -333,10 +334,10 @@ Work:
 
 Acceptance:
 
-- [ ] Someone else's notification is a 404.
-- [ ] People in a block with the viewer are hidden in either direction. A failed block lookup returns 500.
-- [ ] Paging does not skip or repeat notifications that share a timestamp.
-- [ ] The number of queries per page is the same for 1 and 50 notifications.
+- [x] Someone else's notification is a 404.
+- [x] People in a block with the viewer are hidden in either direction. A failed block lookup returns 500.
+- [x] Paging does not skip or repeat notifications that share a timestamp.
+- [x] The number of queries per page is the same for 1 and 50 notifications.
 
 ### Phase 6 — Bell and tray (UI)
 

@@ -8,6 +8,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/anhtuta/friendfold/backend/internal/notification/sqlc"
+	"github.com/anhtuta/friendfold/backend/internal/post"
 )
 
 // row is a new notifications row. An ID of 0 is stored as NULL.
@@ -81,6 +82,73 @@ func removeBetweenUntil(ctx context.Context, db sqlc.DBTX, a, b int64, until tim
 func removed(err error) error {
 	if err != nil {
 		return fmt.Errorf("remove notifications: %w", err)
+	}
+	return nil
+}
+
+// Store reads notifications and marks them as read.
+type Store struct {
+	q *sqlc.Queries
+}
+
+// NewStore wraps a pgx pool.
+func NewStore(db sqlc.DBTX) *Store {
+	return &Store{q: sqlc.New(db)}
+}
+
+// position is a place in the list; the zero value is the start.
+type position struct {
+	at time.Time
+	id int64
+}
+
+func (s *Store) list(ctx context.Context, recipientID int64, after position, limit int32) ([]Notification, error) {
+	var rows []sqlc.Notification
+	var err error
+	if after.id == 0 {
+		rows, err = s.q.ListNotifications(ctx, sqlc.ListNotificationsParams{RecipientID: recipientID, FetchLimit: limit})
+	} else {
+		rows, err = s.q.ListNotificationsAfter(ctx, sqlc.ListNotificationsAfterParams{
+			RecipientID: recipientID, UpdatedAt: pgTime(after.at), ID: after.id, FetchLimit: limit,
+		})
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list notifications: %w", err)
+	}
+	out := make([]Notification, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, Notification{
+			ID: r.ID, Type: r.Type, actorID: r.ActorID.Int64, PostID: r.PostID.Int64, CommentID: r.CommentID.Int64,
+			ActorCount: 1, ReadAt: r.ReadAt.Time, UpdatedAt: r.UpdatedAt.Time,
+		})
+	}
+	return out, nil
+}
+
+// unread counts at most maxUnread.
+func (s *Store) unread(ctx context.Context, recipientID int64) (int, error) {
+	n, err := s.q.CountUnread(ctx, sqlc.CountUnreadParams{RecipientID: recipientID, MaxCount: maxUnread})
+	if err != nil {
+		return 0, fmt.Errorf("count unread notifications: %w", err)
+	}
+	return int(n), nil
+}
+
+// markRead returns post.ErrNotFound if the recipient has no such notification.
+func (s *Store) markRead(ctx context.Context, recipientID, id int64) error {
+	n, err := s.q.MarkRead(ctx, sqlc.MarkReadParams{RecipientID: recipientID, ID: id})
+	if err != nil {
+		return fmt.Errorf("mark notification read: %w", err)
+	}
+	if n == 0 {
+		return post.ErrNotFound
+	}
+	return nil
+}
+
+func (s *Store) markAllRead(ctx context.Context, recipientID int64) error {
+	if err := s.q.MarkAllRead(ctx, recipientID); err != nil {
+		return fmt.Errorf("mark all notifications read: %w", err)
 	}
 	return nil
 }
