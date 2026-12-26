@@ -1640,16 +1640,6 @@ export interface components {
                 "application/json": components["schemas"]["ErrorEnvelope"];
             };
         };
-        /** @description The caller must choose a username before posting */
-        PostUsernameRequired: {
-            headers: {
-                "X-Request-Id": components["headers"]["RequestId"];
-                [name: string]: unknown;
-            };
-            content: {
-                "application/json": components["schemas"]["ErrorEnvelope"];
-            };
-        };
         /** @description The caller must choose a username first */
         UsernameRequired: {
             headers: {
@@ -2631,7 +2621,7 @@ export interface operations {
             400: components["responses"]["PostCreateError"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["OriginMismatch"];
-            409: components["responses"]["PostUsernameRequired"];
+            409: components["responses"]["UsernameRequired"];
             429: components["responses"]["RateLimited"];
         };
     };

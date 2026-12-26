@@ -197,7 +197,7 @@ func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ErrUnauthenticated):
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
 	case errors.Is(err, ErrUsernameRequired):
-		httpx.WriteError(w, http.StatusConflict, "username_required", "Choose a username before posting")
+		httpx.WriteError(w, http.StatusConflict, "username_required", "Choose a username first")
 	case errors.Is(err, ErrInvalidMedia):
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_media", "One or more photos can no longer be used. Remove them and try again")
 	case errors.Is(err, ErrInvalidImage):
