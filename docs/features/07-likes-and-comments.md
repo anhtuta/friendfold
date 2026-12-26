@@ -4,7 +4,7 @@
 **Owner:** —  
 **Plan version:** 2
 
-> Waiting for the owner. Confirm the six [decisions](#decisions) and the [details](#details-to-confirm) before any implementation. The rest of the plan is written as if every recommended option is chosen, and changes if the owner picks another.
+> The owner confirmed all six [decisions](#decisions) and the [details](#confirmed-details) on 2026-12-26. Implement phases in order.
 
 ## Goal
 
@@ -369,89 +369,81 @@ Acceptance:
 
 ## Decisions
 
-All six are **Proposed**. The owner decides.
+The owner confirmed all six on 2026-12-26, choosing the recommended option each time.
 
 ### Q1 — Where are the counts stored?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 **Context:** Version 1 put `like_count` and `comment_count` on `posts`. ADR 0004 says a module's tables are its own, so `reaction` and `comment` could not update them directly. The feed also chooses posts from an index alone, which works well only while most of the `posts` table is unchanged since the last vacuum. Every like would change it. We have not measured how much that would slow the feed.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. A small count table in each module (recommended)** | Follows ADR 0004; always matches the likes and comments; likes do not touch `posts` | Two more queries per page of posts; two more tables |
+| **A. A small count table in each module (chosen)** | Follows ADR 0004; always matches the likes and comments; likes do not touch `posts` | Two more queries per page of posts; two more tables |
 | B. Columns on `posts` | Counts come with the post, with no extra queries | Breaks ADR 0004 or needs a transaction across modules; every like changes the table the feed depends on |
 | C. Count the rows on every read | No stored counts, so nothing can be wrong | Slower as a post gets more likes, on every card of every page |
 | D. Count in Redis, saved to Postgres later | Fastest for very popular posts | Counts can be lost or wrong, and need repair jobs before we have the traffic |
 
-**Recommendation:** Option A. [ADR 0003](../decisions/0003-postgres-redis.md) and the overview mention a Redis cache for counts. If you choose A, both will say that it comes later, if measurements show a need.
+A Redis cache for these counts comes later, only if measurements show a need. [ADR 0003](../decisions/0003-postgres-redis.md) and the [overview](../00-project-overview.md) say the same.
 
 ### Q2 — What happens to comments between people who blocked each other?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 **Context:** You block Sam. Sam has commented on a mutual friend's post, and earlier on one of yours. [ADR 0010](../decisions/0010-symmetric-friendships-and-blocks.md) hides blocked people from each other, but says nothing about comments on other people's posts.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Hide them from both of you everywhere, and hide Sam's comments on your posts from everyone (recommended)** | Matches ADR 0010; Sam's old comments do not stay on your posts where you cannot see or delete them | Counts can be higher than what you see; replies under a hidden comment disappear too |
+| **A. Hide them from both of you everywhere, and hide Sam's comments on your posts from everyone (chosen)** | Matches ADR 0010; Sam's old comments do not stay on your posts where you cannot see or delete them | Counts can be higher than what you see; replies under a hidden comment disappear too |
 | B. Hide them only between the two of you | Simpler rule | Your friends still see Sam's comments on your posts, but you do not, so you cannot remove them |
 | C. Show an "unavailable" placeholder | Counts match; other people's replies stay | Reveals that a block probably exists |
 | D. Show everything | Simplest | Blocking does not stop someone from reaching you in comments |
 
-**Recommendation:** Option A. Nothing is deleted, so unblocking brings the comments back. Exact counts for each viewer would need a block check across all comments of every post on a page.
+Nothing is deleted, so unblocking brings the comments back. Exact counts for each viewer would need a block check across all comments of every post on a page.
 
 ### Q3 — What does a deleted comment look like?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. A "Comment deleted" placeholder only if it has replies; otherwise it disappears (recommended)** | Keeps other people's replies; no clutter | Two cases to build and test |
+| **A. A "Comment deleted" placeholder only if it has replies; otherwise it disappears (chosen)** | Keeps other people's replies; no clutter | Two cases to build and test |
 | B. Always a placeholder (version 1) | One rule | Long threads fill with empty placeholders |
 | C. Delete the replies too | Simplest list | One person can delete other people's words |
 
-**Recommendation:** Option A.
-
 ### Q4 — Can signed-out visitors read comments on public posts?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 **Context:** Signed-out visitors can already open public posts. Friend lists, however, require signing in.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Yes, like the post itself (recommended)** | One rule: whoever sees the post sees its comments; shared links show the conversation | Commenters' names and words are open to anyone, including people they blocked who sign out |
+| **A. Yes, like the post itself (chosen)** | One rule: whoever sees the post sees its comments; shared links show the conversation | Commenters' names and words are open to anyone, including people they blocked who sign out |
 | B. No, they see only the counts and a link to log in | Protects commenters, who did not choose the post's privacy | A second visibility rule; shared links show less |
-
-**Recommendation:** Option A, because it is the simplest rule to explain. Choose B if protecting commenters matters more to you than open links.
 
 ### Q5 — What do feed and profile cards show?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Like button and counts; the comment count opens the post's page (recommended)** | Fast feed; one place for comments | Commenting takes one more click |
+| **A. Like button and counts; the comment count opens the post's page (chosen)** | Fast feed; one place for comments | Commenting takes one more click |
 | B. Also the two newest comments | The feed feels livelier | More queries and block checks on every feed page |
 | C. Comments open inside the card | No page change | The most UI work: long threads inside a scrolling feed |
 
-**Recommendation:** Option A. B or C can be added later without changing the endpoints for single posts.
+B or C can be added later without changing the endpoints for single posts.
 
 ### Q6 — In what order are comments shown?
 
-**Status:** Proposed
+**Status:** Decided — option A
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Newest comments first, replies oldest first (recommended)** | Your comment appears right below the composer; new activity is visible without loading more; replies read as a conversation | Top-level comments read backwards |
+| **A. Newest comments first, replies oldest first (chosen)** | Your comment appears right below the composer; new activity is visible without loading more; replies read as a conversation | Top-level comments read backwards |
 | B. Everything oldest first | Reads from the beginning | On long threads, new comments are hidden behind "Load more" |
 
-**Recommendation:** Option A.
-
-## Details to confirm
-
-Smaller choices. They apply unless the owner changes them.
+## Confirmed details
 
 - `commentCount` includes replies.
 - Post authors can delete any comment they can see on their posts, but not edit it.
@@ -466,4 +458,4 @@ Smaller choices. They apply unless the owner changes them.
 
 ## Open questions
 
-None beyond the decisions above.
+None.
