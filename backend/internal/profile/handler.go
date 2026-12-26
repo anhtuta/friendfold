@@ -1,7 +1,6 @@
 package profile
 
 import (
-	"context"
 	"errors"
 	"io"
 	"net/http"
@@ -14,8 +13,6 @@ import (
 	httpx "github.com/anhtuta/friendfold/backend/internal/platform/http"
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
 )
-
-type ctxKey struct{}
 
 // Handler serves /v1/me/profile and /v1/users/{username}.
 type Handler struct {
@@ -33,7 +30,7 @@ func NewHandler(svc *Service, sessions *session.Store, webOrigin string) *Handle
 func (h *Handler) Mount(r chi.Router) {
 	r.Route("/v1/me/profile", func(r chi.Router) {
 		r.Use(httpx.RequireOrigin(h.webOrigin))
-		r.Use(h.requireSession)
+		r.Use(httpx.RequireSession(h.sessions))
 		r.Get("/", h.getMe)
 		r.Patch("/", h.patchMe)
 		r.Post("/avatar", h.postAvatar)
@@ -41,7 +38,7 @@ func (h *Handler) Mount(r chi.Router) {
 		r.Post("/cover", h.postCover)
 		r.Delete("/cover", h.deleteCover)
 	})
-	r.Get("/v1/users/{username}", h.getPublic)
+	r.With(httpx.OptionalSession(h.sessions)).Get("/v1/users/{username}", h.getPublic)
 	r.Get("/v1/media/*", h.getMedia)
 }
 
@@ -52,7 +49,7 @@ type patchBody struct {
 }
 
 func (h *Handler) getMe(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.GetMe(r.Context(), sessionUserID(r))
+	out, err := h.svc.GetMe(r.Context(), httpx.SessionUserID(r))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -67,7 +64,7 @@ func (h *Handler) patchMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	out, err := h.svc.PatchMe(r.Context(), PatchInput{
-		UserID:      sessionUserID(r),
+		UserID:      httpx.SessionUserID(r),
 		IP:          httpx.ClientIP(r),
 		DisplayName: body.DisplayName,
 		Bio:         body.Bio,
@@ -98,12 +95,12 @@ func (h *Handler) deleteCover(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) upload(w http.ResponseWriter, r *http.Request, kind string) {
 	_, maxBytes, _ := kindLimits(kind)
-	raw, err := readUploadFile(w, r, maxBytes)
+	raw, err := httpx.ReadUpload(w, r, maxBytes)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
 	}
-	out, err := h.svc.UploadImage(r.Context(), sessionUserID(r), httpx.ClientIP(r), kind, raw)
+	out, err := h.svc.UploadImage(r.Context(), httpx.SessionUserID(r), httpx.ClientIP(r), kind, raw)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -112,7 +109,7 @@ func (h *Handler) upload(w http.ResponseWriter, r *http.Request, kind string) {
 }
 
 func (h *Handler) deleteMedia(w http.ResponseWriter, r *http.Request, kind string) {
-	out, err := h.svc.DeleteImage(r.Context(), sessionUserID(r), httpx.ClientIP(r), kind)
+	out, err := h.svc.DeleteImage(r.Context(), httpx.SessionUserID(r), httpx.ClientIP(r), kind)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -140,49 +137,8 @@ func (h *Handler) getMedia(w http.ResponseWriter, r *http.Request) {
 	_, _ = io.Copy(w, rc)
 }
 
-func readUploadFile(w http.ResponseWriter, r *http.Request, maxBytes int) ([]byte, error) {
-	r.Body = http.MaxBytesReader(w, r.Body, int64(maxBytes)+multipartSlack)
-	if err := r.ParseMultipartForm(int64(maxBytes) + multipartSlack); err != nil {
-		var maxErr *http.MaxBytesError
-		if errors.As(err, &maxErr) {
-			return nil, ErrTooLarge
-		}
-		return nil, ValidationError{Msg: "multipart body is invalid"}
-	}
-	form := r.MultipartForm
-	if form == nil {
-		return nil, ValidationError{Msg: "file is required"}
-	}
-	for name := range form.File {
-		if name != "file" {
-			return nil, ValidationError{Msg: "unexpected file field"}
-		}
-	}
-	files := form.File["file"]
-	if len(files) != 1 {
-		return nil, ValidationError{Msg: "file is required"}
-	}
-	f, err := files[0].Open()
-	if err != nil {
-		return nil, ValidationError{Msg: "file is required"}
-	}
-	defer f.Close()
-	raw, err := io.ReadAll(io.LimitReader(f, int64(maxBytes)+1))
-	if err != nil {
-		var maxErr *http.MaxBytesError
-		if errors.As(err, &maxErr) {
-			return nil, ErrTooLarge
-		}
-		return nil, ValidationError{Msg: "file is required"}
-	}
-	if len(raw) > maxBytes {
-		return nil, ErrTooLarge
-	}
-	return raw, nil
-}
-
 func (h *Handler) getPublic(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.GetPublic(r.Context(), chi.URLParam(r, "username"), h.optionalUserID(r), httpx.ClientIP(r))
+	out, err := h.svc.GetPublic(r.Context(), chi.URLParam(r, "username"), httpx.SessionUserID(r), httpx.ClientIP(r))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -190,39 +146,15 @@ func (h *Handler) getPublic(w http.ResponseWriter, r *http.Request) {
 	writePublic(w, out)
 }
 
-func (h *Handler) requireSession(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie(httpx.SessionCookieName)
-		if err != nil || c.Value == "" {
-			httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
-			return
-		}
-		rec, err := h.sessions.GetAndTouch(r.Context(), c.Value)
-		if err != nil {
-			httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
-			return
-		}
-		httpx.SetLogUserID(r.Context(), rec.UserID)
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, rec.UserID)))
-	})
-}
-
-func (h *Handler) optionalUserID(r *http.Request) int64 {
-	c, err := r.Cookie(httpx.SessionCookieName)
-	if err != nil || c.Value == "" {
-		return 0
-	}
-	rec, err := h.sessions.GetAndTouch(r.Context(), c.Value)
-	if err != nil {
-		return 0
-	}
-	return rec.UserID
-}
-
 func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	var ve ValidationError
 	if errors.As(err, &ve) {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", ve.Msg)
+		return
+	}
+	var ue httpx.UploadError
+	if errors.As(err, &ue) {
+		httpx.WriteError(w, http.StatusBadRequest, "validation_error", ue.Msg)
 		return
 	}
 	var rl RateLimitError
@@ -248,7 +180,7 @@ func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
 	case errors.Is(err, ErrInvalidImage):
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_image", "Image is not a supported JPEG, PNG, or WebP")
-	case errors.Is(err, ErrTooLarge):
+	case errors.Is(err, ErrTooLarge), errors.Is(err, httpx.ErrUploadTooLarge):
 		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "File is too large")
 	case errors.Is(err, ErrMediaBusy):
 		httpx.WriteError(w, http.StatusServiceUnavailable, "media_busy", "We are processing a lot of images right now. Try again in a moment")
@@ -312,9 +244,4 @@ func strPtr(s string) *string {
 		return nil
 	}
 	return &s
-}
-
-func sessionUserID(r *http.Request) int64 {
-	id, _ := r.Context().Value(ctxKey{}).(int64)
-	return id
 }

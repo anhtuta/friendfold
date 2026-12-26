@@ -13,8 +13,6 @@ import (
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
 )
 
-type ctxKey struct{}
-
 // Handler serves /v1/friend-requests*, /v1/friends*, and /v1/blocks*.
 type Handler struct {
 	svc       *Service
@@ -31,7 +29,7 @@ func NewHandler(svc *Service, sessions *session.Store, webOrigin string) *Handle
 func (h *Handler) Mount(r chi.Router) {
 	r.Route("/v1/friend-requests", func(r chi.Router) {
 		r.Use(httpx.RequireOrigin(h.webOrigin))
-		r.Use(h.requireSession)
+		r.Use(httpx.RequireSession(h.sessions))
 		r.Post("/", h.create)
 		r.Get("/", h.listRequests)
 		r.Post("/{id}/accept", h.accept)
@@ -40,15 +38,15 @@ func (h *Handler) Mount(r chi.Router) {
 	})
 	r.Route("/v1/friends", func(r chi.Router) {
 		r.Use(httpx.RequireOrigin(h.webOrigin))
-		r.Use(h.requireSession)
+		r.Use(httpx.RequireSession(h.sessions))
 		r.Get("/", h.listMine)
 		r.Delete("/{userId}", h.unfriend)
 	})
-	r.With(httpx.RequireOrigin(h.webOrigin), h.requireSession).Get("/v1/users/{username}/friends", h.listUserFriends)
-	r.With(httpx.RequireOrigin(h.webOrigin), h.requireSession).Get("/v1/users/{username}/relationship", h.relationship)
+	r.With(httpx.RequireOrigin(h.webOrigin), httpx.RequireSession(h.sessions)).Get("/v1/users/{username}/friends", h.listUserFriends)
+	r.With(httpx.RequireOrigin(h.webOrigin), httpx.RequireSession(h.sessions)).Get("/v1/users/{username}/relationship", h.relationship)
 	r.Route("/v1/blocks", func(r chi.Router) {
 		r.Use(httpx.RequireOrigin(h.webOrigin))
-		r.Use(h.requireSession)
+		r.Use(httpx.RequireSession(h.sessions))
 		r.Get("/", h.listBlocks)
 		r.Post("/", h.block)
 		r.Delete("/{userId}", h.unblock)
@@ -65,7 +63,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "Request is invalid")
 		return
 	}
-	out, err := h.svc.Send(r.Context(), sessionUserID(r), body.Username, httpx.ClientIP(r))
+	out, err := h.svc.Send(r.Context(), httpx.SessionUserID(r), body.Username, httpx.ClientIP(r))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -85,7 +83,7 @@ func (h *Handler) listRequests(w http.ResponseWriter, r *http.Request) {
 	}
 	page, err := h.svc.ListRequests(
 		r.Context(),
-		sessionUserID(r),
+		httpx.SessionUserID(r),
 		r.URL.Query().Get("box"),
 		r.URL.Query().Get("cursor"),
 		limit,
@@ -122,7 +120,7 @@ func (h *Handler) respond(w http.ResponseWriter, r *http.Request, fn func(contex
 		h.writeErr(w, r, err)
 		return
 	}
-	out, err := fn(r.Context(), sessionUserID(r), id)
+	out, err := fn(r.Context(), httpx.SessionUserID(r), id)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -132,13 +130,13 @@ func (h *Handler) respond(w http.ResponseWriter, r *http.Request, fn func(contex
 
 func (h *Handler) listMine(w http.ResponseWriter, r *http.Request) {
 	h.writeFriendPage(w, r, func(ctx context.Context, limit int32) (FriendPage, error) {
-		return h.svc.ListMine(ctx, sessionUserID(r), r.URL.Query().Get("cursor"), limit)
+		return h.svc.ListMine(ctx, httpx.SessionUserID(r), r.URL.Query().Get("cursor"), limit)
 	})
 }
 
 func (h *Handler) listUserFriends(w http.ResponseWriter, r *http.Request) {
 	h.writeFriendPage(w, r, func(ctx context.Context, limit int32) (FriendPage, error) {
-		return h.svc.ListOfUser(ctx, sessionUserID(r), chi.URLParam(r, "username"), r.URL.Query().Get("cursor"), limit)
+		return h.svc.ListOfUser(ctx, httpx.SessionUserID(r), chi.URLParam(r, "username"), r.URL.Query().Get("cursor"), limit)
 	})
 }
 
@@ -170,7 +168,7 @@ func (h *Handler) unfriend(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	if err := h.svc.Unfriend(r.Context(), sessionUserID(r), peerID); err != nil {
+	if err := h.svc.Unfriend(r.Context(), httpx.SessionUserID(r), peerID); err != nil {
 		h.writeErr(w, r, err)
 		return
 	}
@@ -183,7 +181,7 @@ func (h *Handler) listBlocks(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	page, err := h.svc.ListBlocks(r.Context(), sessionUserID(r), r.URL.Query().Get("cursor"), limit)
+	page, err := h.svc.ListBlocks(r.Context(), httpx.SessionUserID(r), r.URL.Query().Get("cursor"), limit)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -204,7 +202,7 @@ func (h *Handler) block(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "Request is invalid")
 		return
 	}
-	item, err := h.svc.Block(r.Context(), sessionUserID(r), body.Username)
+	item, err := h.svc.Block(r.Context(), httpx.SessionUserID(r), body.Username)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -218,7 +216,7 @@ func (h *Handler) unblock(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	if err := h.svc.Unblock(r.Context(), sessionUserID(r), peerID); err != nil {
+	if err := h.svc.Unblock(r.Context(), httpx.SessionUserID(r), peerID); err != nil {
 		h.writeErr(w, r, err)
 		return
 	}
@@ -226,7 +224,7 @@ func (h *Handler) unblock(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) relationship(w http.ResponseWriter, r *http.Request) {
-	out, err := h.svc.Relationship(r.Context(), sessionUserID(r), chi.URLParam(r, "username"))
+	out, err := h.svc.Relationship(r.Context(), httpx.SessionUserID(r), chi.URLParam(r, "username"))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -237,23 +235,6 @@ func (h *Handler) relationship(w http.ResponseWriter, r *http.Request) {
 		body.RequestID = &id
 	}
 	httpx.WriteJSON(w, http.StatusOK, body)
-}
-
-func (h *Handler) requireSession(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie(httpx.SessionCookieName)
-		if err != nil || c.Value == "" {
-			httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
-			return
-		}
-		rec, err := h.sessions.GetAndTouch(r.Context(), c.Value)
-		if err != nil {
-			httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
-			return
-		}
-		httpx.SetLogUserID(r.Context(), rec.UserID)
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), ctxKey{}, rec.UserID)))
-	})
 }
 
 func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
@@ -395,9 +376,4 @@ func strPtr(s string) *string {
 		return nil
 	}
 	return &s
-}
-
-func sessionUserID(r *http.Request) int64 {
-	id, _ := r.Context().Value(ctxKey{}).(int64)
-	return id
 }

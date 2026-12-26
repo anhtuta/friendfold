@@ -35,6 +35,13 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - name: pnpm install
         run: pnpm install --frozen-lockfile
+      - name: API types match the OpenAPI spec
+        run: |
+          pnpm openapi:types
+          if ! git diff --exit-code -- lib/api/schema.d.ts; then
+            echo "::error::lib/api/schema.d.ts is out of date. Run make openapi-types and commit the result."
+            exit 1
+          fi
       - name: typecheck
         run: pnpm typecheck
       - name: test

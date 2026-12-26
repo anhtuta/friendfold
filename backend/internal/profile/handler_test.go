@@ -286,3 +286,62 @@ func TestHandlerUploadTooLarge(t *testing.T) {
 		t.Fatalf("oversize %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestHandlerSessionStoreDownIsNot401(t *testing.T) {
+	t.Parallel()
+	svc, _, acct, mr := testProfileService(t)
+	acct.put(Account{ID: 9, Email: "minh@example.com", DisplayName: "Minh"})
+	sess := session.NewStore(svc.cache.rdb)
+	sid, err := sess.Create(context.Background(), session.Record{UserID: 9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := chi.NewRouter()
+	NewHandler(svc, sess, "http://localhost:3000").Mount(r)
+	mr.Close()
+	rec := doProfileJSON(t, r, http.MethodGet, "/v1/me/profile", "",
+		[]*http.Cookie{{Name: httpx.SessionCookieName, Value: sid}})
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+}
+
+// BUG-16: a failed session lookup must not turn off the block check.
+func TestHandlerPublicProfileSessionStoreDown(t *testing.T) {
+	t.Parallel()
+	svc, _, acct, mr := testProfileService(t)
+	ctx := context.Background()
+	acct.put(Account{ID: 9, Email: "minh@example.com", DisplayName: "Minh"})
+	username := "minh"
+	if _, err := svc.PatchMe(ctx, PatchInput{UserID: 9, IP: "192.0.2.1", Username: &username}); err != nil {
+		t.Fatal(err)
+	}
+	sess := session.NewStore(svc.cache.rdb)
+	sid, err := sess.Create(ctx, session.Record{UserID: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := chi.NewRouter()
+	NewHandler(svc, sess, "http://localhost:3000").Mount(r)
+	cookie := []*http.Cookie{{Name: httpx.SessionCookieName, Value: sid}}
+
+	steps := []struct {
+		name      string
+		cookies   []*http.Cookie
+		redisDown bool
+		want      int
+	}{
+		{"signed in", cookie, false, http.StatusOK},
+		{"expired session", []*http.Cookie{{Name: httpx.SessionCookieName, Value: "gone"}}, false, http.StatusOK},
+		{"signed in, redis down", cookie, true, http.StatusInternalServerError},
+		{"signed out, redis down", nil, true, http.StatusOK},
+	}
+	for _, s := range steps {
+		if s.redisDown {
+			mr.Close()
+		}
+		if rec := doProfileJSON(t, r, http.MethodGet, "/v1/users/minh", "", s.cookies); rec.Code != s.want {
+			t.Errorf("%s: status = %d, want %d", s.name, rec.Code, s.want)
+		}
+	}
+}

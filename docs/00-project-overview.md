@@ -97,7 +97,7 @@ Hot counters (like count, comment count, friend count, unread notification count
 - Secrets only in the environment; never in git.
 - Rate limits on register, login, password reset, friend request, post create, report, and any unauthenticated endpoint.
 - Uploads: MIME allowlist, size cap, metadata strip, store off the API host.
-- Dependency scanning in CI once foundation lands.
+- Dependency scanning in CI: any Go vulnerability that affects our code fails the check, as do high or critical ones in web packages, including development tools.
 - Admin routes require an `admin` role; there is no hidden backdoor user.
 
 ### Privacy and data protection

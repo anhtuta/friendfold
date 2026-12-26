@@ -2,9 +2,99 @@ package config
 
 import (
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 )
+
+// Most tests cover parsing, so they run with the local defaults.
+func TestMain(m *testing.M) {
+	if err := os.Setenv("APP_ENV", EnvDevelopment); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
+}
+
+func setProduction(t *testing.T, driver string) {
+	t.Helper()
+	for name, value := range map[string]string{
+		"APP_ENV":               "",
+		"DATABASE_URL":          "postgres://w@db/write",
+		"REDIS_URL":             "redis://cache:6379/0",
+		"WEB_ORIGIN":            "https://friendfold.example",
+		"SNOWFLAKE_WORKER_ID":   "7",
+		"SMTP_HOST":             "smtp.example",
+		"SMTP_PORT":             "587",
+		"SMTP_FROM":             "Friendfold <hello@friendfold.example>",
+		"SMTP_STARTTLS":         "true",
+		"MEDIA_DRIVER":          driver,
+		"MEDIA_PUBLIC_BASE_URL": "https://media.friendfold.example",
+		"MEDIA_DIR":             "",
+		"MEDIA_S3_ENDPOINT":     "",
+		"MEDIA_S3_REGION":       "",
+		"MEDIA_S3_BUCKET":       "",
+		"MEDIA_S3_ACCESS_KEY":   "",
+		"MEDIA_S3_SECRET_KEY":   "",
+	} {
+		t.Setenv(name, value)
+	}
+}
+
+func TestLoadProductionRequiresSettings(t *testing.T) {
+	common := []string{
+		"DATABASE_URL", "REDIS_URL", "WEB_ORIGIN", "SNOWFLAKE_WORKER_ID",
+		"SMTP_HOST", "SMTP_PORT", "SMTP_FROM", "SMTP_STARTTLS",
+		"MEDIA_DRIVER", "MEDIA_PUBLIC_BASE_URL",
+	}
+	drivers := map[string][]string{
+		"fs": {"MEDIA_DIR"},
+		"s3": {"MEDIA_S3_ENDPOINT", "MEDIA_S3_REGION", "MEDIA_S3_BUCKET", "MEDIA_S3_ACCESS_KEY", "MEDIA_S3_SECRET_KEY"},
+	}
+	for driver, media := range drivers {
+		complete := func(t *testing.T) {
+			setProduction(t, driver)
+			for _, name := range media {
+				t.Setenv(name, "set")
+			}
+		}
+		t.Run(driver+" complete", func(t *testing.T) {
+			complete(t)
+			cfg, err := Load()
+			if err != nil {
+				t.Fatalf("Load: %v", err)
+			}
+			if cfg.AppEnv != EnvProduction {
+				t.Errorf("AppEnv = %q, want production when APP_ENV is unset", cfg.AppEnv)
+			}
+		})
+		for _, name := range append(append([]string{}, common...), media...) {
+			t.Run(driver+" without "+name, func(t *testing.T) {
+				complete(t)
+				t.Setenv(name, " ")
+				if _, err := Load(); err == nil || !strings.Contains(err.Error(), name+" must be set") {
+					t.Fatalf("err = %v, want %s must be set", err, name)
+				}
+			})
+		}
+	}
+}
+
+func TestLoadListsEveryMissingSetting(t *testing.T) {
+	setProduction(t, "fs")
+	t.Setenv("DATABASE_URL", "")
+	t.Setenv("REDIS_URL", "")
+	_, err := Load()
+	if err == nil || !strings.Contains(err.Error(), "DATABASE_URL, REDIS_URL, MEDIA_DIR must be set") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestLoadRejectsUnknownAppEnv(t *testing.T) {
+	t.Setenv("APP_ENV", "staging")
+	if _, err := Load(); err == nil || !strings.Contains(err.Error(), "APP_ENV") {
+		t.Fatalf("err = %v, want invalid APP_ENV", err)
+	}
+}
 
 func TestLoadDefaults(t *testing.T) {
 	// t.Setenv cannot be used with t.Parallel.

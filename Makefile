@@ -5,8 +5,9 @@
 
 GOOSE_VERSION     := v3.24.3
 SQLC_VERSION      := v1.29.0
-GOLANGCI_VERSION  := v2.4.0
+GOLANGCI_VERSION  := v2.16.0
 REDOCLY_VERSION   := 1.34.5
+GOVULNCHECK_VERSION := v1.11.0
 
 POSTGRES_HOST_PORT ?= 5435
 DATABASE_URL       ?= postgres://friendfold:friendfold@127.0.0.1:$(POSTGRES_HOST_PORT)/friendfold?sslmode=disable
@@ -23,7 +24,8 @@ GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$
 .PHONY: help up down logs migrate migrate-down \
   api backend frontend dev \
   test test-backend test-db test-frontend \
-  lint lint-backend lint-frontend openapi \
+  lint lint-backend lint-frontend openapi openapi-types \
+  audit \
   sqlc sqlc-diff typecheck
 
 help: ## List targets
@@ -55,6 +57,8 @@ help: ## List targets
 		'  lint-backend    golangci-lint $(GOLANGCI_VERSION)' \
 		'  lint-frontend   frontend pnpm lint' \
 		'  openapi         Redocly CLI $(REDOCLY_VERSION)' \
+		'  openapi-types   regenerate the frontend API types from the spec' \
+		'  audit           govulncheck and pnpm audit (CI check)' \
 		'  sqlc            sqlc $(SQLC_VERSION) generate' \
 		'  sqlc-diff       sqlc diff (CI check)' \
 		'  typecheck       frontend pnpm typecheck'
@@ -75,7 +79,7 @@ migrate-down: ## Roll back the last goose migration
 	cd backend && GOTOOLCHAIN=$(GOTOOLCHAIN) $(GOOSE) -dir db/migrations postgres "$(DATABASE_URL)" down
 
 api: ## Run the Go API on the host
-	cd backend && CGO_ENABLED=0 go run ./cmd/api
+	cd backend && APP_ENV=$(or $(APP_ENV),development) CGO_ENABLED=0 go run ./cmd/api
 
 backend: api ## Alias for api
 
@@ -108,6 +112,13 @@ lint-frontend: ## ESLint
 
 openapi: ## Lint OpenAPI spec
 	npx --yes @redocly/cli@$(REDOCLY_VERSION) lint --config redocly.yaml
+
+openapi-types: ## Regenerate frontend API types from the spec
+	cd frontend && pnpm install && pnpm openapi:types
+
+audit: ## Known vulnerabilities in dependencies (CI check)
+	cd backend && GOTOOLCHAIN=$(GOTOOLCHAIN) go run golang.org/x/vuln/cmd/govulncheck@$(GOVULNCHECK_VERSION) ./...
+	cd frontend && pnpm audit --audit-level high
 
 sqlc: ## Generate sqlc code
 	cd backend && GOTOOLCHAIN=$(GOTOOLCHAIN) $(SQLC) generate

@@ -11,6 +11,7 @@ import (
 
 // Config holds process-level settings loaded from the environment.
 type Config struct {
+	AppEnv             string
 	APIAddr            string
 	LogLevel           string
 	SnowflakeWorkerID  uint16
@@ -38,6 +39,13 @@ type Config struct {
 	MediaS3UseSSL      bool
 	MediaS3PathStyle   bool
 }
+
+// Values of APP_ENV. Production is the default, so a deployment that forgets
+// the variable refuses to start instead of using local settings.
+const (
+	EnvProduction  = "production"
+	EnvDevelopment = "development"
+)
 
 const (
 	defaultAPIAddr   = ":8080"
@@ -70,9 +78,22 @@ const (
 	maxSMTPPort          = 65535
 )
 
-// Load reads configuration from environment variables.
+// Load reads configuration from environment variables. Unless APP_ENV is
+// development, settings whose default only suits a laptop must be set.
 func Load() (Config, error) {
+	appEnv := strings.ToLower(envOr("APP_ENV", EnvProduction))
+	switch appEnv {
+	case EnvDevelopment:
+	case EnvProduction:
+		if missing := missingSettings(); len(missing) > 0 {
+			return Config{}, fmt.Errorf("config: %s must be set (for local development, set APP_ENV=development)", strings.Join(missing, ", "))
+		}
+	default:
+		return Config{}, fmt.Errorf("config: invalid APP_ENV %q (want production or development)", appEnv)
+	}
+
 	cfg := Config{
+		AppEnv:             appEnv,
 		APIAddr:            envOr("API_ADDR", defaultAPIAddr),
 		LogLevel:           strings.ToLower(envOr("LOG_LEVEL", defaultLogLevel)),
 		WebOrigin:          envOr("WEB_ORIGIN", defaultWebOrigin),
@@ -165,6 +186,30 @@ func Load() (Config, error) {
 	cfg.MediaS3PathStyle = pathStyle
 
 	return cfg, nil
+}
+
+// missingSettings names the unset variables that would otherwise fall back to a
+// local value. Media settings depend on the driver.
+func missingSettings() []string {
+	required := []string{
+		"DATABASE_URL", "REDIS_URL", "WEB_ORIGIN", "SNOWFLAKE_WORKER_ID",
+		"SMTP_HOST", "SMTP_PORT", "SMTP_FROM", "SMTP_STARTTLS",
+		"MEDIA_DRIVER", "MEDIA_PUBLIC_BASE_URL",
+	}
+	switch strings.ToLower(envOr("MEDIA_DRIVER", "")) {
+	case "fs":
+		required = append(required, "MEDIA_DIR")
+	case "s3":
+		required = append(required, "MEDIA_S3_ENDPOINT", "MEDIA_S3_REGION", "MEDIA_S3_BUCKET",
+			"MEDIA_S3_ACCESS_KEY", "MEDIA_S3_SECRET_KEY")
+	}
+	var missing []string
+	for _, name := range required {
+		if envOr(name, "") == "" {
+			missing = append(missing, name)
+		}
+	}
+	return missing
 }
 
 // cookieSecure is true when COOKIE_SECURE is set truthy. When unset, it

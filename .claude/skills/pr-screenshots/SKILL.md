@@ -37,7 +37,7 @@ Compose (Postgres 5435, Redis 6377, Mailpit, RustFS) may already be up; check
 before starting it (`make up`, `make migrate`; see
 `docs/deployment/deployment-local.md`).
 
-- API: build and run it on the host with `COOKIE_SECURE=false`. The session
+- API: build and run it on the host with `APP_ENV=development` and `COOKIE_SECURE=false`. The session
   cookie is `Secure` by default and will not stick on `http://localhost`.
   Run it in the background and note its task id so you can stop it.
 - Web: `next dev` from `frontend/` on port 3000, in the background. Dev

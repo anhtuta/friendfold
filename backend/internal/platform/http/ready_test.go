@@ -46,27 +46,15 @@ func TestReadyWritePingFails(t *testing.T) {
 	t.Parallel()
 	deps := ReadyDeps{
 		Write: pingStub{err: errors.New("write down")},
-		Read:  pingStub{},
 		Redis: pingStub{},
 	}
 	assertReadyUnavailable(t, deps, "postgres write")
-}
-
-func TestReadyReadPingFails(t *testing.T) {
-	t.Parallel()
-	deps := ReadyDeps{
-		Write: pingStub{},
-		Read:  pingStub{err: errors.New("read down")},
-		Redis: pingStub{},
-	}
-	assertReadyUnavailable(t, deps, "postgres read")
 }
 
 func TestReadyRedisPingFails(t *testing.T) {
 	t.Parallel()
 	deps := ReadyDeps{
 		Write: pingStub{},
-		Read:  pingStub{},
 		Redis: pingStub{err: errors.New("redis down")},
 	}
 	assertReadyUnavailable(t, deps, "redis")
@@ -81,7 +69,6 @@ func TestHealthOKWhenReadyWouldFail(t *testing.T) {
 	t.Parallel()
 	deps := ReadyDeps{
 		Write: pingStub{err: errors.New("write down")},
-		Read:  pingStub{},
 		Redis: pingStub{},
 	}
 	h := readyRouter(nil, deps)
@@ -103,7 +90,6 @@ func TestReadyUnavailableDoesNotLeakError(t *testing.T) {
 	t.Parallel()
 	deps := ReadyDeps{
 		Write: pingStub{err: errors.New("postgres://secret@db/friendfold")},
-		Read:  pingStub{},
 		Redis: pingStub{},
 	}
 	rec := httptest.NewRecorder()
@@ -122,7 +108,6 @@ func TestReadyLogsFailure(t *testing.T) {
 	logger := slog.New(slog.NewJSONHandler(&buf, nil))
 	deps := ReadyDeps{
 		Write: pingStub{},
-		Read:  pingStub{},
 		Redis: pingStub{err: errors.New("redis down")},
 	}
 	req := httptest.NewRequest(http.MethodGet, "/v1/ready", nil)

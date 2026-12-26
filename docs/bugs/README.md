@@ -21,6 +21,7 @@ BUG-01 to BUG-13 came from a code review in December 2026. Each file says whethe
 | [BUG-13](13-unverified-email-squatting.md) | Someone can claim your email address and you cannot get it back | Medium | auth | Decided | Fixed |
 | [BUG-14](14-browser-api-url-ignored.md) | The browser ignores NEXT_PUBLIC_API_BASE_URL | High | web | — | Fixed |
 | [BUG-15](15-password-change-overwrites-reset.md) | A password change can overwrite a reset that just finished | Medium | auth | — | Fixed |
+| [BUG-16](16-profile-block-skipped-redis-down.md) | Blocked users can see a profile while Redis is down | Medium | profile | Decided | Fixed |
 
 ## Rules
 
