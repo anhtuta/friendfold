@@ -1,6 +1,6 @@
 # Feature 07: Likes and comments
 
-**Status:** In progress (phase 6)  
+**Status:** In progress (phase 7)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -301,7 +301,7 @@ Acceptance:
 
 ### Phase 6 — Comments: writing (backend)
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -309,10 +309,10 @@ Work:
 
 Acceptance:
 
-- [ ] The migration runs up and down against Postgres in CI.
-- [ ] Every write cell of the permission table is tested.
-- [ ] A reply to a reply is 400. A reply to a deleted or hidden comment, or to one on another post, is 404.
-- [ ] Counts stay correct when replies are created while their parent is deleted, and when one comment is deleted twice at once.
+- [x] The migration runs up and down against Postgres in CI.
+- [x] Every write cell of the permission table is tested.
+- [x] A reply to a reply is 400. A reply to a deleted or hidden comment, or to one on another post, is 404.
+- [x] Counts stay correct when replies are created while their parent is deleted, and when one comment is deleted twice at once.
 
 ### Phase 7 — Comments: reading (backend)
 
