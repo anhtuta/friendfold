@@ -4,7 +4,7 @@
 **Owner:** —  
 **Plan version:** 2
 
-> The owner confirmed Q1–Q10, the [details](#confirmed-details) and [ADR 0013](../decisions/0013-realtime-sse-redis-pubsub.md) on 2026-12-26. **[Q11](#q11--where-does-the-outbox-live) and [ADR 0014](../decisions/0014-transactional-outbox.md) are still Proposed.** The plan describes their recommended option. Do not start implementation until they are confirmed.
+> The owner confirmed all eleven [decisions](#decisions), the [details](#confirmed-details), [ADR 0013](../decisions/0013-realtime-sse-redis-pubsub.md) and [ADR 0014](../decisions/0014-transactional-outbox.md) on 2026-12-26. Implement phases in order.
 
 ## Goal
 
@@ -231,7 +231,7 @@ Dark theme tokens, text in `frontend/lib/copy.ts`, named exports.
 
 - **Targets:** a page of notifications 100 ms p95, the unread count 20 ms, and a live update within 2 seconds.
 - **Cost to writers:** likes, comments and requests save one extra small row, within the 200 ms target for writes.
-- **Worker:** it checks for events every second. One event at a time handles today's traffic, but not the overview's stress shape. ADR 0014 says how to split the work later.
+- **Worker:** it checks for events every second. One event at a time handles today's traffic, but not the overview's stress shape. [ADR 0014](../decisions/0014-transactional-outbox.md#scaling-later) says when and how to add more workers.
 - **List cost:** the number of queries does not depend on the number of notifications.
 - **Counting:** stops after 100 rows, so many unread notifications do not make it slower.
 - **Popular posts:** likes on one post update the same notification, as they already do for its like count.
@@ -409,7 +409,7 @@ Acceptance:
 
 ## Decisions
 
-The owner confirmed Q1–Q10 on 2026-12-26, choosing the recommended option each time except for Q3. Q11 follows from that choice and is still **Proposed**.
+The owner confirmed all eleven on 2026-12-26, choosing the recommended option each time except for Q3. Q11 follows from that choice.
 
 ### Q1 — How are likes on one post grouped?
 
@@ -532,16 +532,16 @@ Without HTTP/2, browsers allow about six connections to one server. A stream use
 
 ### Q11 — Where does the outbox live?
 
-**Status:** Proposed — [ADR 0014](../decisions/0014-transactional-outbox.md)
+**Status:** Decided — option A — [ADR 0014](../decisions/0014-transactional-outbox.md)
 
 **Context:** Q3 needs events to be saved in the same transaction as the change. Four modules send them: `friend`, `reaction`, `comment` and `post`. ADR 0004 says a module does not touch another module's tables.
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. One table owned by `internal/platform` (recommended)** | One table, one worker and one set of tests; any module may use `platform`; new events need no migration | Modules share a table, so a later split must separate it |
+| **A. One table owned by `internal/platform` (chosen)** | One table, one worker and one set of tests; any module may use `platform`; new events need no migration | Modules share a table, so a later split must separate it |
 | B. One table in each module | Each module is ready to split | Four copies of the same table and queries, and a worker that reads all of them |
 
-**Recommendation:** option A. It gives the same guarantee with much less code, and handled events are deleted, so there is little to move in a later split.
+Option A gives the same guarantee with much less code, and handled events are deleted, so there is little to move in a later split. To handle more events, we add workers to the same table, not more tables.
 
 ## Confirmed details
 
@@ -557,4 +557,4 @@ Without HTTP/2, browsers allow about six connections to one server. A stream use
 
 ## Open questions
 
-[Q11](#q11--where-does-the-outbox-live): where the outbox lives.
+None.

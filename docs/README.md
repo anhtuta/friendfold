@@ -54,7 +54,7 @@ Architecture Decision Records. Write a new one when a choice is expensive to rev
 | [0011](decisions/0011-post-photo-access.md) | Post photos use unguessable public URLs | Accepted |
 | [0012](decisions/0012-feed-reads-from-postgres.md) | The feed reads from Postgres until traffic needs Redis timelines | Accepted |
 | [0013](decisions/0013-realtime-sse-redis-pubsub.md) | Live updates use SSE and Redis pub/sub | Accepted |
-| [0014](decisions/0014-transactional-outbox.md) | Events that must not be lost go through a Postgres outbox | Proposed |
+| [0014](decisions/0014-transactional-outbox.md) | Events that must not be lost go through a Postgres outbox | Accepted |
 
 ## Agent rules
 
