@@ -263,6 +263,44 @@ func (q *Queries) InsertFriendship(ctx context.Context, arg InsertFriendshipPara
 	return i, err
 }
 
+const listBlockedAmong = `-- name: ListBlockedAmong :many
+SELECT b.blocked_id AS user_id
+FROM blocks AS b
+WHERE b.blocker_id = $1
+  AND b.blocked_id = ANY($2::bigint[])
+UNION
+SELECT b.blocker_id
+FROM blocks AS b
+WHERE b.blocked_id = $1
+  AND b.blocker_id = ANY($2::bigint[])
+`
+
+type ListBlockedAmongParams struct {
+	UserID   int64
+	OtherIds []int64
+}
+
+// Which of other_ids are in a block with user_id, in either direction.
+func (q *Queries) ListBlockedAmong(ctx context.Context, arg ListBlockedAmongParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listBlockedAmong, arg.UserID, arg.OtherIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var user_id int64
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listBlocks = `-- name: ListBlocks :many
 SELECT blocker_id, blocked_id, created_at
 FROM blocks

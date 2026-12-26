@@ -15,15 +15,16 @@ type personJSON struct {
 }
 
 type postJSON struct {
-	ID        string      `json:"id"`
-	Author    personJSON  `json:"author"`
-	Body      string      `json:"body"`
-	Privacy   string      `json:"privacy"`
-	CreatedAt string      `json:"createdAt"`
-	EditedAt  *string     `json:"editedAt"`
-	Photos    []photoJSON `json:"photos"`
-	LikeCount int         `json:"likeCount"`
-	LikedByMe bool        `json:"likedByMe"`
+	ID           string      `json:"id"`
+	Author       personJSON  `json:"author"`
+	Body         string      `json:"body"`
+	Privacy      string      `json:"privacy"`
+	CreatedAt    string      `json:"createdAt"`
+	EditedAt     *string     `json:"editedAt"`
+	Photos       []photoJSON `json:"photos"`
+	LikeCount    int         `json:"likeCount"`
+	LikedByMe    bool        `json:"likedByMe"`
+	CommentCount int         `json:"commentCount"`
 }
 
 type photoSizeJSON struct {
@@ -64,12 +65,13 @@ func newPostJSON(p Post, publicBase string) postJSON {
 			DisplayName: p.Author.DisplayName,
 			AvatarURL:   strPtr(p.Author.AvatarURL),
 		},
-		Body:      p.Body,
-		Privacy:   APIPrivacy(p.Privacy),
-		CreatedAt: p.CreatedAt.UTC().Format(time.RFC3339),
-		Photos:    make([]photoJSON, 0, len(p.Photos)),
-		LikeCount: p.Likes.Count,
-		LikedByMe: p.Likes.ByMe,
+		Body:         p.Body,
+		Privacy:      APIPrivacy(p.Privacy),
+		CreatedAt:    p.CreatedAt.UTC().Format(time.RFC3339),
+		Photos:       make([]photoJSON, 0, len(p.Photos)),
+		LikeCount:    p.Likes.Count,
+		LikedByMe:    p.Likes.ByMe,
+		CommentCount: p.Comments,
 	}
 	if !p.EditedAt.IsZero() {
 		out.EditedAt = strPtr(p.EditedAt.UTC().Format(time.RFC3339))

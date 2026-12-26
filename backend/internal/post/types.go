@@ -87,6 +87,8 @@ type Post struct {
 	// Photos are in display order. Empty for a text post.
 	Photos []Media
 	Likes  Likes
+	// Comments counts comments and replies, for every viewer alike.
+	Comments int
 }
 
 // Likes is a post's like count, and whether the viewer is one of them.

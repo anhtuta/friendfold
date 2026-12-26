@@ -235,6 +235,20 @@ func (m *memRepo) Blocked(_ context.Context, blockerID, blockedID int64) (bool, 
 	return ok, nil
 }
 
+func (m *memRepo) BlockedAmong(_ context.Context, userID int64, otherIDs []int64) ([]int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []int64
+	for _, id := range otherIDs {
+		_, a := m.blocks[[2]int64{userID, id}]
+		_, b := m.blocks[[2]int64{id, userID}]
+		if a || b {
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
 func (m *memRepo) putBlock(blockerID, blockedID int64, at time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()

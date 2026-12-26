@@ -45,6 +45,12 @@ type LikeCounts interface {
 	LikesForPosts(ctx context.Context, viewerID int64, postIDs []int64) (map[int64]Likes, error)
 }
 
+// CommentCounts gives posts their comment counts. comment.Store implements it.
+type CommentCounts interface {
+	// CommentCountsForPosts leaves out posts that never had a comment.
+	CommentCountsForPosts(ctx context.Context, postIDs []int64) (map[int64]int, error)
+}
+
 // Events lets another module follow post changes, such as stored feed timelines
 // if ADR 0012 is ever revisited. Errors are logged, never
 // returned to the client.
@@ -76,7 +82,8 @@ type Service struct {
 	logger  *slog.Logger
 	now     func() time.Time
 
-	likes LikeCounts // nil until WithLikes
+	likes    LikeCounts    // nil until WithLikes
+	comments CommentCounts // nil until WithComments
 
 	// Photos; nil until WithMedia.
 	blobs      blobStore
@@ -109,6 +116,13 @@ func NewService(repo repo, friends Friends, people People, events Events, ids id
 // WithLikes makes every post carry its likes. Without it they are all zero.
 func (s *Service) WithLikes(likes LikeCounts) *Service {
 	s.likes = likes
+	return s
+}
+
+// WithComments makes every post carry its comment count. Without it they are
+// all zero.
+func (s *Service) WithComments(comments CommentCounts) *Service {
+	s.comments = comments
 	return s
 }
 
@@ -317,20 +331,32 @@ func (s *Service) ListForFeed(ctx context.Context, viewerID int64, authorIDs []i
 	return page, nil
 }
 
-// withDetails fills in photos and likes, with one query each.
+// withDetails fills in photos, likes, and comment counts, with one query each.
 func (s *Service) withDetails(ctx context.Context, viewerID int64, posts []Post) error {
 	if err := s.withPhotos(ctx, posts); err != nil {
 		return err
 	}
-	if s.likes == nil || len(posts) == 0 {
+	if len(posts) == 0 {
 		return nil
 	}
-	likes, err := s.likes.LikesForPosts(ctx, viewerID, postIDs(posts))
-	if err != nil {
-		return err
+	ids := postIDs(posts)
+	if s.likes != nil {
+		likes, err := s.likes.LikesForPosts(ctx, viewerID, ids)
+		if err != nil {
+			return err
+		}
+		for i := range posts {
+			posts[i].Likes = likes[posts[i].ID]
+		}
 	}
-	for i := range posts {
-		posts[i].Likes = likes[posts[i].ID]
+	if s.comments != nil {
+		counts, err := s.comments.CommentCountsForPosts(ctx, ids)
+		if err != nil {
+			return err
+		}
+		for i := range posts {
+			posts[i].Comments = counts[posts[i].ID]
+		}
 	}
 	return nil
 }
@@ -429,7 +455,7 @@ func (s *Service) Update(ctx context.Context, viewerID, id int64, in PatchInput)
 	if err != nil {
 		return Post{}, err
 	}
-	updated.Photos, updated.Likes = old.Photos, old.Likes
+	updated.Photos, updated.Likes, updated.Comments = old.Photos, old.Likes, old.Comments
 	if updated.Author, err = s.author(ctx, updated.AuthorID); err != nil {
 		return Post{}, err
 	}

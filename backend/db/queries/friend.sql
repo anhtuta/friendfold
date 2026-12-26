@@ -177,3 +177,15 @@ WHERE f.user_id = @user_id
   )
 ORDER BY f.created_at DESC, f.friend_id DESC
 LIMIT @fetch_limit;
+
+-- name: ListBlockedAmong :many
+-- Which of other_ids are in a block with user_id, in either direction.
+SELECT b.blocked_id AS user_id
+FROM blocks AS b
+WHERE b.blocker_id = @user_id
+  AND b.blocked_id = ANY(@other_ids::bigint[])
+UNION
+SELECT b.blocker_id
+FROM blocks AS b
+WHERE b.blocked_id = @user_id
+  AND b.blocker_id = ANY(@other_ids::bigint[]);

@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/anhtuta/friendfold/backend/internal/auth"
+	"github.com/anhtuta/friendfold/backend/internal/comment"
 	"github.com/anhtuta/friendfold/backend/internal/feed"
 	"github.com/anhtuta/friendfold/backend/internal/friend"
 	"github.com/anhtuta/friendfold/backend/internal/platform/blob"
@@ -212,6 +213,7 @@ func run() int {
 	// nothing follows post changes yet. Post photos share blobs and the image
 	// processor with profiles.
 	reactionStore := reaction.NewStore(pools.Write)
+	commentStore := comment.NewStore(pools.Write)
 	postSvc := post.NewService(
 		post.NewStore(pools.Write),
 		friendSvc,
@@ -220,7 +222,7 @@ func run() int {
 		gen,
 		limiter,
 		logger,
-	).WithMedia(blobs, images, cfg.MediaPublicBaseURL).WithLikes(reactionStore)
+	).WithMedia(blobs, images, cfg.MediaPublicBaseURL).WithLikes(reactionStore).WithComments(commentStore)
 	post.NewHandler(postSvc, sessStore, cfg.WebOrigin).Mount(mux)
 
 	// Likes ask postSvc who may see a post, and postSvc reads its like counts
@@ -231,6 +233,22 @@ func run() int {
 			postSvc,
 			postPeople{people: people},
 			reaction.NoopEvents{},
+			limiter,
+			logger,
+		),
+		sessStore,
+		cfg.WebOrigin,
+	).Mount(mux)
+
+	// Comments work the same way, and ask friendSvc about blocks.
+	comment.NewHandler(
+		comment.NewService(
+			commentStore,
+			postSvc,
+			friendSvc,
+			postPeople{people: people},
+			comment.NoopEvents{},
+			gen,
 			limiter,
 			logger,
 		),
