@@ -1,6 +1,6 @@
 # Feature 06: News feed
 
-**Status:** Not started  
+**Status:** In progress (phase 1 Done)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -193,7 +193,7 @@ Each phase is **one PR**, merged in this order.
 
 ### Phase 1 — API contract
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -201,8 +201,8 @@ Work:
 
 Acceptance:
 
-- [ ] The spec passes lint and the generated types are up to date.
-- [ ] The description says whose posts are included, and that a page can be shorter than `limit`.
+- [x] The spec passes lint and the generated types are up to date.
+- [x] The description says whose posts are included, and that a page can be shorter than `limit`.
 
 ### Phase 2 — Feed index
 

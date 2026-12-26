@@ -803,6 +803,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/feed": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Home feed
+         * @description Cursor-paginated posts for the signed-in user, newest first by
+         *     `createdAt`. Contains `public` and `friends` posts by their friends,
+         *     and all of their own posts, including `onlyMe`. Posts by anyone else
+         *     are never included, even public ones.
+         *
+         *     Deleting a post, changing its privacy, unfriending, and blocking apply
+         *     to the next request.
+         *
+         *     Default `limit` 20, maximum 50. A page can hold fewer than `limit`
+         *     posts, or none, while more remain: `nextCursor` is null only on the
+         *     last page. Rate limited per user.
+         */
+        get: operations["getFeed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/post-media": {
         parameters: {
             query?: never;
@@ -2505,6 +2535,35 @@ export interface operations {
             };
             400: components["responses"]["ValidationError"];
             404: components["responses"]["PostNotFound"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getFeed: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from the previous page's `nextCursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Page size. Default 20, maximum 50. */
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feed page */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostList"];
+                };
+            };
+            400: components["responses"]["ValidationError"];
+            401: components["responses"]["Unauthenticated"];
             429: components["responses"]["RateLimited"];
         };
     };
