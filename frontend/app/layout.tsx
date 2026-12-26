@@ -12,7 +12,7 @@ import "./globals.css";
 // preloaded; the browser fetches the Vietnamese ones when a page needs them.
 const beVietnamPro = Be_Vietnam_Pro({
   subsets: ["latin"],
-  weight: ["400", "500", "600"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
   variable: "--font-be-vietnam-pro",
 });

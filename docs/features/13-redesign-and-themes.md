@@ -1,10 +1,10 @@
 # Feature 13: Redesign, with dark and light themes
 
-**Status:** In progress (phase 5)  
+**Status:** In progress (phase 6)  
 **Owner:** —  
 **Plan version:** 1
 
-> The owner confirmed the look and theme behavior ([D1–D4](#decided-before-this-plan)), all five [decisions](#decisions), the [details](#confirmed-details) and [ADR 0015](../decisions/0015-dark-and-light-themes.md) on 2026-12-27. Implement phases in order, with a break after phase 5 for [notifications](08-notifications.md) (Q1).
+> The owner confirmed the look and theme behavior ([D1–D4](#decided-before-this-plan)), all five [decisions](#decisions), the [details](#confirmed-details) and [ADR 0015](../decisions/0015-dark-and-light-themes.md) on 2026-12-27. Implement phases in order. The rest of [notifications](08-notifications.md) comes after phase 10 (Q1).
 
 ## Goal
 
@@ -147,7 +147,7 @@ New text goes in `frontend/lib/copy.ts`. The only existing text that changes is 
 
 ## Implementation phases
 
-Each phase is **one PR**. They are merged in this order. After phase 5, phases 6 to 9 of [08](08-notifications.md) come first, then phase 6 (Q1). Every phase also meets these conditions:
+Each phase is **one PR**. They are merged in this order, before phases 6 to 9 of [08](08-notifications.md) (Q1). Every phase also meets these conditions:
 
 - Existing tests pass. A test changes only where the design changes what people see or do.
 - Affected pages match the canvas at desktop and 390px width.
@@ -226,7 +226,7 @@ Acceptance:
 
 ### Phase 6 — Posts and comments
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -234,8 +234,8 @@ Work:
 
 Acceptance:
 
-- [ ] Creating, editing and deleting posts and comments works, with every upload and error state.
-- [ ] Long names, long words and 10 photos do not break the layout at 390px.
+- [x] Creating, editing and deleting posts and comments works, with every upload and error state.
+- [x] Long names, long words and 10 photos do not break the layout at 390px.
 
 ### Phase 7 — Home, profiles and friends
 
@@ -327,7 +327,7 @@ The owner confirmed all five on 2026-12-27, choosing the recommended option each
 | B. The whole redesign first | One feature at a time; shortest mixed look | Notifications wait for ten phases |
 | C. Finish notifications first | Notifications arrive soonest; follows the usual build order | The bell, tray and page are designed and built twice |
 
-**Changed by the owner on 2026-12-27:** phase 5 is also built before the break, so notifications wait for five phases.
+**Changed by the owner on 2026-12-27:** phase 5 is also built before the break. Later the same day the owner asked for all remaining phases without a break, so notifications come after phase 10.
 
 **Reason:** The bell is built once, without waiting for the whole redesign. The bell, tray and page are drawn on the canvas for the owner's approval before phase 6 of 08 starts.
 

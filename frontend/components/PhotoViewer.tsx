@@ -9,7 +9,7 @@ import {
   photoViewerLabel,
   previousPhotoLabel,
 } from "@/lib/copy";
-import { secondaryButtonClass } from "@/lib/styles";
+import { primaryButtonClass, quietButtonClass } from "@/lib/styles";
 
 type PhotoViewerProps = {
   photos: PostPhoto[];
@@ -78,7 +78,7 @@ export function PhotoViewer({ photos, index, alt, onIndexChange, onClose }: Phot
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-black/90 p-4"
+      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-[#04060e]/94 p-6 text-foreground"
     >
       {/* Server-transcoded photo; next/image remote allowlist is later. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -87,9 +87,9 @@ export function PhotoViewer({ photos, index, alt, onIndexChange, onClose }: Phot
         alt={alt}
         width={photo.full.width}
         height={photo.full.height}
-        className="max-h-[80vh] w-auto max-w-full object-contain"
+        className="max-h-[78vh] min-h-0 w-auto max-w-full rounded-3xl object-contain"
       />
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center justify-center gap-3">
         {total > 1 ? (
           <button
             type="button"
@@ -97,14 +97,14 @@ export function PhotoViewer({ photos, index, alt, onIndexChange, onClose }: Phot
             onClick={() => {
               onIndexChange(index - 1);
             }}
-            className={secondaryButtonClass}
+            className={primaryButtonClass}
           >
-            <span aria-hidden="true">← </span>
+            <Chevron d="M12.5 4.5 7 10l5.5 5.5" />
             {previousPhotoLabel}
           </button>
         ) : null}
         {total > 1 ? (
-          <p className="text-sm text-muted" aria-hidden="true">
+          <p className="min-w-14 text-center font-heading text-xl font-bold" aria-hidden="true">
             {index + 1} / {total}
           </p>
         ) : null}
@@ -115,16 +115,30 @@ export function PhotoViewer({ photos, index, alt, onIndexChange, onClose }: Phot
             onClick={() => {
               onIndexChange(index + 1);
             }}
-            className={secondaryButtonClass}
+            className={primaryButtonClass}
           >
             {nextPhotoLabel}
-            <span aria-hidden="true"> →</span>
+            <Chevron d="M7.5 4.5 13 10l-5.5 5.5" />
           </button>
         ) : null}
-        <button ref={closeButton} type="button" onClick={onClose} className={secondaryButtonClass}>
+        <button ref={closeButton} type="button" onClick={onClose} className={quietButtonClass}>
           {closePhotoLabel}
         </button>
       </div>
     </div>
+  );
+}
+
+function Chevron({ d }: { d: string }) {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 20 20"
+      className="h-5 w-5 flex-none fill-none stroke-current stroke-[1.75]"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={d} />
+    </svg>
   );
 }

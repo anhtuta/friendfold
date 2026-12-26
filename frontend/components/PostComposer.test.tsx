@@ -1,9 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { composerLabel, postSubmitLabel, privacySelectLabel } from "@/lib/copy";
+import { minhAuth } from "@/lib/testAuth";
 import { makePost } from "@/lib/testPosts";
+import { renderAs } from "@/lib/testRender";
 
 import { PostComposer } from "./PostComposer";
 
@@ -20,7 +22,8 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 describe("PostComposer", () => {
   it("is disabled while empty and defaults to Friends", async () => {
-    render(<PostComposer onCreated={vi.fn()} />);
+    renderAs(<PostComposer onCreated={vi.fn()} />, minhAuth);
+    expect(screen.getByRole("img", { name: "Minh" })).toBeInTheDocument();
     const submit = screen.getByRole("button", { name: postSubmitLabel });
     expect(submit).toBeDisabled();
     expect(screen.getByLabelText(privacySelectLabel)).toHaveValue("friends");
@@ -35,7 +38,7 @@ describe("PostComposer", () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse(created, 201));
     vi.stubGlobal("fetch", fetchMock);
     const onCreated = vi.fn();
-    render(<PostComposer onCreated={onCreated} />);
+    renderAs(<PostComposer onCreated={onCreated} />, minhAuth);
     await userEvent.type(screen.getByLabelText(composerLabel), "hello");
     await userEvent.selectOptions(screen.getByLabelText(privacySelectLabel), "public");
     await userEvent.click(screen.getByRole("button", { name: postSubmitLabel }));
@@ -56,7 +59,7 @@ describe("PostComposer", () => {
       ),
     );
     const onCreated = vi.fn();
-    render(<PostComposer onCreated={onCreated} />);
+    renderAs(<PostComposer onCreated={onCreated} />, minhAuth);
     await userEvent.type(screen.getByLabelText(composerLabel), "keep me");
     await userEvent.click(screen.getByRole("button", { name: postSubmitLabel }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Too many attempts");

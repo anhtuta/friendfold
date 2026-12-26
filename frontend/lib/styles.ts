@@ -36,8 +36,15 @@ export const linkClass =
   "font-semibold text-link underline underline-offset-3 hover:text-foreground disabled:opacity-60";
 
 /** A person's name that links to their profile. */
-export const nameLinkClass =
-  "font-semibold text-foreground underline-offset-3 hover:underline";
+const nameLink = "min-w-0 wrap-anywhere text-foreground underline-offset-3 hover:underline";
+
+export const nameLinkClass = `${nameLink} font-semibold`;
+
+/** The author of a post. */
+export const postAuthorClass = `${nameLink} text-[17px] leading-6 font-bold`;
+
+/** The author of a comment. */
+export const commentAuthorClass = `${nameLink} text-[15px] leading-[22px] font-bold`;
 
 /** A label around its field. The field needs a top margin. */
 export const labelClass = "block text-[15px] leading-5 font-semibold text-foreground";
@@ -58,6 +65,41 @@ export const errorTextClass = "text-[15px] leading-[22px] font-semibold text-dan
 
 export const cardClass = "rounded-3xl bg-surface p-5";
 
+/** The heading of a card or of a section on a page. */
+export const cardHeadingClass =
+  "text-2xl leading-[30px] font-bold tracking-[-0.01em] text-foreground";
+
+const pill =
+  "inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full border-2 px-3.5 py-1.5 text-[15px] leading-6 font-semibold";
+
+/** Like and Comment under a post. */
+export const postActionClass = `${pill} border-raised bg-raised text-foreground hover:border-field`;
+
+export const likedActionClass = `${pill} border-like-surface bg-like-surface text-like hover:border-like`;
+
+/** The small Reply button under a comment. */
+export const replyButtonClass =
+  "min-h-9 cursor-pointer rounded-full px-3 py-1 text-sm font-bold text-link underline-offset-3 hover:underline";
+
+const iconButton =
+  "flex flex-none cursor-pointer items-center justify-center rounded-full text-muted hover:bg-raised hover:text-foreground";
+
+/** A button that is only an icon. It needs an aria-label. */
+export const iconButtonClass = `${iconButton} h-11 w-11`;
+
+/** For the options of a comment. */
+export const smallIconButtonClass = `${iconButton} h-9 w-9`;
+
+/** What a comment says, or the form that edits it. */
+export const bubbleClass = "min-w-0 rounded-[20px] bg-raised px-4 pt-2.5 pb-3";
+
+/** Buttons on a photo that is being added to a post. */
+export const photoButtonClass =
+  "flex h-8 min-w-8 cursor-pointer items-center justify-center rounded-full bg-background text-sm font-semibold text-foreground hover:bg-raised disabled:cursor-not-allowed disabled:opacity-60";
+
+export const photoRetryButtonClass =
+  "h-8 cursor-pointer rounded-full bg-accent px-2.5 text-sm font-semibold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60";
+
 /** The page and the header: up to 1072px of content, with side margins. */
 export const pageWidthClass = "mx-auto w-full max-w-[1120px] px-6";
 
@@ -75,6 +117,17 @@ export const navLinkClass = `${navLink} text-foreground hover:bg-surface`;
 /** The link to the page the user is on. Set aria-current too. */
 export const currentNavLinkClass = `${navLink} bg-accent text-on-accent`;
 
+/** The options of a post or a comment. */
+export const optionsPanelClass = "w-42 rounded-[18px] border border-field bg-inset p-1.5";
+
+const option =
+  "block min-h-11 w-full cursor-pointer rounded-xl px-3 py-2 text-left text-[15px] font-semibold";
+
+export const optionClass = `${option} text-foreground hover:bg-raised focus:bg-raised`;
+
+/** Danger text is hard to read on the raised color, so this one is filled. */
+export const dangerOptionClass = `${option} text-danger hover:bg-danger hover:text-on-danger`;
+
 export const menuPanelClass = "rounded-[20px] border border-field bg-surface p-2";
 
 export const menuItemClass =
@@ -82,6 +135,13 @@ export const menuItemClass =
 
 /** The text of a page that only says one thing, such as "not found". */
 export const statusTextClass = "max-w-130 text-[19px] leading-[30px] text-muted";
+
+/** Around the button that loads more of a list, or an ErrorLine and that button. */
+export function loadMoreRowClass(failed: boolean): string {
+  return failed
+    ? "flex flex-wrap items-center justify-between gap-3"
+    : "flex justify-center";
+}
 
 /** Small print next to a form, such as "Need an account?". */
 export const promptClass = "text-base leading-[26px] text-muted";

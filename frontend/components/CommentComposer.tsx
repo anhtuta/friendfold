@@ -25,7 +25,7 @@ export function CommentComposer({ postId, onCreated }: CommentComposerProps) {
   const { user, profile, ready, connectionFailed, profileFailed } = useAuth();
   if (ready && !user) {
     return (
-      <p className="text-sm">
+      <p>
         <Link href="/login" className={linkClass}>
           {signInToCommentLabel}
         </Link>
@@ -35,7 +35,7 @@ export function CommentComposer({ postId, onCreated }: CommentComposerProps) {
   if (!profile?.username) {
     // Holds the form's place while we find out, so the comments do not jump.
     return connectionFailed || profileFailed || profile ? null : (
-      <div aria-hidden="true" className="h-31" />
+      <div aria-hidden="true" className="h-32" />
     );
   }
   return (

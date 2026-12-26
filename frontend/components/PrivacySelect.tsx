@@ -17,7 +17,7 @@ function isPrivacy(value: string): value is PostPrivacy {
 
 export function PrivacySelect({ id, value, onChange, disabled }: PrivacySelectProps) {
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2.5">
       <label htmlFor={id} className="text-sm text-muted">
         {privacySelectLabel}
       </label>
