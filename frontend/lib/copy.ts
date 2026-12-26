@@ -400,6 +400,20 @@ export const keepCommentLabel = "Keep comment";
 
 export const repliesLabel = "Replies";
 
+export const replyLabel = "Reply";
+
+export const replyPlaceholder = "Write a reply…";
+
+export const replyAddedStatus = "Reply added";
+
+export const viewMoreRepliesLabel = "View more replies";
+
+export const repliesMoreError = "Could not load more replies.";
+
+export function replyToLabel(displayName: string): string {
+  return `Reply to ${displayName}`;
+}
+
 export function commentOptionsLabel(displayName: string): string {
   return `Options for ${displayName}'s comment`;
 }

@@ -6,6 +6,32 @@ export function appendComments(items: Comment[], more: Comment[]): Comment[] {
   return [...items, ...more.filter((c) => !shown.has(c.id))];
 }
 
+/** Compares numeric IDs written as strings. Later comments have larger IDs. */
+function byId(a: Comment, b: Comment): number {
+  return a.id.length - b.id.length || (a.id < b.id ? -1 : 1);
+}
+
+/**
+ * Adds replies to a comment, oldest first. One written here can be newer than
+ * replies that load later, so they are put in order. Without `nextCursor` the
+ * place to continue from stays.
+ */
+export function mergeReplies(
+  items: Comment[],
+  parentId: string,
+  more: Comment[],
+  nextCursor?: string | null,
+): Comment[] {
+  return items.map((c) => {
+    if (c.id !== parentId) {
+      return c;
+    }
+    const merged = appendComments(c.replies?.items ?? [], more).sort(byId);
+    const next = nextCursor === undefined ? (c.replies?.nextCursor ?? null) : nextCursor;
+    return { ...c, replies: { items: merged, nextCursor: next } };
+  });
+}
+
 /** Puts in an edited comment. An edit comes back without its replies. */
 export function replaceComment(items: Comment[], saved: Comment): Comment[] {
   return items.map((c) => {

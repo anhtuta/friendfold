@@ -1,6 +1,6 @@
 # Feature 07: Likes and comments
 
-**Status:** In progress (phase 9)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 2
 
@@ -196,8 +196,10 @@ Dark theme tokens, text in `frontend/lib/copy.ts`, named exports.
 | `/p/[id]` | The post, then `CommentComposer` and `CommentList` |
 | `loadComments` | Loads the first page on the Next.js server with the visitor's cookie. Never cached |
 | `CommentList` | Comments, "Load more", and the empty and error states |
-| `CommentItem` | One comment or placeholder, with edit, delete, reply and "View more replies" |
-| `CommentComposer` | Text box for a comment or a reply, with a character limit |
+| `CommentThread` | A top-level comment with its replies, the reply box and "View more replies" |
+| `CommentItem` | One comment, reply or placeholder, with edit and delete |
+| `CommentComposer` | Box for a new comment, or a link to sign in |
+| `CommentForm` | The text box behind comments, replies and edits, with a character limit |
 
 - **Signed out:** counts and comments are visible. The like button and composer are replaced by links to log in.
 - **No comments:** "No comments yet." appears only when there are no items and no `nextCursor`. An empty page with a `nextCursor` shows "Load more".
@@ -347,7 +349,7 @@ Acceptance:
 
 ### Phase 9 — Replies: UI
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -355,9 +357,9 @@ Work:
 
 Acceptance:
 
-- [ ] A reply appears at the end of its thread without a reload.
-- [ ] Loading more replies shows no duplicates, and there is no way to reply to a reply.
-- [ ] Before and after screenshots are in the PR, and the design canvas is updated.
+- [x] A reply appears at the end of its thread without a reload.
+- [x] Loading more replies shows no duplicates, and there is no way to reply to a reply.
+- [x] Before and after screenshots are in the PR, and the design canvas is updated.
 
 ## Testing plan
 
