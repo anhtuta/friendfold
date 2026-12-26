@@ -147,7 +147,7 @@ New text goes in `frontend/lib/copy.ts`. The only existing text that changes is 
 
 ## Implementation phases
 
-Each phase is **one PR**, merged in this order. After phase 4, phases 6 to 9 of [08](08-notifications.md) come first, then phase 5 (Q1). Every phase also meets these conditions:
+Each phase is **one PR**, except phase 1, which is two. They are merged in this order. After phase 4, phases 6 to 9 of [08](08-notifications.md) come first, then phase 5 (Q1). Every phase also meets these conditions:
 
 - Existing tests pass. A test changes only where the design changes what people see or do.
 - Affected pages match the canvas at desktop and 390px width.
@@ -161,11 +161,12 @@ Dark is the only theme until phase 9.
 
 Work:
 
-- Add the tokens with their dark values, separate `link`, `focus` and `edge` from `accent`, and switch the fonts.
-- Point the design canvas rules and the `update-design` skill to the redesign canvas ([Q5](#q5--which-canvas-do-we-keep-up-to-date)).
+1. **First PR:** point the design canvas rules and the `update-design` skill to the redesign canvas ([Q5](#q5--which-canvas-do-we-keep-up-to-date)). Documents only.
+2. **Second PR:** add the tokens with their dark values, separate `link`, `focus` and `edge` from `accent`, and switch the fonts.
 
 Acceptance:
 
+- [ ] The rules and the skill name only the redesign canvas as the one to update.
 - [ ] The contrast test covers each token on every background it is used on.
 - [ ] Vietnamese text shows in both fonts, without a fallback font.
 - [ ] The browser requests no fonts from other sites.
@@ -276,6 +277,7 @@ Acceptance:
 - [ ] Changing the device setting changes an open page.
 - [ ] Every page and state has been checked in light. The photo viewer stays dark.
 - [ ] Browser controls, such as scrollbars and date fields, match the theme.
+- [ ] No current rule, skill or overview says Friendfold is only dark. Finished feature plans stay as they are.
 
 ### Phase 10 — Appearance setting
 
@@ -321,8 +323,8 @@ The owner confirmed all five on 2026-12-27, choosing the recommended option each
 
 | Option | Pros | Cons |
 | --- | --- | --- |
-| **A. Redesign phases 1–4, then notifications 6–9, then redesign phases 5–10 (chosen)** | The bell is built once, in the new header; notifications wait for four PRs instead of ten | Two features are open at once; the app has a mixed look for longer |
-| B. The whole redesign first | One feature at a time; shortest mixed look | Notifications wait for ten PRs |
+| **A. Redesign phases 1–4, then notifications 6–9, then redesign phases 5–10 (chosen)** | The bell is built once, in the new header; notifications wait for four phases instead of ten | Two features are open at once; the app has a mixed look for longer |
+| B. The whole redesign first | One feature at a time; shortest mixed look | Notifications wait for ten phases |
 | C. Finish notifications first | Notifications arrive soonest; follows the usual build order | The bell, tray and page are designed and built twice |
 
 **Reason:** The bell is built once, without waiting for the whole redesign. The bell, tray and page are drawn on the canvas for the owner's approval before phase 6 of 08 starts.
