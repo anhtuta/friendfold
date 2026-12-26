@@ -237,7 +237,7 @@ Dark theme tokens, text in `frontend/lib/copy.ts`, named exports.
 
 - Targets from the [overview](../00-project-overview.md): create 200 ms p95 without photos, single post and timeline 100 ms, photo processing 1 s.
 - `author_id` is the shard key. `GET /v1/posts/{id}` has only a post ID, so sharding will need a way to find the author from it.
-- A timeline page loads its photos in one query and its author once. [TD-02](../tech-debt.md) does not affect it, but must be fixed before 06 loads many authors per page.
+- A timeline page loads its photos in one query and its author once. Looking up many authors at once, as 06 will, takes two queries per page.
 - Post photos are likely to be the first reason to move image processing to a worker. That would need a new ADR.
 
 ## Security and privacy

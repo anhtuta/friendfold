@@ -25,6 +25,11 @@ SELECT id, email, email_verified_at, password_hash, display_name, date_of_birth,
 FROM users
 WHERE id = $1 AND deleted_at IS NULL;
 
+-- name: ListDisplayNamesByIDs :many
+SELECT id, display_name
+FROM users
+WHERE id = ANY(sqlc.arg(ids)::bigint[]) AND deleted_at IS NULL;
+
 -- name: MarkEmailVerified :execrows
 UPDATE users
 SET email_verified_at = $2, updated_at = $2

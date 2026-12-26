@@ -75,6 +75,23 @@ func (s *Store) ByID(ctx context.Context, id int64) (User, error) {
 	return userFromRow(row), nil
 }
 
+// DisplayNames loads several users' display names in one query. Missing and
+// deleted users are left out.
+func (s *Store) DisplayNames(ctx context.Context, ids []int64) (map[int64]string, error) {
+	out := make(map[int64]string, len(ids))
+	if len(ids) == 0 {
+		return out, nil
+	}
+	rows, err := s.q.ListDisplayNamesByIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("auth display names: %w", err)
+	}
+	for _, row := range rows {
+		out[row.ID] = row.DisplayName
+	}
+	return out, nil
+}
+
 func mapNotFound(err error, op string) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound
