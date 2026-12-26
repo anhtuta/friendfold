@@ -11,10 +11,8 @@ import {
   blockLabel,
   cancelRequestLabel,
   declineFriendLabel,
-  friendSignInPrompt,
   friendsStatusLabel,
   requestedLabel,
-  signInLabel,
   unfriendConfirm,
   unfriendKeepLabel,
   unfriendLabel,
@@ -71,13 +69,9 @@ function renderButton(state: Partial<AuthState> = {}) {
 }
 
 describe("FriendButton", () => {
-  it("prompts anonymous viewers to sign in", () => {
+  it("offers nothing to anonymous viewers", () => {
     renderButton({ user: null });
-    expect(screen.getByText(friendSignInPrompt)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: signInLabel })).toHaveAttribute(
-      "href",
-      "/login",
-    );
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("hides actions on the viewer's own profile", async () => {
@@ -168,6 +162,7 @@ describe("FriendButton", () => {
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: blockLabel }));
     expect(screen.getByText(blockConfirm)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: addFriendLabel })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: blockKeepLabel }));
     expect(screen.queryByText(blockConfirm)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: addFriendLabel })).toBeInTheDocument();

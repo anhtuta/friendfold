@@ -1,6 +1,6 @@
 # Feature 13: Redesign, with dark and light themes
 
-**Status:** In progress (phase 6)  
+**Status:** In progress (phase 7)  
 **Owner:** —  
 **Plan version:** 1
 
@@ -239,7 +239,7 @@ Acceptance:
 
 ### Phase 7 — Home, profiles and friends
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -247,9 +247,9 @@ Work:
 
 Acceptance:
 
-- [ ] The feed does not wait for the side column. If friends fail to load, the feed still works.
-- [ ] The Home side column is hidden when there is no room beside the feed (Q4).
-- [ ] Every relationship state on a profile works, including blocking.
+- [x] The feed does not wait for the side column. If friends fail to load, the feed still works.
+- [x] The Home side column is hidden when there is no room beside the feed (Q4).
+- [x] Every relationship state on a profile works, including blocking.
 
 ### Phase 8 — Settings
 

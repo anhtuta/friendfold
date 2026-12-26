@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  friendSignInPrompt,
   profileFriendsEmpty,
   profileFriendsHeading,
   profileFriendsSignIn,
@@ -69,10 +70,9 @@ describe("ProfileFriends", () => {
   it("prompts anonymous viewers to sign in", () => {
     renderFriends(anonymous);
     expect(screen.getByText(profileFriendsSignIn)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: signInLabel })).toHaveAttribute(
-      "href",
-      "/login",
-    );
+    expect(screen.getByText(friendSignInPrompt)).toBeInTheDocument();
+    const links = screen.getAllByRole("link", { name: signInLabel });
+    expect(links.map((link) => link.getAttribute("href"))).toEqual(["/login", "/login"]);
   });
 
   it("shows an empty friends state", async () => {

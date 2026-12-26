@@ -27,12 +27,17 @@ function jsonResponse(body: unknown, status = 200): Response {
   });
 }
 
+/** Answers in order. The friends card is not in the way: its request fails. */
 function stubFetch(...responses: Response[]) {
   const fetchMock = vi.fn<typeof fetch>();
   for (const res of responses) {
     fetchMock.mockResolvedValueOnce(res);
   }
-  vi.stubGlobal("fetch", fetchMock);
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+    String(input).endsWith("/v1/friends")
+      ? Promise.reject(new Error("offline"))
+      : fetchMock(input, init),
+  );
   return fetchMock;
 }
 

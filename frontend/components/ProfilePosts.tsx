@@ -11,9 +11,16 @@ import {
   profilePostsEmpty,
   retryLabel,
 } from "@/lib/copy";
-import { errorTextClass, secondaryButtonClass } from "@/lib/styles";
+import {
+  cardClass,
+  cardHeadingClass,
+  loadMoreRowClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
+import { ErrorLine } from "./ErrorLine";
 import { PostComposer } from "./PostComposer";
 import { PostItem } from "./PostItem";
 
@@ -71,29 +78,27 @@ export function ProfilePosts({ username }: ProfilePostsProps) {
   );
 
   return (
-    <section aria-labelledby="posts-heading" className="mt-10 border-t border-border pt-6">
-      <h2 id="posts-heading" className="text-lg font-semibold text-foreground">
+    <section aria-labelledby="posts-heading" className="flex min-w-0 flex-col gap-4">
+      <h2 id="posts-heading" className={cardHeadingClass}>
         {postsHeading}
       </h2>
       {isOwner ? (
-        <div className="mt-3">
-          <PostComposer
-            onCreated={(post) => {
-              setState((prev) =>
-                prev.kind === "ready"
-                  ? { ...prev, items: [post, ...prev.items] }
-                  : { kind: "ready", items: [post], cursor: null },
-              );
-            }}
-          />
-        </div>
+        <PostComposer
+          onCreated={(post) => {
+            setState((prev) =>
+              prev.kind === "ready"
+                ? { ...prev, items: [post, ...prev.items] }
+                : { kind: "ready", items: [post], cursor: null },
+            );
+          }}
+        />
       ) : null}
       {state.kind === "loading" ? null : state.kind === "error" ? (
-        <div role="alert" className="mt-3 flex items-center gap-3">
-          <p className={errorTextClass}>{postsLoadError}</p>
+        <div className={`${cardClass} ${loadMoreRowClass(true)}`}>
+          <ErrorLine message={postsLoadError} />
           <button
             type="button"
-            className={secondaryButtonClass}
+            className={primaryButtonClass}
             onClick={() => {
               setState({ kind: "loading" });
               setAttempt((n) => n + 1);
@@ -103,9 +108,9 @@ export function ProfilePosts({ username }: ProfilePostsProps) {
           </button>
         </div>
       ) : state.items.length === 0 ? (
-        <p className="mt-3 text-sm text-subtle">{profilePostsEmpty}</p>
+        <p className={`${cardClass} text-muted`}>{profilePostsEmpty}</p>
       ) : (
-        <ul className="mt-3 flex flex-col gap-4">
+        <ul className="flex flex-col gap-4">
           {state.items.map((post) => (
             <li key={post.id}>
               <PostItem
@@ -122,34 +127,32 @@ export function ProfilePosts({ username }: ProfilePostsProps) {
           ))}
         </ul>
       )}
-      {moreError ? (
-        <p role="alert" className={`${errorTextClass} mt-3`}>
-          {moreError}
-        </p>
-      ) : null}
       {state.kind === "ready" && state.cursor ? (
-        <button
-          type="button"
-          className={`${secondaryButtonClass} mt-4`}
-          disabled={pending}
-          onClick={() => {
-            const cursor = state.cursor;
-            if (!cursor) {
-              return;
-            }
-            setPending(true);
-            setMoreError(null);
-            void loadMore(cursor)
-              .catch((err: unknown) => {
-                setMoreError(err instanceof Error ? err.message : genericAuthError);
-              })
-              .finally(() => {
-                setPending(false);
-              });
-          }}
-        >
-          {loadMoreLabel}
-        </button>
+        <div className={moreError ? `${cardClass} ${loadMoreRowClass(true)}` : loadMoreRowClass(false)}>
+          {moreError ? <ErrorLine message={moreError} /> : null}
+          <button
+            type="button"
+            className={moreError ? primaryButtonClass : secondaryButtonClass}
+            disabled={pending}
+            onClick={() => {
+              const cursor = state.cursor;
+              if (!cursor) {
+                return;
+              }
+              setPending(true);
+              setMoreError(null);
+              void loadMore(cursor)
+                .catch((err: unknown) => {
+                  setMoreError(err instanceof Error ? err.message : genericAuthError);
+                })
+                .finally(() => {
+                  setPending(false);
+                });
+            }}
+          >
+            {moreError ? retryLabel : loadMoreLabel}
+          </button>
+        </div>
       ) : null}
     </section>
   );

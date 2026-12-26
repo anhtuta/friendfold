@@ -5,9 +5,11 @@ type CoverPhotoProps = {
   userId: string;
   displayName: string;
   src: string | null;
+  /** Its height, and corners if they are round. */
+  className?: string;
 };
 
-export function CoverPhoto({ userId, displayName, src }: CoverPhotoProps) {
+export function CoverPhoto({ userId, displayName, src, className = "h-48" }: CoverPhotoProps) {
   if (src) {
     return (
       // User-controlled URL after server transcode; next/image remote allowlist is later.
@@ -15,14 +17,14 @@ export function CoverPhoto({ userId, displayName, src }: CoverPhotoProps) {
       <img
         src={src}
         alt={`${displayName}'s cover photo`}
-        className="h-48 w-full object-cover"
+        className={`${className} w-full object-cover`}
       />
     );
   }
   return (
     <div
       data-paper={personPaper(userId)}
-      className="paper-pleated h-48 w-full"
+      className={`${className} paper-pleated w-full`}
       aria-hidden="true"
     />
   );

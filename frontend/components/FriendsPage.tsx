@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -31,21 +30,28 @@ import {
   unfriendKeepLabel,
   unfriendLabel,
 } from "@/lib/copy";
-import { columnWidthClass, dangerButtonClass, dangerConfirmButtonClass, nameLinkClass, primaryButtonClass, secondaryButtonClass } from "@/lib/styles";
+import {
+  cardClass,
+  columnWidthClass,
+  dangerButtonClass,
+  dangerConfirmButtonClass,
+  loadMoreRowClass,
+  pageHeadingClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+  tabClass,
+  tabListClass,
+} from "@/lib/styles";
 
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
-import { Avatar } from "./Avatar";
 import { Note } from "./Note";
+import { PersonRow } from "./PersonRow";
 
 type Tab = "friends" | "incoming" | "outgoing";
 
-const tabClass = (active: boolean) =>
-  `rounded-md px-3 py-1.5 text-sm font-medium ${
-    active
-      ? "bg-surface text-foreground"
-      : "text-muted hover:text-foreground"
-  }`;
+const listClass = `${cardClass} divide-y divide-border px-6 py-2`;
+const emptyClass = `${cardClass} px-6 text-muted`;
 
 export function FriendsPage() {
   const router = useRouter();
@@ -138,9 +144,9 @@ export function FriendsPage() {
   }
 
   return (
-    <main className={`${columnWidthClass} py-16`}>
-      <h1 className="text-2xl font-semibold text-foreground">{friendsHeading}</h1>
-      <div role="tablist" aria-label={friendsHeading} className="mt-6 flex gap-2">
+    <main className={`${columnWidthClass} pt-12 pb-16`}>
+      <h1 className={`${pageHeadingClass} text-[44px] leading-[1.08]`}>{friendsHeading}</h1>
+      <div role="tablist" aria-label={friendsHeading} className={`${tabListClass} mt-6`}>
         <button
           type="button"
           role="tab"
@@ -179,162 +185,140 @@ export function FriendsPage() {
         <Note kind="error" className="mt-4">{error}</Note>
       ) : null}
       {tab === "friends" ? (
-        <section role="tabpanel" className="mt-6">
+        <section role="tabpanel" className="mt-5">
           {friends.length === 0 ? (
-            <p className="text-sm text-muted">{friendsEmpty}</p>
+            <p className={emptyClass}>{friendsEmpty}</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className={listClass}>
               {friends.map((item) => (
-                <li key={item.id} className="flex items-center gap-3 py-3">
-                  <Avatar userId={item.id} displayName={item.displayName} src={item.avatarUrl} size="md" />
-                  <Link href={`/u/${item.username}`} className={nameLinkClass}>
-                    {item.displayName}
-                  </Link>
-                  <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                    {confirmUnfriendId === item.id ? (
-                      <>
-                        <span className="text-sm text-muted">{unfriendConfirm}</span>
-                        <button
-                          type="button"
-                          className={dangerConfirmButtonClass}
-                          disabled={pending}
-                          onClick={() => {
-                            void run(async () => {
-                              await unfriendUser(item.id);
-                              setFriends((prev) => prev.filter((f) => f.id !== item.id));
-                              setConfirmUnfriendId(null);
-                            });
-                          }}
-                        >
-                          {unfriendLabel}
-                        </button>
-                        <button
-                          type="button"
-                          className={secondaryButtonClass}
-                          disabled={pending}
-                          onClick={() => {
+                <PersonRow key={item.id} person={item} size="large">
+                  {confirmUnfriendId === item.id ? (
+                    <>
+                      <span className="text-[15px] leading-[22px]">{unfriendConfirm}</span>
+                      <button
+                        type="button"
+                        className={dangerConfirmButtonClass}
+                        disabled={pending}
+                        onClick={() => {
+                          void run(async () => {
+                            await unfriendUser(item.id);
+                            setFriends((prev) => prev.filter((f) => f.id !== item.id));
                             setConfirmUnfriendId(null);
-                          }}
-                        >
-                          {unfriendKeepLabel}
-                        </button>
-                      </>
-                    ) : (
+                          });
+                        }}
+                      >
+                        {unfriendLabel}
+                      </button>
                       <button
                         type="button"
                         className={secondaryButtonClass}
                         disabled={pending}
                         onClick={() => {
-                          setConfirmUnfriendId(item.id);
+                          setConfirmUnfriendId(null);
                         }}
                       >
-                        {unfriendLabel}
+                        {unfriendKeepLabel}
                       </button>
-                    )}
-                  </div>
-                </li>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className={secondaryButtonClass}
+                      disabled={pending}
+                      onClick={() => {
+                        setConfirmUnfriendId(item.id);
+                      }}
+                    >
+                      {unfriendLabel}
+                    </button>
+                  )}
+                </PersonRow>
               ))}
             </ul>
           )}
           {friendsCursor ? (
-            <button
-              type="button"
-              className={`${secondaryButtonClass} mt-4`}
-              disabled={pending}
-              onClick={() => {
-                void run(() => loadFriends(friendsCursor));
-              }}
-            >
-              {loadMoreLabel}
-            </button>
+            <div className={`${loadMoreRowClass(false)} mt-5`}>
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                disabled={pending}
+                onClick={() => {
+                  void run(() => loadFriends(friendsCursor));
+                }}
+              >
+                {loadMoreLabel}
+              </button>
+            </div>
           ) : null}
         </section>
       ) : null}
       {tab === "incoming" ? (
-        <section role="tabpanel" className="mt-6">
+        <section role="tabpanel" className="mt-5">
           {incoming.length === 0 ? (
-            <p className="text-sm text-muted">{incomingEmpty}</p>
+            <p className={emptyClass}>{incomingEmpty}</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className={listClass}>
               {incoming.map((req) => (
-                <li key={req.id} className="flex items-center gap-3 py-3">
-                  <Avatar
-                    userId={req.from.id}
-                    displayName={req.from.displayName}
-                    src={req.from.avatarUrl}
-                    size="md"
-                  />
-                  <Link href={`/u/${req.from.username}`} className={nameLinkClass}>
-                    {req.from.displayName}
-                  </Link>
-                  <div className="ml-auto flex gap-2">
-                    <button
-                      type="button"
-                      className={primaryButtonClass}
-                      disabled={pending}
-                      onClick={() => {
-                        void run(async () => {
-                          await acceptFriendRequest(req.id);
-                          setIncoming((prev) => prev.filter((r) => r.id !== req.id));
-                          await loadFriends();
-                          setTab("friends");
-                        });
-                      }}
-                    >
-                      {acceptFriendLabel}
-                    </button>
-                    <button
-                      type="button"
-                      className={dangerButtonClass}
-                      disabled={pending}
-                      onClick={() => {
-                        void run(async () => {
-                          await declineFriendRequest(req.id);
-                          setIncoming((prev) => prev.filter((r) => r.id !== req.id));
-                        });
-                      }}
-                    >
-                      {declineFriendLabel}
-                    </button>
-                  </div>
-                </li>
+                <PersonRow key={req.id} person={req.from} size="large">
+                  <button
+                    type="button"
+                    className={primaryButtonClass}
+                    disabled={pending}
+                    onClick={() => {
+                      void run(async () => {
+                        await acceptFriendRequest(req.id);
+                        setIncoming((prev) => prev.filter((r) => r.id !== req.id));
+                        await loadFriends();
+                        setTab("friends");
+                      });
+                    }}
+                  >
+                    {acceptFriendLabel}
+                  </button>
+                  <button
+                    type="button"
+                    className={dangerButtonClass}
+                    disabled={pending}
+                    onClick={() => {
+                      void run(async () => {
+                        await declineFriendRequest(req.id);
+                        setIncoming((prev) => prev.filter((r) => r.id !== req.id));
+                      });
+                    }}
+                  >
+                    {declineFriendLabel}
+                  </button>
+                </PersonRow>
               ))}
             </ul>
           )}
           {incomingCursor ? (
-            <button
-              type="button"
-              className={`${secondaryButtonClass} mt-4`}
-              disabled={pending}
-              onClick={() => {
-                void run(() => loadIncoming(incomingCursor));
-              }}
-            >
-              {loadMoreLabel}
-            </button>
+            <div className={`${loadMoreRowClass(false)} mt-5`}>
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                disabled={pending}
+                onClick={() => {
+                  void run(() => loadIncoming(incomingCursor));
+                }}
+              >
+                {loadMoreLabel}
+              </button>
+            </div>
           ) : null}
         </section>
       ) : null}
       {tab === "outgoing" ? (
-        <section role="tabpanel" className="mt-6">
+        <section role="tabpanel" className="mt-5">
           {outgoing.length === 0 ? (
-            <p className="text-sm text-muted">{outgoingEmpty}</p>
+            <p className={emptyClass}>{outgoingEmpty}</p>
           ) : (
-            <ul className="divide-y divide-border">
+            <ul className={listClass}>
               {outgoing.map((req) => (
-                <li key={req.id} className="flex items-center gap-3 py-3">
-                  <Avatar
-                    userId={req.to.id}
-                    displayName={req.to.displayName}
-                    src={req.to.avatarUrl}
-                    size="md"
-                  />
-                  <Link href={`/u/${req.to.username}`} className={nameLinkClass}>
-                    {req.to.displayName}
-                  </Link>
+                <PersonRow key={req.id} person={req.to} size="large">
                   <button
                     type="button"
-                    className={`${secondaryButtonClass} ml-auto`}
+                    className={secondaryButtonClass}
                     disabled={pending}
                     onClick={() => {
                       void run(async () => {
@@ -345,21 +329,23 @@ export function FriendsPage() {
                   >
                     {cancelRequestLabel}
                   </button>
-                </li>
+                </PersonRow>
               ))}
             </ul>
           )}
           {outgoingCursor ? (
-            <button
-              type="button"
-              className={`${secondaryButtonClass} mt-4`}
-              disabled={pending}
-              onClick={() => {
-                void run(() => loadOutgoing(outgoingCursor));
-              }}
-            >
-              {loadMoreLabel}
-            </button>
+            <div className={`${loadMoreRowClass(false)} mt-5`}>
+              <button
+                type="button"
+                className={secondaryButtonClass}
+                disabled={pending}
+                onClick={() => {
+                  void run(() => loadOutgoing(outgoingCursor));
+                }}
+              >
+                {loadMoreLabel}
+              </button>
+            </div>
           ) : null}
         </section>
       ) : null}
