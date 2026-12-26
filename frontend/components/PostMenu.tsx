@@ -5,15 +5,18 @@ import { useEffect, useId, useRef, useState } from "react";
 import { deletePostLabel, editPostLabel, postOptionsLabel } from "@/lib/copy";
 
 type PostMenuProps = {
-  onEdit: () => void;
+  /** The button's name for screen readers. */
+  label?: string;
+  /** Leave out when the user may only delete. */
+  onEdit?: () => void;
   onDelete: () => void;
 };
 
 const itemClass =
   "block w-full px-4 py-2 text-left text-sm hover:bg-background focus-visible:bg-background focus-visible:outline-none";
 
-/** The author's actions on a post. Escape closes it and returns focus. */
-export function PostMenu({ onEdit, onDelete }: PostMenuProps) {
+/** Actions on a post or a comment. Escape closes it and returns focus. */
+export function PostMenu({ label = postOptionsLabel, onEdit, onDelete }: PostMenuProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -43,7 +46,7 @@ export function PostMenu({ onEdit, onDelete }: PostMenuProps) {
       <button
         ref={toggle}
         type="button"
-        aria-label={postOptionsLabel}
+        aria-label={label}
         aria-expanded={open}
         aria-controls={`${id}-menu`}
         onClick={() => {
@@ -60,18 +63,21 @@ export function PostMenu({ onEdit, onDelete }: PostMenuProps) {
           id={`${id}-menu`}
           className="absolute right-0 z-10 mt-1 w-36 overflow-hidden rounded-md border border-border bg-surface py-1 shadow-lg"
         >
+          {onEdit ? (
+            <button
+              ref={first}
+              type="button"
+              className={`${itemClass} text-foreground`}
+              onClick={() => {
+                setOpen(false);
+                onEdit();
+              }}
+            >
+              {editPostLabel}
+            </button>
+          ) : null}
           <button
-            ref={first}
-            type="button"
-            className={`${itemClass} text-foreground`}
-            onClick={() => {
-              setOpen(false);
-              onEdit();
-            }}
-          >
-            {editPostLabel}
-          </button>
-          <button
+            ref={onEdit ? undefined : first}
             type="button"
             className={`${itemClass} text-danger`}
             onClick={() => {
