@@ -99,14 +99,22 @@ func migrate(ctx context.Context, t *testing.T, pool *pgxpool.Pool) {
 		if err != nil {
 			t.Fatalf("read migration: %v", err)
 		}
-		_, up, found := strings.Cut(string(body), "-- +goose Up")
+		head, up, found := strings.Cut(string(body), "-- +goose Up")
 		if !found {
 			t.Fatalf("%s: no goose Up section", filepath.Base(file))
 		}
 		up, _, _ = strings.Cut(up, "-- +goose Down")
-		// The simple protocol accepts a script of several statements.
-		if _, err := pool.Exec(ctx, up, pgx.QueryExecModeSimpleProtocol); err != nil {
-			t.Fatalf("apply %s: %v", filepath.Base(file), err)
+		// The simple protocol accepts a script of several statements, but runs
+		// it as one transaction. A NO TRANSACTION file goes one statement at a
+		// time; such files must not have a semicolon inside a statement.
+		scripts := []string{up}
+		if strings.Contains(head, "-- +goose NO TRANSACTION") {
+			scripts = strings.SplitAfter(strings.TrimSpace(up), ";")
+		}
+		for _, script := range scripts {
+			if _, err := pool.Exec(ctx, script, pgx.QueryExecModeSimpleProtocol); err != nil {
+				t.Fatalf("apply %s: %v", filepath.Base(file), err)
+			}
 		}
 	}
 }

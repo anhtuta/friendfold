@@ -4,9 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/jackc/pgx/v5"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/dbtest"
 )
@@ -160,4 +163,60 @@ func TestStoreConcurrentAttach(t *testing.T) {
 	if err := pool.QueryRow(ctx, `SELECT count(*) FROM posts`).Scan(&posts); err != nil || posts != 1 {
 		t.Fatalf("posts = %d, %v", posts, err)
 	}
+}
+
+// planDB records the plan of each query before running it.
+type planDB struct {
+	TxDB
+	plan string
+}
+
+func (d *planDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	rows, err := d.TxDB.Query(ctx, "EXPLAIN "+sql, args...)
+	if err != nil {
+		return nil, err
+	}
+	lines, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return nil, err
+	}
+	d.plan = strings.Join(lines, "\n")
+	return d.TxDB.Query(ctx, sql, args...)
+}
+
+// Profile timelines read posts_feed_idx in order, without sorting.
+func TestStoreTimelineUsesFeedIndex(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := dbtest.New(t)
+	for id := int64(1); id <= 20; id++ {
+		dbtest.InsertUser(t, pool, id, fmt.Sprintf("user%d@example.com", id))
+	}
+	// Enough rows that the planner prefers an index to reading the table.
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO posts (id, author_id, body, privacy, created_at, updated_at)
+		SELECT n, n % 20 + 1, repeat('x', 200), 'public', now() - n * interval '1 minute', now()
+		FROM generate_series(1, 10000) AS n`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, "ANALYZE posts"); err != nil {
+		t.Fatal(err)
+	}
+	db := &planDB{TxDB: pool}
+	s := NewStore(db)
+	privacies := []string{PrivacyPublic, PrivacyFriends}
+	check := func(name string, got []Post, err error) {
+		t.Helper()
+		if err != nil || len(got) != 21 {
+			t.Fatalf("%s: %d posts, %v", name, len(got), err)
+		}
+		if !strings.Contains(db.plan, "posts_feed_idx") || strings.Contains(db.plan, "Sort") {
+			t.Errorf("%s plan:\n%s", name, db.plan)
+		}
+	}
+	first, err := s.ListByAuthor(ctx, 1, privacies, 21)
+	check("first page", first, err)
+	last := first[len(first)-1]
+	next, err := s.ListByAuthorAfter(ctx, 1, privacies, last.CreatedAt, last.ID, 21)
+	check("next page", next, err)
 }

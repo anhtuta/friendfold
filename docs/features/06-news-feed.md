@@ -1,6 +1,6 @@
 # Feature 06: News feed
 
-**Status:** In progress (phase 1 Done)  
+**Status:** In progress (phases 1–2 Done)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -206,7 +206,7 @@ Acceptance:
 
 ### Phase 2 — Feed index
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -214,8 +214,8 @@ Work:
 
 Acceptance:
 
-- [ ] The migration runs up and down against Postgres in CI.
-- [ ] Profile timelines use the new index.
+- [x] The migration runs up and down against Postgres in CI.
+- [x] Profile timelines use the new index.
 
 ### Phase 3 — Feed backend
 
