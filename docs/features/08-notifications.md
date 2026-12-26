@@ -1,6 +1,6 @@
 # Feature 08: Notifications
 
-**Status:** In progress (phase 1)  
+**Status:** In progress (phase 2)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -271,7 +271,7 @@ Acceptance:
 
 ### Phase 2 — Outbox (backend)
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -279,12 +279,12 @@ Work:
 
 Acceptance:
 
-- [ ] The migration runs up and down against Postgres in CI.
-- [ ] If the caller's transaction is rolled back, its event is not saved.
-- [ ] A crash before, during or after handling neither loses an event nor handles it twice.
-- [ ] A failing event is retried with increasing delays and does not hold up others.
-- [ ] Two API instances never handle events at the same time.
-- [ ] Shutdown waits for the current event, and the worker logs a warning when events wait over a minute.
+- [x] The migration runs up and down against Postgres in CI.
+- [x] If the caller's transaction is rolled back, its event is not saved.
+- [x] A crash before, during or after handling neither loses an event nor handles it twice.
+- [x] A failing event is retried with increasing delays and does not hold up others.
+- [x] Two API instances never handle events at the same time.
+- [x] Shutdown waits for the current event, and the worker logs a warning when events wait over a minute.
 
 ### Phase 3 — Creating notifications (backend)
 

@@ -11,6 +11,15 @@ sql:
         sql_package: pgx/v5
         emit_empty_slices: true
   - engine: postgresql
+    queries: db/queries/outbox.sql
+    schema: db/migrations/00011_outbox.sql
+    gen:
+      go:
+        package: sqlc
+        out: internal/platform/outbox/sqlc
+        sql_package: pgx/v5
+        emit_empty_slices: true
+  - engine: postgresql
     queries: db/queries/auth.sql
     # Pin to auth-owned migrations so later feature tables do not leak into
     # internal/auth/sqlc models.

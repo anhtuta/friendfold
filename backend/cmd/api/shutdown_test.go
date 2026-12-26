@@ -31,6 +31,11 @@ func (s *slowSender) Send(ctx context.Context, _ mail.Message) error {
 	return err
 }
 
+// idleWorker has no event in progress.
+type idleWorker struct{}
+
+func (idleWorker) Shutdown(context.Context) error { return nil }
+
 type failingServer struct{}
 
 func (failingServer) Shutdown(context.Context) error { return errors.New("still draining") }
@@ -61,7 +66,7 @@ func TestShutdownFinishesMailInProgress(t *testing.T) {
 			q, sender, cancel := startSend(t, 100*time.Millisecond)
 			ctx, done := context.WithTimeout(context.Background(), 5*time.Second)
 			defer done()
-			if err := shutdown(ctx, tc.srv, q, cancel); (err != nil) != tc.wantErr {
+			if err := shutdown(ctx, tc.srv, idleWorker{}, q, cancel); (err != nil) != tc.wantErr {
 				t.Errorf("shutdown err = %v, wantErr %v", err, tc.wantErr)
 			}
 			if err := <-sender.result; err != nil {
@@ -76,7 +81,7 @@ func TestShutdownCancelsMailAfterDeadline(t *testing.T) {
 	q, sender, cancel := startSend(t, time.Minute)
 	ctx, done := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer done()
-	if err := shutdown(ctx, &http.Server{}, q, cancel); !errors.Is(err, context.DeadlineExceeded) {
+	if err := shutdown(ctx, &http.Server{}, idleWorker{}, q, cancel); !errors.Is(err, context.DeadlineExceeded) {
 		t.Errorf("shutdown err = %v, want deadline exceeded", err)
 	}
 	select {

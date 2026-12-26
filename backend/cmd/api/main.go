@@ -28,6 +28,7 @@ import (
 	"github.com/anhtuta/friendfold/backend/internal/platform/imaging"
 	platformlog "github.com/anhtuta/friendfold/backend/internal/platform/log"
 	"github.com/anhtuta/friendfold/backend/internal/platform/mail"
+	"github.com/anhtuta/friendfold/backend/internal/platform/outbox"
 	"github.com/anhtuta/friendfold/backend/internal/platform/ratelimit"
 	redisx "github.com/anhtuta/friendfold/backend/internal/platform/redis"
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
@@ -264,6 +265,11 @@ func run() int {
 		cfg.MediaPublicBaseURL,
 	).Mount(mux)
 
+	// Handles events that modules save together with their changes (ADR 0014).
+	// It starts after every module exists, because handlers call them.
+	events := outbox.NewWorker(pools.Write, map[string]outbox.Handler{}, logger)
+	events.Start(context.Background())
+
 	srv := newServer(cfg.APIAddr, mux)
 
 	// Buffered so ListenAndServe can still send after Shutdown takes the
@@ -285,10 +291,11 @@ func run() int {
 			return 1
 		}
 	case <-ctx.Done():
-		// Drain in-flight requests and mail instead of dropping them.
+		// Drain in-flight requests, mail and the current event instead of dropping
+		// them.
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
-		if err := shutdown(shutdownCtx, srv, mailer, mailCancel); err != nil {
+		if err := shutdown(shutdownCtx, srv, events, mailer, mailCancel); err != nil {
 			logger.Error("shutdown", slog.String("error", err.Error()))
 			return 1
 		}
