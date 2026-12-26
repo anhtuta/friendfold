@@ -102,7 +102,7 @@ Never edit a migration that already landed on `main`; add a new file.
 Module `github.com/anhtuta/friendfold/backend`. Process: `backend/cmd/api`. Health: `GET /v1/health` (no DB). Ready: `GET /v1/ready` (write Postgres + Redis ping).
 
 ```bash
-make api            # CGO_ENABLED=0 go run ./cmd/api  (alias: make backend)
+make api            # APP_ENV=development CGO_ENABLED=0 go run ./cmd/api  (alias: make backend)
 make test-backend   # CGO_ENABLED=0 go test ./...
 make test-db        # same, plus store tests on Compose Postgres (needs make up)
 make lint-backend   # golangci-lint v2.4.0
@@ -112,7 +112,7 @@ make sqlc-diff      # sqlc diff (same check as CI)
 
 Store tests need a real Postgres server, named by `TEST_DATABASE_URL`. Each test creates its own database, applies every migration, and drops it afterwards, so your development data is untouched. Without the variable these tests **skip** locally and **fail** in CI.
 
-`DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the Compose host ports so `make api` works without a filled `.env`. `DATABASE_READ_URL` falls back to `DATABASE_URL`.
+`DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the Compose host ports so `make api` works without a filled `.env`. If you start the API without make, set `APP_ENV=development` yourself. `DATABASE_READ_URL` falls back to `DATABASE_URL`.
 
 ## Frontend (Next.js)
 
@@ -138,8 +138,16 @@ Production SES/SMTP is a later env; do not put those credentials in git.
 
 Names live in `.env.example`. Empty values fall back to these (see `backend/internal/platform/config` and `frontend/lib/apiBaseUrl.ts`).
 
+These defaults apply only when `APP_ENV=development`. Otherwise the API does not start until these are set, and the error names the missing ones:
+
+- `DATABASE_URL`, `REDIS_URL`, `WEB_ORIGIN`
+- `SNOWFLAKE_WORKER_ID`, which must be different for every running API process
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_STARTTLS`
+- `MEDIA_DRIVER`, `MEDIA_PUBLIC_BASE_URL`, and then `MEDIA_DIR` for `fs`, or the S3 endpoint, region, bucket and keys for `s3`
+
 | Variable | Default | Used by |
 | --- | --- | --- |
+| `APP_ENV` | `production` (`make api` and `make dev` set `development`) | API |
 | `DATABASE_URL` | `postgres://friendfold:friendfold@127.0.0.1:5435/friendfold?sslmode=disable` | API, `make migrate` |
 | `DATABASE_READ_URL` | same as `DATABASE_URL` | API read pool; no query uses it yet, so ready does not check it |
 | `REDIS_URL` | `redis://127.0.0.1:6377/0` | API |
