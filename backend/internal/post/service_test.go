@@ -364,9 +364,6 @@ func TestDelete(t *testing.T) {
 	if err := f.svc.Delete(ctx, author, p.ID); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("second delete err = %v", err)
 	}
-	if got := f.events.names(); !slices.Equal(got, []string{"created", "deleted"}) {
-		t.Fatalf("events = %v", got)
-	}
 }
 
 func TestEventErrorDoesNotFailRequest(t *testing.T) {

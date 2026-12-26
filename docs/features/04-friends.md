@@ -64,7 +64,7 @@ People can send, accept, decline, and cancel friend requests; unfriend; block an
 | F-04-13 | `GET /v1/users/{username}/relationship` (auth required) returns `self` \| `none` \| `outgoing` \| `incoming` \| `friends` \| `blocked` (meaning **viewer blocked** the profile). Includes `friendCount` of the profile owner and `requestId` when status is `outgoing` or `incoming`. Blocked-by-them or missing → 404. |
 | F-04-14 | Friend cap **5 000** per user (either side of an accept). Over cap → 409 `friend_limit`. Pending outgoing cap **20** → 409 `pending_limit`. |
 | F-04-15 | Rate limits (Redis sliding window, 15 min, **fail-open** like auth/profile): send 50/user; accept/decline/cancel 60/user; unfriend 30/user; block/unblock 30/user; list GETs 120/user. |
-| F-04-16 | Sending and accepting a request each save an outbox event in the same transaction ([ADR 0014](../decisions/0014-transactional-outbox.md)). [08](08-notifications.md) turns it into a notification. |
+| F-04-16 | Sending or accepting a request, a request no longer being pending, and a block each save an outbox event in the same transaction ([ADR 0014](../decisions/0014-transactional-outbox.md)). [08](08-notifications.md) adds or removes notifications for it. |
 | F-04-17 | Friendship and block writes never `SELECT` `users` or `profiles`. Hydrate list cards through a caller-owned `People` interface implemented by profile in `cmd/api`. Resolve send/block usernames the same way. |
 
 ## Data model
@@ -260,9 +260,15 @@ type Person struct {
     AvatarURL   string
 }
 
-// Payload of the outbox events friend.request_sent and friend.request_accepted.
+// Payload of the outbox events friend.request_sent, friend.request_accepted and
+// friend.request_closed (no longer pending).
 type RequestEvent struct {
     RequestID, FromUserID, ToUserID int64
+}
+
+// Payload of friend.blocked.
+type BlockEvent struct {
+    BlockerID, BlockedID int64
 }
 ```
 

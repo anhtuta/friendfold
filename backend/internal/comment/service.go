@@ -95,6 +95,15 @@ type People interface {
 // payload is a Created.
 const EventCreated = "comment.created"
 
+// EventDeleted is the outbox event saved when a comment or reply is deleted.
+// Its payload is a Deleted.
+const EventDeleted = "comment.deleted"
+
+// Deleted names one deleted comment or reply.
+type Deleted struct {
+	CommentID int64 `json:"commentId,string"`
+}
+
 // Created describes one new comment or reply.
 type Created struct {
 	CommentID    int64 `json:"commentId,string"`

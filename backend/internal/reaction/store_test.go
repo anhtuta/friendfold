@@ -21,7 +21,7 @@ var at = time.Date(2026, 12, 26, 8, 0, 0, 0, time.UTC)
 func insertPost(t *testing.T, pool *pgxpool.Pool, id, author int64) {
 	t.Helper()
 	p := post.Post{ID: id, AuthorID: author, Body: "hi", Privacy: post.PrivacyPublic, CreatedAt: at}
-	if _, err := post.NewStore(pool).Insert(context.Background(), p); err != nil {
+	if _, err := post.NewStore(pool, nil).Insert(context.Background(), p); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -74,7 +74,7 @@ func TestStoreLikes(t *testing.T) {
 		if step.like {
 			changed, err = s.Like(ctx, Like{PostID: 10, PostAuthorID: 1, UserID: step.user}, at)
 		} else {
-			changed, err = s.Unlike(ctx, 10, step.user)
+			changed, err = s.Unlike(ctx, Like{PostID: 10, PostAuthorID: 1, UserID: step.user})
 		}
 		if err != nil || changed != step.changed {
 			t.Fatalf("%s: changed = %v, %v, want %v", step.name, changed, err, step.changed)
@@ -82,7 +82,7 @@ func TestStoreLikes(t *testing.T) {
 		want(t, pool, s, step.name, 10, step.count)
 	}
 
-	if _, err := s.Unlike(ctx, 10, 2); err != nil {
+	if _, err := s.Unlike(ctx, Like{PostID: 10, PostAuthorID: 1, UserID: 2}); err != nil {
 		t.Fatal(err)
 	}
 	for viewer, mine := range map[int64]bool{0: false, 1: true, 2: false} {
@@ -122,7 +122,10 @@ func TestStoreSimultaneousLikes(t *testing.T) {
 		return err
 	})
 	want(t, pool, s, "all like", 10, users)
-	everyone(func(user int64) error { _, err := s.Unlike(ctx, 10, user); return err })
+	everyone(func(user int64) error {
+		_, err := s.Unlike(ctx, Like{PostID: 10, PostAuthorID: 1, UserID: user})
+		return err
+	})
 	want(t, pool, s, "all unlike", 10, 0)
 }
 
@@ -147,7 +150,8 @@ func TestStoreSavesEventsWithLikes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	events := []string{`post.liked {"postId": "10", "userId": "2", "postAuthorId": "1"}`}
+	const payload = `{"postId": "10", "userId": "2", "postAuthorId": "1"}`
+	events := []string{"post.liked " + payload}
 	if got := outboxtest.Saved(t, pool); !slices.Equal(got, events) {
 		t.Errorf("events = %q, want %q", got, events)
 	}
@@ -155,5 +159,27 @@ func TestStoreSavesEventsWithLikes(t *testing.T) {
 		if got, err := s.Liked(ctx, user, 10); err != nil || got != liked {
 			t.Errorf("Liked by %d = %v, %v", user, got, err)
 		}
+	}
+	// The author's own like does not count as one by others.
+	if _, err := s.Like(ctx, Like{PostID: 10, PostAuthorID: 1, UserID: 1}, at); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := s.LikedByOthers(ctx, 10, 1); err != nil || !got {
+		t.Errorf("LikedByOthers = %v, %v", got, err)
+	}
+	if _, err := NewStore(pool, outboxtest.Failing()).Unlike(ctx, like); !errors.Is(err, outboxtest.ErrSave) {
+		t.Errorf("Unlike = %v, want the outbox error", err)
+	}
+	want(t, pool, s, "unlike event not saved", 10, 2)
+	for range 2 {
+		if _, err := s.Unlike(ctx, like); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, err := s.LikedByOthers(ctx, 10, 1); err != nil || got {
+		t.Errorf("LikedByOthers after the unlike = %v, %v", got, err)
+	}
+	if got := outboxtest.Saved(t, pool); len(got) != 3 || got[2] != "post.unliked "+payload {
+		t.Errorf("events = %q, want one unlike last", got)
 	}
 }

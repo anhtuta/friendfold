@@ -57,8 +57,8 @@ func TestStoreRequests(t *testing.T) {
 		t.Fatalf("next page = %+v, %v", next, err)
 	}
 
-	if err := s.CancelPendingBetween(ctx, 1, 2, storeNow); err != nil {
-		t.Fatalf("CancelPendingBetween: %v", err)
+	if got, err := s.CancelPendingBetween(ctx, 1, 2, storeNow); err != nil || len(got) != 1 || got[0].ID != 10 {
+		t.Fatalf("CancelPendingBetween = %+v, %v", got, err)
 	}
 	if got, err := s.RequestByID(ctx, 10); err != nil || got.Status != StatusCancelled || !got.HasResponded {
 		t.Fatalf("cancelled = %+v, %v", got, err)
@@ -214,7 +214,7 @@ func TestSavesEventsWithRequests(t *testing.T) {
 		t.Fatal(err)
 	}
 	const payload = `{"toUserId": "2", "requestId": "1", "fromUserId": "1"}`
-	want := []string{"friend.request_sent " + payload, "friend.request_accepted " + payload}
+	want := []string{"friend.request_sent " + payload, "friend.request_closed " + payload, "friend.request_accepted " + payload}
 	if got := outboxtest.Saved(t, pool); !slices.Equal(got, want) {
 		t.Errorf("events = %q, want %q", got, want)
 	}

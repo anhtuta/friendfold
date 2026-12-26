@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -12,6 +13,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/dbtest"
+	"github.com/anhtuta/friendfold/backend/internal/platform/outbox/outboxtest"
 )
 
 func TestStore(t *testing.T) {
@@ -20,7 +22,7 @@ func TestStore(t *testing.T) {
 	pool := dbtest.New(t)
 	dbtest.InsertUser(t, pool, 1, "minh@example.com")
 	dbtest.InsertUser(t, pool, 2, "lan@example.com")
-	s := NewStore(pool)
+	s := NewStore(pool, outboxtest.NewWriter())
 	at := time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC)
 
 	p, err := s.Insert(ctx, Post{ID: 10, AuthorID: 1, Body: "hi", Privacy: PrivacyOnlyMe, CreatedAt: at})
@@ -54,8 +56,18 @@ func TestStore(t *testing.T) {
 	if _, err := s.SoftDelete(ctx, 10, 2, at); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("SoftDelete by another author err = %v", err)
 	}
+	// Without its event, the delete is not saved either.
+	if _, err := NewStore(pool, outboxtest.Failing()).SoftDelete(ctx, 10, 1, at); !errors.Is(err, outboxtest.ErrSave) {
+		t.Fatalf("SoftDelete = %v, want the outbox error", err)
+	}
+	if _, err := s.Live(ctx, 10); err != nil {
+		t.Fatalf("Live after a failed delete = %v", err)
+	}
 	if _, err := s.SoftDelete(ctx, 10, 1, at); err != nil {
 		t.Fatal(err)
+	}
+	if got := outboxtest.Saved(t, pool); !slices.Equal(got, []string{`post.deleted {"postId": "10"}`}) {
+		t.Fatalf("events = %q", got)
 	}
 	if _, err := s.Live(ctx, 10); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("Live after delete err = %v", err)
@@ -77,7 +89,7 @@ func TestStoreMedia(t *testing.T) {
 	pool := dbtest.New(t)
 	dbtest.InsertUser(t, pool, 1, "minh@example.com")
 	dbtest.InsertUser(t, pool, 2, "lan@example.com")
-	s := NewStore(pool)
+	s := NewStore(pool, outboxtest.NewWriter())
 	at := time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC)
 	since := at.Add(-UnattachedTTL)
 	for _, id := range []int64{30, 31, 32} {
@@ -131,7 +143,7 @@ func TestStoreConcurrentAttach(t *testing.T) {
 	ctx := context.Background()
 	pool := dbtest.New(t)
 	dbtest.InsertUser(t, pool, 1, "minh@example.com")
-	s := NewStore(pool)
+	s := NewStore(pool, outboxtest.NewWriter())
 	at := time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC)
 	if _, err := s.InsertMedia(ctx, storeMedia(30, 1, at)); err != nil {
 		t.Fatal(err)
@@ -204,7 +216,7 @@ func TestStoreListsUseFeedIndex(t *testing.T) {
 		t.Fatal(err)
 	}
 	db := &planDB{TxDB: pool}
-	s := NewStore(db)
+	s := NewStore(db, outboxtest.NewWriter())
 	privacies := []string{PrivacyPublic, PrivacyFriends}
 	check := func(name string, got []Post, err error) {
 		t.Helper()

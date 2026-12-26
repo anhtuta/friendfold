@@ -485,3 +485,39 @@ func itoa(n int) string {
 	}
 	return string(b[i:])
 }
+
+func TestEventsWhenRequestsEnd(t *testing.T) {
+	t.Parallel()
+	const sent, closed = "friend.request_sent 1→2", "friend.request_closed 1→2"
+	cases := map[string]struct {
+		act  func(context.Context, *Service, int64) error
+		want []string
+	}{
+		"accept": {func(ctx context.Context, s *Service, id int64) error { _, err := s.Accept(ctx, 2, id); return err },
+			[]string{sent, closed, "friend.request_accepted 1→2"}},
+		"request back": {func(ctx context.Context, s *Service, _ int64) error { _, err := s.Send(ctx, 2, "minh", ""); return err },
+			[]string{sent, closed, "friend.request_accepted 1→2"}},
+		"decline": {func(ctx context.Context, s *Service, id int64) error { _, err := s.Decline(ctx, 2, id); return err }, []string{sent, closed}},
+		"cancel":  {func(ctx context.Context, s *Service, id int64) error { _, err := s.Cancel(ctx, 1, id); return err }, []string{sent, closed}},
+		"block":   {func(ctx context.Context, s *Service, _ int64) error { _, err := s.Block(ctx, 2, "minh"); return err }, []string{sent, "friend.blocked 2→1"}},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			ctx := context.Background()
+			svc, repo, people, _ := testFriendService(t)
+			people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
+			people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
+			res, err := svc.Send(ctx, 1, "lan", "")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := tc.act(ctx, svc, res.Request.ID); err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(repo.events, tc.want) {
+				t.Errorf("events = %v, want %v", repo.events, tc.want)
+			}
+		})
+	}
+}

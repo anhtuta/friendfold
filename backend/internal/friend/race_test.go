@@ -12,7 +12,6 @@ type raceRepo struct {
 	*Store
 	beforeTx     func() // after the caller's checks, before its transaction
 	beforeCommit func() // after the transaction's writes, before commit
-	beforeUpdate func() // before a status update outside a transaction
 }
 
 func (r *raceRepo) InTx(ctx context.Context, fn func(repo) error) error {
@@ -28,13 +27,6 @@ func (r *raceRepo) InTx(ctx context.Context, fn func(repo) error) error {
 		}
 		return nil
 	})
-}
-
-func (r *raceRepo) RespondToPending(ctx context.Context, id int64, status string, at time.Time) (Request, error) {
-	if r.beforeUpdate != nil {
-		r.beforeUpdate()
-	}
-	return r.Store.RespondToPending(ctx, id, status, at)
 }
 
 const raceRequestID = 10
@@ -158,7 +150,7 @@ func TestCancelLosesToAccept(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	slow, fast, hooks := newRace(t)
-	hooks.beforeUpdate = func() {
+	hooks.beforeTx = func() {
 		if _, err := fast.Accept(ctx, 2, raceRequestID); err != nil {
 			t.Errorf("Accept: %v", err)
 		}

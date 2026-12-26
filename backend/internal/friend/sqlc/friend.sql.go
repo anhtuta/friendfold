@@ -11,7 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const cancelPendingBetween = `-- name: CancelPendingBetween :exec
+const cancelPendingBetween = `-- name: CancelPendingBetween :many
 UPDATE friend_requests
 SET status = 'cancelled', responded_at = $3
 WHERE status = 'pending'
@@ -19,6 +19,7 @@ WHERE status = 'pending'
     (from_user_id = $1 AND to_user_id = $2)
     OR (from_user_id = $2 AND to_user_id = $1)
   )
+RETURNING id, from_user_id, to_user_id, status, created_at, responded_at
 `
 
 type CancelPendingBetweenParams struct {
@@ -27,9 +28,31 @@ type CancelPendingBetweenParams struct {
 	RespondedAt pgtype.Timestamptz
 }
 
-func (q *Queries) CancelPendingBetween(ctx context.Context, arg CancelPendingBetweenParams) error {
-	_, err := q.db.Exec(ctx, cancelPendingBetween, arg.FromUserID, arg.ToUserID, arg.RespondedAt)
-	return err
+func (q *Queries) CancelPendingBetween(ctx context.Context, arg CancelPendingBetweenParams) ([]FriendRequest, error) {
+	rows, err := q.db.Query(ctx, cancelPendingBetween, arg.FromUserID, arg.ToUserID, arg.RespondedAt)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []FriendRequest{}
+	for rows.Next() {
+		var i FriendRequest
+		if err := rows.Scan(
+			&i.ID,
+			&i.FromUserID,
+			&i.ToUserID,
+			&i.Status,
+			&i.CreatedAt,
+			&i.RespondedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const countFriends = `-- name: CountFriends :one

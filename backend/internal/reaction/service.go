@@ -46,9 +46,12 @@ type People interface {
 	ByIDs(ctx context.Context, ids []int64) (map[int64]post.Person, error)
 }
 
-// EventPostLiked is the outbox event saved with a new like. Its payload is a
+// Outbox events, saved with a new like and with its removal. Their payload is a
 // Like.
-const EventPostLiked = "post.liked"
+const (
+	EventPostLiked   = "post.liked"
+	EventPostUnliked = "post.unliked"
+)
 
 // Like is one user's like on a post.
 type Like struct {
@@ -94,10 +97,12 @@ func (s *Service) Like(ctx context.Context, userID, postID int64) (post.Likes, e
 
 // Unlike removes userID's like. Without one it changes nothing.
 func (s *Service) Unlike(ctx context.Context, userID, postID int64) (post.Likes, error) {
-	if _, err := s.check(ctx, userID, postID); err != nil {
+	authorID, err := s.check(ctx, userID, postID)
+	if err != nil {
 		return post.Likes{}, err
 	}
-	if _, err := s.repo.Unlike(ctx, postID, userID); err != nil {
+	like := Like{PostID: postID, PostAuthorID: authorID, UserID: userID}
+	if _, err := s.repo.Unlike(ctx, like); err != nil {
 		return post.Likes{}, err
 	}
 	return s.likes(ctx, userID, postID)

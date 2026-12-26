@@ -354,7 +354,6 @@ func (e *memEvents) PostCreated(_ context.Context, p Post) error { return e.reco
 func (e *memEvents) PostPrivacyChanged(_ context.Context, p Post) error {
 	return e.record("privacy", p)
 }
-func (e *memEvents) PostDeleted(_ context.Context, p Post) error { return e.record("deleted", p) }
 
 func (e *memEvents) names() []string {
 	e.mu.Lock()

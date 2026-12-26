@@ -29,10 +29,11 @@ const (
 )
 
 type memRepo struct {
-	mu    sync.Mutex
-	likes map[[2]int64]bool
-	added []Like
-	err   error
+	mu      sync.Mutex
+	likes   map[[2]int64]bool
+	added   []Like
+	removed []Like
+	err     error
 }
 
 func (m *memRepo) Like(_ context.Context, l Like, _ time.Time) (bool, error) {
@@ -47,12 +48,15 @@ func (m *memRepo) Like(_ context.Context, l Like, _ time.Time) (bool, error) {
 	return added, m.err
 }
 
-func (m *memRepo) Unlike(_ context.Context, postID, userID int64) (bool, error) {
+func (m *memRepo) Unlike(_ context.Context, l Like) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	key := [2]int64{postID, userID}
+	key := [2]int64{l.PostID, l.UserID}
 	had := m.likes[key]
 	delete(m.likes, key)
+	if had {
+		m.removed = append(m.removed, l)
+	}
 	return had, m.err
 }
 
@@ -171,6 +175,9 @@ func TestLikeAndUnlike(t *testing.T) {
 	want := []Like{{PostID: 10, PostAuthorID: minh, UserID: lan}, {PostID: 10, PostAuthorID: minh, UserID: minh}}
 	if !slices.Equal(f.repo.added, want) {
 		t.Errorf("likes = %+v, want %+v", f.repo.added, want)
+	}
+	if !slices.Equal(f.repo.removed, want[:1]) {
+		t.Errorf("unlikes = %+v, want %+v", f.repo.removed, want[:1])
 	}
 }
 

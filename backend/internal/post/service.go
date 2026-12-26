@@ -57,7 +57,15 @@ type CommentCounts interface {
 type Events interface {
 	PostCreated(ctx context.Context, p Post) error
 	PostPrivacyChanged(ctx context.Context, p Post) error
-	PostDeleted(ctx context.Context, p Post) error
+}
+
+// EventDeleted is the outbox event saved when a post is deleted. Its payload is
+// a Deleted.
+const EventDeleted = "post.deleted"
+
+// Deleted names one deleted post.
+type Deleted struct {
+	PostID int64 `json:"postId,string"`
 }
 
 // NoopEvents ignores every event. The feed (06) reads posts directly (ADR 0012).
@@ -65,7 +73,6 @@ type NoopEvents struct{}
 
 func (NoopEvents) PostCreated(context.Context, Post) error        { return nil }
 func (NoopEvents) PostPrivacyChanged(context.Context, Post) error { return nil }
-func (NoopEvents) PostDeleted(context.Context, Post) error        { return nil }
 
 type limiter interface {
 	Allow(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Result, error)
@@ -480,7 +487,6 @@ func (s *Service) Delete(ctx context.Context, viewerID, id int64) error {
 	// The post is gone first, so its photos are no longer listed anywhere;
 	// then the files go, so their URLs stop working (plan Q3).
 	s.deletePostFiles(ctx, p)
-	s.emit(ctx, "deleted", p, s.events.PostDeleted)
 	return nil
 }
 

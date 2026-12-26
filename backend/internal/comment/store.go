@@ -21,7 +21,8 @@ type repo interface {
 	// the parent was deleted meanwhile.
 	Insert(ctx context.Context, c Comment, event Created) (Comment, error)
 	UpdateBody(ctx context.Context, id, authorID int64, body string, at time.Time) (Comment, error)
-	// Delete returns post.ErrNotFound if c was already deleted.
+	// Delete saves EventDeleted too. It returns post.ErrNotFound if c was already
+	// deleted.
 	Delete(ctx context.Context, c Comment, at time.Time) error
 	// ListTop is a post's top-level comments, newest first: live ones, and
 	// deleted ones that still have replies.
@@ -114,7 +115,7 @@ func (s *Store) UpdateBody(ctx context.Context, id, authorID int64, body string,
 }
 
 func (s *Store) Delete(ctx context.Context, c Comment, at time.Time) error {
-	return s.inTx(ctx, func(_ pgx.Tx, q *sqlc.Queries) error {
+	return s.inTx(ctx, func(tx pgx.Tx, q *sqlc.Queries) error {
 		if c.ParentID != 0 {
 			if _, err := q.LockComment(ctx, c.ParentID); err != nil {
 				return mapErr(err, "lock parent comment")
@@ -135,7 +136,7 @@ func (s *Store) Delete(ctx context.Context, c Comment, at time.Time) error {
 		if err := q.UncountComment(ctx, c.PostID); err != nil {
 			return fmt.Errorf("uncount comment: %w", err)
 		}
-		return nil
+		return s.events.Save(ctx, tx, EventDeleted, Deleted{CommentID: c.ID})
 	})
 }
 

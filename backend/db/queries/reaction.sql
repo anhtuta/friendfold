@@ -30,6 +30,12 @@ SELECT EXISTS (
     WHERE post_id = @post_id AND user_id = @user_id
 );
 
+-- name: HasLikeByOthers :one
+SELECT EXISTS (
+    SELECT 1 FROM reactions
+    WHERE post_id = @post_id AND user_id <> @author_id
+);
+
 -- name: LikesForPosts :many
 -- Posts that never had a like have no row.
 SELECT
