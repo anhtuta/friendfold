@@ -125,6 +125,20 @@ export const profilePostsEmpty = "No posts yet.";
 
 export const postsHeading = "Posts";
 
+export const homeHeading = "Home";
+
+export const feedEmpty = "No posts yet. Add friends to see their posts here.";
+
+export const feedFindFriendsLabel = "Go to friends";
+
+export const feedLoadError = "Could not load your feed.";
+
+export const feedMoreError = "Could not load more posts.";
+
+export const feedLoadingLabel = "Loading";
+
+export const feedEndLabel = "You're all caught up";
+
 export const postsLoadError = "Could not load posts.";
 
 export const postEditedLabel = "Edited";
@@ -144,10 +158,6 @@ export const privacySelectLabel = "Who can see this";
 export const postSubmitLabel = "Post";
 
 export const postSubmittingLabel = "Posting…";
-
-export const postCreatedMessage = "Your post is published.";
-
-export const viewPostLabel = "View post";
 
 export const postOptionsLabel = "Post options";
 

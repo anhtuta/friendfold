@@ -48,7 +48,7 @@ A user can publish a text or photo post, choose who can see it (`public`, `frien
 | F-05-05 | `GET /v1/users/{username}/posts` returns only posts the viewer can see, newest first. An unknown user or a blocked pair gets 404. |
 | F-05-06 | The owner can edit the body, the privacy, or both. `edited_at` is set only when the stored body changes (Q6). An edit cannot leave a post with no text and no photos. |
 | F-05-07 | The owner can delete a post. It returns 404 from then on, and its photo files are deleted (Q3). |
-| F-05-08 | A signed-in user sees the composer on `/` and on their own profile. After posting from `/`, they see a link to the new post, because the feed does not exist until 06. |
+| F-05-08 | A signed-in user sees the composer on `/` and on their own profile. After posting from `/`, the new post appears at the top of the feed ([06](06-news-feed.md)). |
 | F-05-09 | Creating a post, changing its privacy, and deleting it each call the `Events` interface, which does nothing until 06. An event failure is logged and does not fail the request. |
 | F-05-10 | Photos are uploaded first, then attached by ID when the post is created (Q2). Only the uploader can attach a photo, only once, and only within 24 hours of uploading it. |
 | F-05-11 | A user can have at most 20 unattached photos uploaded in the last 24 hours (Q4). Older ones stop counting, so abandoned uploads cannot lock anyone out. |
@@ -395,7 +395,7 @@ Acceptance:
 
 ## Decisions
 
-The owner confirmed all nine on 2026-12-13, choosing the recommended option each time. The owner also confirmed these details: the 20-photo limit on recent unposted photos (F-05-11), the `/v1/post-media` path, requiring a username to post (F-05-12), 60 uploads per hour, and the link shown after posting from `/` (F-05-08).
+The owner confirmed all nine on 2026-12-13, choosing the recommended option each time. The owner also confirmed these details: the 20-photo limit on recent unposted photos (F-05-11), the `/v1/post-media` path, requiring a username to post (F-05-12), 60 uploads per hour, and the link shown after posting from `/` (F-05-08), which the feed later replaced.
 
 ### Q1 — Who can open a photo's URL?
 
