@@ -60,3 +60,12 @@ sql:
         # Keep the model named PostMedia, not PostMedium.
         inflection_exclude_table_names:
           - post_media
+  - engine: postgresql
+    queries: db/queries/reaction.sql
+    schema: db/migrations/00009_reactions.sql
+    gen:
+      go:
+        package: sqlc
+        out: internal/reaction/sqlc
+        sql_package: pgx/v5
+        emit_empty_slices: true

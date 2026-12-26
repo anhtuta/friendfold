@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -25,11 +26,14 @@ import (
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
 	"github.com/anhtuta/friendfold/backend/internal/post"
 	"github.com/anhtuta/friendfold/backend/internal/profile"
+	"github.com/anhtuta/friendfold/backend/internal/reaction"
 )
 
 var feedNow = time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC)
 
-// feedFixture runs GET /v1/feed over the real modules and Postgres.
+const testOrigin = "http://web.test"
+
+// feedFixture runs the feed, posts and likes over the real modules and Postgres.
 type feedFixture struct {
 	pool    *pgxpool.Pool
 	db      *countingDB
@@ -52,7 +56,11 @@ func newFeedFixture(t *testing.T) *feedFixture {
 	f.posts = post.NewStore(countingTxDB{countingDB: db, TxDB: pool})
 	f.friend = friend.NewService(f.friends, people, nil, nil, nil, nil)
 	f.post = post.NewService(f.posts, f.friend, postPeople{people: people}, nil, nil, nil, nil)
+	likes := reaction.NewStore(db)
+	f.post.WithLikes(likes)
 	r := chi.NewRouter()
+	post.NewHandler(f.post, f.sess, testOrigin).Mount(r)
+	reaction.NewHandler(reaction.NewService(likes, f.post, postPeople{people: people}, nil, nil, nil), f.sess, testOrigin).Mount(r)
 	feed.NewHandler(feed.NewService(f.friend, f.post, nil, nil), f.sess, "http://media.test").Mount(r)
 	f.h = r
 	return f
@@ -80,6 +88,33 @@ func (f *feedFixture) befriend(t *testing.T, a, b int64) {
 	}
 }
 
+func (f *feedFixture) block(t *testing.T, blocker, blocked int64) {
+	t.Helper()
+	if _, err := f.friends.InsertBlock(context.Background(), blocker, blocked, feedNow); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// do sends one request as viewer (0 is signed out) and returns the response.
+func (f *feedFixture) do(t *testing.T, viewer int64, method, path, body string) (int, string) {
+	t.Helper()
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req.Header.Set("Origin", testOrigin)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if viewer != 0 {
+		sid, err := f.sess.Create(context.Background(), session.Record{UserID: viewer, UserAgent: "t", IP: "127.0.0.1"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.AddCookie(&http.Cookie{Name: httpx.SessionCookieName, Value: sid})
+	}
+	rec := httptest.NewRecorder()
+	f.h.ServeHTTP(rec, req)
+	return rec.Code, rec.Body.String()
+}
+
 func (f *feedFixture) insert(t *testing.T, id, author int64, privacy string, at time.Time) post.Post {
 	t.Helper()
 	p, err := f.posts.Insert(context.Background(), post.Post{ID: id, AuthorID: author, Body: "hi", Privacy: privacy, CreatedAt: at})
@@ -92,22 +127,15 @@ func (f *feedFixture) insert(t *testing.T, id, author int64, privacy string, at 
 // page returns one page of viewer's feed as post IDs.
 func (f *feedFixture) page(t *testing.T, viewer int64, cursor string, limit int) ([]int64, string) {
 	t.Helper()
-	sid, err := f.sess.Create(context.Background(), session.Record{UserID: viewer, UserAgent: "t", IP: "127.0.0.1"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/v1/feed?limit=%d&cursor=%s", limit, url.QueryEscape(cursor)), nil)
-	req.AddCookie(&http.Cookie{Name: httpx.SessionCookieName, Value: sid})
-	rec := httptest.NewRecorder()
-	f.h.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("feed = %d %s", rec.Code, rec.Body.String())
+	code, raw := f.do(t, viewer, http.MethodGet, fmt.Sprintf("/v1/feed?limit=%d&cursor=%s", limit, url.QueryEscape(cursor)), "")
+	if code != http.StatusOK {
+		t.Fatalf("feed = %d %s", code, raw)
 	}
 	var body struct {
 		Items      []struct{ ID string }
 		NextCursor string
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil {
+	if err := json.Unmarshal([]byte(raw), &body); err != nil {
 		t.Fatal(err)
 	}
 	ids := make([]int64, 0, len(body.Items))
@@ -140,11 +168,8 @@ func TestFeedVisibility(t *testing.T) {
 	// A block wins over a friendship row left behind.
 	f.befriend(t, viewer, blockedByViewer)
 	f.befriend(t, viewer, blockedViewer)
-	for _, pair := range [][2]int64{{viewer, blockedByViewer}, {blockedViewer, viewer}} {
-		if _, err := f.friends.InsertBlock(context.Background(), pair[0], pair[1], feedNow); err != nil {
-			t.Fatal(err)
-		}
-	}
+	f.block(t, viewer, blockedByViewer)
+	f.block(t, blockedViewer, viewer)
 	// Post IDs are author*10 + 0 public, 1 friends, 2 only me.
 	for _, author := range authors {
 		for i, privacy := range []string{post.PrivacyPublic, post.PrivacyFriends, post.PrivacyOnlyMe} {
@@ -284,8 +309,8 @@ func TestFeedQueryCount(t *testing.T) {
 	for viewer, posts := range map[int64]int{1: 1, 100: 50} {
 		f.db.queries.Store(0)
 		ids, _ := f.page(t, viewer, "", 50)
-		if n := f.db.queries.Load(); n != 5 || len(ids) != posts {
-			t.Errorf("%d posts took %d queries, want %d posts and 5 queries", len(ids), n, posts)
+		if n := f.db.queries.Load(); n != 6 || len(ids) != posts {
+			t.Errorf("%d posts took %d queries, want %d posts and 6 queries", len(ids), n, posts)
 		}
 	}
 }
