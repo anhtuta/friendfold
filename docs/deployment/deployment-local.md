@@ -12,7 +12,7 @@ From the repo root, `make help` lists targets. This page uses those targets.
 | --- | --- | --- |
 | Git | any recent | |
 | Docker Engine + Compose v2 | `docker compose` (plugin) | Postgres 16, Redis 7, Mailpit, RustFS images |
-| Go | **1.22+** module (`backend/go.mod`); CI uses **1.24.x** | goose v3.24.3 and sqlc v1.29.0 auto-select a newer compiler via `GOTOOLCHAIN=auto` |
+| Go | **1.27.x** (`backend/go.mod` and CI) | Go 1.21 or newer downloads the version `go.mod` names (`GOTOOLCHAIN=auto`) |
 | Node.js **22** + pnpm **12.18.0** | CI Node 22; Corepack pin in `frontend/package.json` | `frontend/pnpm-lock.yaml`. `corepack enable` then `corepack prepare pnpm@12.18.0 --activate`. Do not use npm/yarn in `frontend/`. |
 | GNU make | macOS 3.81 or Linux 4.x | `make help` is the default target |
 
@@ -99,20 +99,20 @@ Never edit a migration that already landed on `main`; add a new file.
 
 ## Backend (Go API)
 
-Module `github.com/anhtuta/friendfold/backend`. Process: `backend/cmd/api`. Health: `GET /v1/health` (no DB). Ready: `GET /v1/ready` (Postgres + Redis ping).
+Module `github.com/anhtuta/friendfold/backend`. Process: `backend/cmd/api`. Health: `GET /v1/health` (no DB). Ready: `GET /v1/ready` (write Postgres + Redis ping).
 
 ```bash
-make api            # CGO_ENABLED=0 go run ./cmd/api  (alias: make backend)
+make api            # APP_ENV=development CGO_ENABLED=0 go run ./cmd/api  (alias: make backend)
 make test-backend   # CGO_ENABLED=0 go test ./...
 make test-db        # same, plus store tests on Compose Postgres (needs make up)
-make lint-backend   # golangci-lint v2.4.0
+make lint-backend   # golangci-lint v2.16.0
 make sqlc           # sqlc v1.29.0 generate
 make sqlc-diff      # sqlc diff (same check as CI)
 ```
 
 Store tests need a real Postgres server, named by `TEST_DATABASE_URL`. Each test creates its own database, applies every migration, and drops it afterwards, so your development data is untouched. Without the variable these tests **skip** locally and **fail** in CI.
 
-`DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the Compose host ports so `make api` works without a filled `.env`. `DATABASE_READ_URL` falls back to `DATABASE_URL`.
+`DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the Compose host ports so `make api` works without a filled `.env`. If you start the API without make, set `APP_ENV=development` yourself. `DATABASE_READ_URL` falls back to `DATABASE_URL`.
 
 ## Frontend (Next.js)
 
@@ -138,10 +138,18 @@ Production SES/SMTP is a later env; do not put those credentials in git.
 
 Names live in `.env.example`. Empty values fall back to these (see `backend/internal/platform/config` and `frontend/lib/apiBaseUrl.ts`).
 
+These defaults apply only when `APP_ENV=development`. Otherwise the API does not start until these are set, and the error names the missing ones:
+
+- `DATABASE_URL`, `REDIS_URL`, `WEB_ORIGIN`
+- `SNOWFLAKE_WORKER_ID`, which must be different for every running API process
+- `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, `SMTP_STARTTLS`
+- `MEDIA_DRIVER`, `MEDIA_PUBLIC_BASE_URL`, and then `MEDIA_DIR` for `fs`, or the S3 endpoint, region, bucket and keys for `s3`
+
 | Variable | Default | Used by |
 | --- | --- | --- |
+| `APP_ENV` | `production` (`make api` and `make dev` set `development`) | API |
 | `DATABASE_URL` | `postgres://friendfold:friendfold@127.0.0.1:5435/friendfold?sslmode=disable` | API, `make migrate` |
-| `DATABASE_READ_URL` | same as `DATABASE_URL` | API read pool |
+| `DATABASE_READ_URL` | same as `DATABASE_URL` | API read pool; no query uses it yet, so ready does not check it |
 | `REDIS_URL` | `redis://127.0.0.1:6377/0` | API |
 | `API_ADDR` | `:8080` | API listen |
 | `WEB_ORIGIN` | `http://localhost:3000` | API CORS allowlist; email links |
@@ -186,9 +194,11 @@ Set `TRUSTED_PROXIES` to the IPs or CIDR ranges of every proxy that calls the AP
 | `make test` | Backend + frontend tests |
 | `make lint` | golangci-lint, ESLint, OpenAPI (Redocly CLI 1.34.5) |
 | `make openapi` | `npx --yes @redocly/cli@1.34.5 lint --config redocly.yaml` |
+| `make openapi-types` | Regenerates `frontend/lib/api/schema.d.ts`; run it after every change to the spec |
+| `make audit` | `govulncheck` and `pnpm audit --audit-level high` |
 | `make typecheck` | Frontend `pnpm typecheck` |
 
-CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typecheck/test/lint/build, and OpenAPI lint. The backend test job also starts its own Postgres 16, applies the migrations up, down and up again with goose, and runs the store tests. CI does **not** start Compose or bind host 5435/6377.
+CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typecheck/test/lint/build, and OpenAPI lint. It also fails on known vulnerabilities (`make audit`) and when the generated API types do not match the spec. The backend test job also starts its own Postgres 16, applies the migrations up, down and up again with goose, and runs the store tests. CI does **not** start Compose or bind host 5435/6377.
 
 ## Troubleshooting
 
@@ -212,4 +222,4 @@ CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typechec
 
 **RustFS console login fails / `MEDIA_DRIVER=s3` Put errors.** Host port **9000**. Access/secret are the local-only Compose values `friendfold` / `friendfold`. Default `MEDIA_DRIVER=fs` does not need RustFS; `make api` still works if RustFS is down. The container user is `10001`; a named volume needs no extra `chown`. Health is `GET http://127.0.0.1:9000/health`.
 
-**`make lint-backend` downloads a lot on first run.** It uses `go run` golangci-lint **v2.4.0** (same pin as CI). Later runs are cached in the module cache.
+**`make lint-backend` downloads a lot on first run.** It uses `go run` golangci-lint **v2.16.0** (same pin as CI). Later runs are cached in the module cache.

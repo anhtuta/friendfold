@@ -24,7 +24,6 @@ func (p pingStub) Ping(context.Context) error {
 func okDeps() ReadyDeps {
 	return ReadyDeps{
 		Write: pingStub{},
-		Read:  pingStub{},
 		Redis: pingStub{},
 	}
 }

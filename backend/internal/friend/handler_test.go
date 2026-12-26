@@ -268,3 +268,19 @@ func TestHandlerUnknownField(t *testing.T) {
 		t.Fatalf("status = %d body=%s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestHandlerSessionStoreDownIsNot401(t *testing.T) {
+	t.Parallel()
+	svc, _, _, rdb := testFriendService(t)
+	sess := session.NewStore(rdb)
+	cookies := sessionCookie(t, sess, 1)
+	r := chi.NewRouter()
+	NewHandler(svc, sess, "http://localhost:3000").Mount(r)
+	if err := rdb.Close(); err != nil {
+		t.Fatal(err)
+	}
+	rec := doFriendJSON(t, r, http.MethodGet, "/v1/friends", "", cookies)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+}

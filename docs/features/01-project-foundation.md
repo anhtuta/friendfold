@@ -87,7 +87,7 @@ CORS: allow the Next.js origin from env (`WEB_ORIGIN`). Other origins denied.
 ## Security and privacy
 
 - No auth yet; health is public and must not return versions of libraries, env dumps, or connection strings.
-- `.env` is gitignored; `.env.example` lists `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `API_ADDR`, `WEB_ORIGIN`, `API_BASE_URL`, `SNOWFLAKE_WORKER_ID`, `LOG_LEVEL`, `PGX_MAX_CONNS`.
+- `.env` is gitignored; `.env.example` lists `APP_ENV`, `DATABASE_URL`, `DATABASE_READ_URL`, `REDIS_URL`, `API_ADDR`, `WEB_ORIGIN`, `API_BASE_URL`, `SNOWFLAKE_WORKER_ID`, `LOG_LEVEL`, `PGX_MAX_CONNS`.
 - Default Compose Postgres password is for **local only** and documented as such.
 
 ## Dependencies on other features
@@ -119,7 +119,7 @@ Local run (phase 1 only; Compose and the web app come in later phases):
 cd backend
 go test ./...
 CGO_ENABLED=0 go build -o /tmp/friendfold-api ./cmd/api
-API_ADDR=:8080 go run ./cmd/api
+APP_ENV=development API_ADDR=:8080 go run ./cmd/api
 # GET http://localhost:8080/v1/health  →  {"status":"ok"}
 ```
 
@@ -159,22 +159,22 @@ go run github.com/pressly/goose/v3/cmd/goose@v3.24.3 -dir db/migrations postgres
   "postgres://friendfold:friendfold@127.0.0.1:5435/friendfold?sslmode=disable" up
 CGO_ENABLED=0 go test ./...
 CGO_ENABLED=0 go build -o /tmp/friendfold-api ./cmd/api
-API_ADDR=:8080 go run ./cmd/api
+APP_ENV=development API_ADDR=:8080 go run ./cmd/api
 # GET http://localhost:8080/v1/health  →  {"status":"ok"}
 # GET http://localhost:8080/v1/ready   →  {"status":"ok"} when Compose is up
 # mailpit UI: http://localhost:8025
 ```
 
-`DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the local Compose endpoints so `go run ./cmd/api` works without a filled `.env`. Copy `.env.example` to `.env` when you need to override them. The Compose Postgres password is local-only.
+`DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the local Compose endpoints so `APP_ENV=development go run ./cmd/api` works without a filled `.env`. Outside development the API requires them ([local development](../deployment/deployment-local.md#environment-defaults)). Copy `.env.example` to `.env` when you need to override them. The Compose Postgres password is local-only.
 
 Decisions / deviations:
 
 - Phase 2 is three PRs, not one, matching the one-concern-per-PR rule.
 - Goose's version table is `goose_db_version` (tool default), not `schema_migrations`.
 - `DATABASE_READ_URL` falls back to `DATABASE_URL` when unset. `PGX_MAX_CONNS` is configurable (default 10, range 1–100) and listed in `.env.example`.
-- Ready 503 body is `{"status":"unavailable"}` with no dependency names or URLs (those go in logs with `request_id`). Ping timeout is 2s.
+- Ready 503 body is `{"status":"unavailable"}` with no dependency names or URLs (those go in logs with `request_id`). Ping timeout is 2s. Ready pings the write pool and Redis only; the read pool joins the check with the first query that uses it.
 - sqlc Go for `SELECT 1` is generated under `internal/platform/db/sqlc` (pgx/v5). Ready uses pool/client `Ping`, not that query.
-- goose v3.24.3 and sqlc v1.29.0 are run via `go run github.com/...@version` (they want Go ≥ 1.23; the Go 1.22 module toolchain auto-selects a newer compiler for those tools only).
+- goose v3.24.3 and sqlc v1.29.0 are run via `go run github.com/...@version`.
 - Redis helper lives in `internal/platform/redis` with package name `redisx` so it can wrap `github.com/redis/go-redis/v9`.
 
 ### Phase 3 — Next.js app
@@ -200,7 +200,7 @@ docker compose up -d
 cd backend
 go run github.com/pressly/goose/v3/cmd/goose@v3.24.3 -dir db/migrations postgres \
   "postgres://friendfold:friendfold@127.0.0.1:5435/friendfold?sslmode=disable" up
-API_ADDR=:8080 go run ./cmd/api
+APP_ENV=development API_ADDR=:8080 go run ./cmd/api
 # other terminal:
 cd frontend
 pnpm install
@@ -243,7 +243,7 @@ Local run (whole stack, including CI checks): [docs/deployment/deployment-local.
 Decisions / deviations:
 
 - Phase 4 is five PRs, not one, matching the one-concern-per-PR rule.
-- golangci-lint **v2.4.0** with committed `backend/.golangci.yml` (standard set plus `errorlint` and `contextcheck`; gofmt/goimports as formatters). CI uses Go **1.24.x** even though `go.mod` is 1.22, because sqlc 1.29.0 and golangci-lint v2 need a newer compiler.
+- golangci-lint **v2.16.0** with committed `backend/.golangci.yml` (standard set plus `errorlint` and `contextcheck`; gofmt/goimports as formatters). CI and `go.mod` both use Go **1.27**. Go supports only its two newest releases, so move both, and golangci-lint, when a new one comes out.
 - OpenAPI lint is **Redocly CLI 1.34.5**, not Spectral (better OpenAPI 3.1 support). `redocly.yaml` turns off `info-license`, `no-server-example.com`, `operation-4xx-response`, and `no-unused-components`: there is no product license yet, the only server is localhost, health/ready have no 4xx, and `ErrorEnvelope` / `cookieAuth` are declared for later features.
 - `cookieAuth` is the `friendfold_session` cookie from [02](02-accounts.md). Ready 503 stays `{"status":"unavailable"}`, not the error envelope.
 - Frontend CI also runs Vitest and ESLint (scripts from phase 3). `pnpm typecheck` is `next typegen && tsc --noEmit` so App Router types exist on a clean checkout. Package manager is pnpm ([feature 12](12-frontend-pnpm.md)).

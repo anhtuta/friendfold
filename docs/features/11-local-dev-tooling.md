@@ -102,4 +102,4 @@ Acceptance:
 ## Open questions
 
 - **`make sqlc` generate vs diff:** Default **generate** (local query workflow). `sqlc-diff` matches the CI `sqlc diff` job.
-- **`make lint-backend` binary vs `go run`:** Default **`go run` golangci-lint@v2.4.0** so a clean machine matches CI without a global install.
+- **`make lint-backend` binary vs `go run`:** Default **`go run` golangci-lint@v2.16.0** so a clean machine matches CI without a global install.
