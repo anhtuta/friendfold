@@ -179,6 +179,32 @@ describe("CommentList", () => {
     expect(fetchMock.mock.calls[0]?.[1]?.method).toBe("DELETE");
   });
 
+  it("keeps comments that load while a delete is on its way", async () => {
+    let finishDelete: (response: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init?: RequestInit) =>
+        init?.method === "DELETE"
+          ? new Promise<Response>((resolve) => {
+              finishDelete = resolve;
+            })
+          : Promise.resolve(jsonResponse({ items: [makeComment({ id: "1" })], nextCursor: null })),
+      ),
+    );
+    renderList(page([makeComment({ id: "2", author: lan })], "next"));
+    await pick("Lan", deletePostLabel);
+    await userEvent.click(button(deletePostLabel));
+    await userEvent.click(button(loadMoreLabel));
+    await waitFor(() => {
+      expect(shown()).toEqual(["comment 2", "comment 1"]);
+    });
+    finishDelete(noContent());
+    await waitFor(() => {
+      expect(shown()).toEqual(["comment 1"]);
+    });
+    expect(item("comment 1")).toHaveFocus();
+  });
+
   it("leaves a placeholder above the replies of a deleted comment", async () => {
     stubFetch(noContent());
     renderList(page([makeThread("2", ["21"], { author: lan })]));
