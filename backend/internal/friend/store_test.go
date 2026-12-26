@@ -127,6 +127,35 @@ func TestStoreFriendIDs(t *testing.T) {
 	}
 }
 
+func TestStoreBlockedAmong(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := testStore(t, 5)
+	// 1 blocked 2, 3 blocked 1, 1 and 4 blocked each other, 5 blocked 2.
+	for _, pair := range [][2]int64{{1, 2}, {3, 1}, {1, 4}, {4, 1}, {5, 2}} {
+		if _, err := s.InsertBlock(ctx, pair[0], pair[1], storeNow); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cases := []struct {
+		user   int64
+		others []int64
+		want   []int64
+	}{
+		{1, []int64{1, 2, 3, 4, 5}, []int64{2, 3, 4}},
+		{1, []int64{3, 5}, []int64{3}}, // only the people asked about
+		{2, []int64{1, 3, 5}, []int64{1, 5}},
+		{1, nil, nil},
+	}
+	for _, tc := range cases {
+		got, err := s.BlockedAmong(ctx, tc.user, tc.others)
+		slices.Sort(got)
+		if err != nil || !slices.Equal(got, tc.want) {
+			t.Errorf("BlockedAmong(%d, %v) = %v, %v, want %v", tc.user, tc.others, got, err, tc.want)
+		}
+	}
+}
+
 func TestStoreInTxRollsBack(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()

@@ -69,3 +69,12 @@ sql:
         out: internal/reaction/sqlc
         sql_package: pgx/v5
         emit_empty_slices: true
+  - engine: postgresql
+    queries: db/queries/comment.sql
+    schema: db/migrations/00010_comments.sql
+    gen:
+      go:
+        package: sqlc
+        out: internal/comment/sqlc
+        sql_package: pgx/v5
+        emit_empty_slices: true

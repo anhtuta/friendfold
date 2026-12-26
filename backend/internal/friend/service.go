@@ -581,6 +581,23 @@ func (s *Service) Blocked(ctx context.Context, blockerID, blockedID int64) (bool
 	return s.repo.Blocked(ctx, blockerID, blockedID)
 }
 
+// BlockedAmong returns which of otherIDs are in a block with userID, in either
+// direction, with one query.
+func (s *Service) BlockedAmong(ctx context.Context, userID int64, otherIDs []int64) (map[int64]bool, error) {
+	if userID == 0 || len(otherIDs) == 0 {
+		return nil, nil
+	}
+	ids, err := s.repo.BlockedAmong(ctx, userID, otherIDs)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]bool, len(ids))
+	for _, id := range ids {
+		out[id] = true
+	}
+	return out, nil
+}
+
 func (s *Service) denyIfBlocked(ctx context.Context, a, b int64) error {
 	blocked, err := s.repo.Blocked(ctx, a, b)
 	if err != nil {

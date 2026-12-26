@@ -37,6 +37,9 @@ type repo interface {
 	FriendIDs(ctx context.Context, userID int64, limit int32) ([]int64, error)
 	DeleteFriendshipPair(ctx context.Context, a, b int64) error
 	Blocked(ctx context.Context, blockerID, blockedID int64) (bool, error)
+	// BlockedAmong lists which of otherIDs are in a block with userID, in
+	// either direction.
+	BlockedAmong(ctx context.Context, userID int64, otherIDs []int64) ([]int64, error)
 	InsertBlock(ctx context.Context, blockerID, blockedID int64, at time.Time) (Block, error)
 	DeleteBlock(ctx context.Context, blockerID, blockedID int64) error
 	ListBlocks(ctx context.Context, blockerID int64, limit int32) ([]Block, error)
@@ -281,6 +284,14 @@ func (s *Store) Blocked(ctx context.Context, blockerID, blockedID int64) (bool, 
 		return false, fmt.Errorf("friend get block: %w", err)
 	}
 	return true, nil
+}
+
+func (s *Store) BlockedAmong(ctx context.Context, userID int64, otherIDs []int64) ([]int64, error) {
+	ids, err := s.q.ListBlockedAmong(ctx, sqlc.ListBlockedAmongParams{UserID: userID, OtherIds: otherIDs})
+	if err != nil {
+		return nil, fmt.Errorf("friend blocked among: %w", err)
+	}
+	return ids, nil
 }
 
 func (s *Store) InsertBlock(ctx context.Context, blockerID, blockedID int64, at time.Time) (Block, error) {

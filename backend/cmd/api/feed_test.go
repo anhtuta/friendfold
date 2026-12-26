@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -19,6 +20,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"github.com/anhtuta/friendfold/backend/internal/auth"
+	"github.com/anhtuta/friendfold/backend/internal/comment"
 	"github.com/anhtuta/friendfold/backend/internal/feed"
 	"github.com/anhtuta/friendfold/backend/internal/friend"
 	"github.com/anhtuta/friendfold/backend/internal/platform/dbtest"
@@ -33,7 +35,7 @@ var feedNow = time.Date(2026, 12, 13, 8, 0, 0, 0, time.UTC)
 
 const testOrigin = "http://web.test"
 
-// feedFixture runs the feed, posts and likes over the real modules and Postgres.
+// feedFixture runs the feed, posts, likes and comments over the real modules and Postgres.
 type feedFixture struct {
 	pool    *pgxpool.Pool
 	db      *countingDB
@@ -42,8 +44,14 @@ type feedFixture struct {
 	posts   *post.Store
 	post    *post.Service
 	sess    *session.Store
+	ids     testIDs
 	h       http.Handler
 }
+
+// testIDs counts up from 1001.
+type testIDs struct{ n atomic.Int64 }
+
+func (i *testIDs) Next(context.Context) (int64, error) { return 1000 + i.n.Add(1), nil }
 
 func newFeedFixture(t *testing.T) *feedFixture {
 	t.Helper()
@@ -57,10 +65,12 @@ func newFeedFixture(t *testing.T) *feedFixture {
 	f.friend = friend.NewService(f.friends, people, nil, nil, nil, nil)
 	f.post = post.NewService(f.posts, f.friend, postPeople{people: people}, nil, nil, nil, nil)
 	likes := reaction.NewStore(db)
-	f.post.WithLikes(likes)
+	comments := comment.NewStore(countingTxDB{countingDB: db, TxDB: pool})
+	f.post.WithLikes(likes).WithComments(comments)
 	r := chi.NewRouter()
 	post.NewHandler(f.post, f.sess, testOrigin).Mount(r)
 	reaction.NewHandler(reaction.NewService(likes, f.post, postPeople{people: people}, nil, nil, nil), f.sess, testOrigin).Mount(r)
+	comment.NewHandler(comment.NewService(comments, f.post, f.friend, postPeople{people: people}, nil, &f.ids, nil, nil), f.sess, testOrigin).Mount(r)
 	feed.NewHandler(feed.NewService(f.friend, f.post, nil, nil), f.sess, "http://media.test").Mount(r)
 	f.h = r
 	return f
@@ -309,8 +319,8 @@ func TestFeedQueryCount(t *testing.T) {
 	for viewer, posts := range map[int64]int{1: 1, 100: 50} {
 		f.db.queries.Store(0)
 		ids, _ := f.page(t, viewer, "", 50)
-		if n := f.db.queries.Load(); n != 6 || len(ids) != posts {
-			t.Errorf("%d posts took %d queries, want %d posts and 6 queries", len(ids), n, posts)
+		if n := f.db.queries.Load(); n != 7 || len(ids) != posts {
+			t.Errorf("%d posts took %d queries, want %d posts and 7 queries", len(ids), n, posts)
 		}
 	}
 }
