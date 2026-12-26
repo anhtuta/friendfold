@@ -1,15 +1,17 @@
 import { Suspense } from "react";
 
+import { AccountLayout } from "@/components/AccountLayout";
 import { VerifyEmailForm } from "@/components/VerifyEmailForm";
-import { verifyEmailWorking } from "@/lib/copy";
+import { verifyEmailHeading, verifyEmailWorking } from "@/lib/copy";
+import { statusTextClass } from "@/lib/styles";
 
 export default function Page() {
   return (
     <Suspense
       fallback={
-        <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 px-6 py-16">
-          <p className="text-sm text-muted">{verifyEmailWorking}</p>
-        </main>
+        <AccountLayout heading={verifyEmailHeading}>
+          <p className={statusTextClass}>{verifyEmailWorking}</p>
+        </AccountLayout>
       }
     >
       <VerifyEmailForm />

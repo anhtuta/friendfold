@@ -1,11 +1,13 @@
 "use client";
 
-import { productName, tagline } from "@/lib/copy";
+import { tagline } from "@/lib/copy";
 import type { FeedResult } from "@/lib/loadFeed";
+import { accentGroundClass, pageWidthClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { HomeAuthLinks } from "./HomeAuthLinks";
 import { HomeFeed } from "./HomeFeed";
+import { PaperDolls } from "./PaperDolls";
 
 /** The feed for a signed-in user, and the welcome page for everyone else. */
 export function HomePage({ feed }: { feed: FeedResult }) {
@@ -25,12 +27,18 @@ export function HomePage({ feed }: { feed: FeedResult }) {
     );
   }
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 px-6 py-16">
-      <h1 className="text-4xl font-semibold tracking-tight text-foreground">
-        {productName}
-      </h1>
-      <p className="text-lg text-muted">{tagline}</p>
-      <HomeAuthLinks />
+    <main
+      className={`${accentGroundClass} flex shrink-0 grow flex-col justify-between overflow-hidden`}
+    >
+      <div className={`${pageWidthClass} flex flex-col items-start gap-9 pt-16 pb-12`}>
+        <h1 className="max-w-225 text-[clamp(52px,9.5vw,120px)] leading-[0.94] font-extrabold tracking-[-0.045em] text-balance">
+          {tagline}
+        </h1>
+        <HomeAuthLinks />
+      </div>
+      <PaperDolls
+        dolls={["blue", "coral", "green", "violet", "pink", "teal", "coral", "blue"]}
+      />
     </main>
   );
 }

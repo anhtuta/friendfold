@@ -15,8 +15,9 @@ import {
   signUpLabel,
   submitSignIn,
 } from "@/lib/copy";
-import { fieldClass, labelClass, linkClass, submitButtonClass } from "@/lib/styles";
+import { fieldClass, labelClass, linkClass, promptClass, submitButtonClass } from "@/lib/styles";
 
+import { AccountLayout } from "./AccountLayout";
 import { useAuth } from "./AuthProvider";
 import { Note } from "./Note";
 
@@ -51,11 +52,8 @@ export function LoginForm() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-        {loginHeading}
-      </h1>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <AccountLayout heading={loginHeading}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
         {error ? (
           <Note kind="error">{error}</Note>
         ) : null}
@@ -86,7 +84,7 @@ export function LoginForm() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <p className="text-sm">
+        <p className={promptClass}>
           <Link href="/forgot-password" className={linkClass}>
             {forgotPasswordLink}
           </Link>
@@ -99,12 +97,12 @@ export function LoginForm() {
           {submitSignIn}
         </button>
       </form>
-      <p className="text-sm text-subtle">
+      <p className={promptClass}>
         {needAccountPrompt}{" "}
         <Link href="/signup" className={linkClass}>
           {signUpLabel}
         </Link>
       </p>
-    </main>
+    </AccountLayout>
   );
 }

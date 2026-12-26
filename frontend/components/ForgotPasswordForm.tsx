@@ -12,7 +12,9 @@ import {
   genericAuthError,
   signInLabel,
 } from "@/lib/copy";
-import { fieldClass, labelClass, linkClass, submitButtonClass } from "@/lib/styles";
+import { fieldClass, labelClass, linkClass, promptClass, submitButtonClass } from "@/lib/styles";
+
+import { AccountLayout } from "./AccountLayout";
 import { Note } from "./Note";
 
 export function ForgotPasswordForm() {
@@ -43,14 +45,11 @@ export function ForgotPasswordForm() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-        {forgotPasswordHeading}
-      </h1>
+    <AccountLayout heading={forgotPasswordHeading}>
       {sent ? (
         <Note kind="success">{forgotPasswordSent}</Note>
       ) : (
-        <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+        <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
           {error ? (
             <Note kind="error">{error}</Note>
           ) : null}
@@ -76,11 +75,11 @@ export function ForgotPasswordForm() {
           </button>
         </form>
       )}
-      <p className="text-sm text-subtle">
+      <p className={promptClass}>
         <Link href="/login" className={linkClass}>
           {signInLabel}
         </Link>
       </p>
-    </main>
+    </AccountLayout>
   );
 }

@@ -4,6 +4,7 @@ import type { CommentsResult } from "@/lib/loadComments";
 import { columnWidthClass } from "@/lib/styles";
 
 import { PermalinkPost } from "./PermalinkPost";
+import { StatusPage } from "./StatusPage";
 
 type PostPermalinkPageProps = {
   /** null when the post is missing, deleted, or hidden from this viewer. */
@@ -14,10 +15,7 @@ type PostPermalinkPageProps = {
 export function PostPermalinkPage({ post, comments }: PostPermalinkPageProps) {
   if (post === null) {
     return (
-      <main className={`${columnWidthClass} py-16`}>
-        <h1 className="text-2xl font-semibold text-foreground">{postNotFoundHeading}</h1>
-        <p className="mt-2 text-muted">{postNotFoundBody}</p>
-      </main>
+      <StatusPage kind="missing" heading={postNotFoundHeading} message={postNotFoundBody} />
     );
   }
   return (

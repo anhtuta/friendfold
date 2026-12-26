@@ -48,6 +48,11 @@
     outline-offset: 3px;
   }
 
+  /* The ring is yellow in the dark theme, so it needs another color on yellow. */
+  .bg-accent :focus-visible {
+    outline-color: var(--color-on-accent);
+  }
+
   h1,
   h2,
   h3 {

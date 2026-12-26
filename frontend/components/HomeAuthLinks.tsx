@@ -3,25 +3,26 @@
 import Link from "next/link";
 
 import { signInLabel, signUpLabel } from "@/lib/copy";
-import { linkClass } from "@/lib/styles";
+import { onAccentOutlineLinkClass, onAccentPrimaryLinkClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 
 export function HomeAuthLinks() {
   const { user, ready } = useAuth();
 
-  if (!ready || user) {
-    return null;
-  }
-
+  // The empty space keeps the page from jumping when the links appear.
   return (
-    <p className="flex gap-4 text-sm">
-      <Link href="/login" className={linkClass}>
-        {signInLabel}
-      </Link>
-      <Link href="/signup" className={linkClass}>
-        {signUpLabel}
-      </Link>
-    </p>
+    <div className="flex min-h-13 flex-wrap gap-3">
+      {ready && !user ? (
+        <>
+          <Link href="/signup" className={onAccentPrimaryLinkClass}>
+            {signUpLabel}
+          </Link>
+          <Link href="/login" className={onAccentOutlineLinkClass}>
+            {signInLabel}
+          </Link>
+        </>
+      ) : null}
+    </div>
   );
 }

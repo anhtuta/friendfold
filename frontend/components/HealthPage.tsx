@@ -8,7 +8,9 @@ import {
   homeNavLabel,
 } from "@/lib/copy";
 import type { ReadyStatus } from "@/lib/readyStatus";
-import { linkClass } from "@/lib/styles";
+import { pageWidthClass, secondaryButtonClass } from "@/lib/styles";
+
+import { StatusMessage } from "./StatusMessage";
 
 const statusLabel: Record<ReadyStatus["kind"], string> = {
   ok: healthOk,
@@ -17,19 +19,27 @@ const statusLabel: Record<ReadyStatus["kind"], string> = {
 };
 
 export function HealthPage({ status }: { status: ReadyStatus }) {
+  const ok = status.kind === "ok";
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 px-6 py-16">
-      <h1 className="text-4xl font-semibold tracking-tight text-foreground">
-        {healthHeading}
-      </h1>
-      <p role="status" className="text-lg text-muted">
-        {statusLabel[status.kind]}
-      </p>
-      <p>
-        <Link href="/" className={`${linkClass} text-sm`}>
+    <main className={`${pageWidthClass} flex shrink-0 grow flex-col justify-center pt-8 pb-16`}>
+      <StatusMessage
+        dolls={
+          ok
+            ? ["green", "green", "green", "green"]
+            : ["blue", "missing", "missing", "violet"]
+        }
+        heading={healthHeading}
+      >
+        <p
+          role="status"
+          className={`font-heading text-[28px] leading-9 font-extrabold ${ok ? "text-success" : "text-danger"}`}
+        >
+          {statusLabel[status.kind]}
+        </p>
+        <Link href="/" className={secondaryButtonClass}>
           {homeNavLabel}
         </Link>
-      </p>
+      </StatusMessage>
     </main>
   );
 }

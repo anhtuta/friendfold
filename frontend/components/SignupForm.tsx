@@ -17,8 +17,9 @@ import {
   submitSignUp,
   termsLabel,
 } from "@/lib/copy";
-import { fieldClass, labelClass, linkClass, submitButtonClass } from "@/lib/styles";
+import { fieldClass, labelClass, linkClass, promptClass, submitButtonClass } from "@/lib/styles";
 
+import { AccountLayout } from "./AccountLayout";
 import { useAuth } from "./AuthProvider";
 import { Note } from "./Note";
 
@@ -70,11 +71,8 @@ export function SignupForm() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-        {signupHeading}
-      </h1>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <AccountLayout heading={signupHeading}>
+      <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
         {error ? (
           <Note kind="error">{error}</Note>
         ) : null}
@@ -130,9 +128,9 @@ export function SignupForm() {
             onChange={(e) => setDateOfBirth(e.target.value)}
           />
         </label>
-        <label className="flex items-start gap-2 text-sm text-muted">
+        <label className="flex items-start gap-3 text-[15px] leading-6 text-foreground">
           <input
-            className="mt-1"
+            className="h-6 w-6 flex-none accent-accent"
             type="checkbox"
             name="termsAccepted"
             checked={termsAccepted}
@@ -148,12 +146,12 @@ export function SignupForm() {
           {submitSignUp}
         </button>
       </form>
-      <p className="text-sm text-subtle">
+      <p className={promptClass}>
         {haveAccountPrompt}{" "}
         <Link href="/login" className={linkClass}>
           {signInLabel}
         </Link>
       </p>
-    </main>
+    </AccountLayout>
   );
 }
