@@ -16,7 +16,8 @@ info:
     with `cookieAuth` (cookie `friendfold_session`).
 
     Mutating `/v1/auth/*`, `/v1/me/profile*`, `/v1/friend-requests*`,
-    `/v1/friends*`, `/v1/blocks*`, `/v1/posts*`, and `/v1/comments*` requests must send
+    `/v1/friends*`, `/v1/blocks*`, `/v1/posts*`, `/v1/comments*`, and
+    `/v1/notifications*` requests must send
     `Origin` matching `WEB_ORIGIN`. Login and register send credentials in the JSON body, then
     set the session cookie. Logout and other cookie-authenticated writes also
     require Origin.
@@ -43,6 +44,8 @@ tags:
     description: Likes on posts.
   - name: comment
     description: Comments on posts, and replies one level deep.
+  - name: notification
+    description: The signed-in user's notifications and unread count.
 security: []
 paths:
   /v1/health:
@@ -1910,6 +1913,126 @@ paths:
           $ref: "#/components/responses/Unauthenticated"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /v1/notifications:
+    get:
+      operationId: listNotifications
+      tags:
+        - notification
+      summary: The caller's notifications
+      description: |
+        Cursor-paginated notifications for the signed-in user, latest activity
+        (`updatedAt`) first.
+
+        Notifications about someone who is in a block with the caller, in
+        either direction, or who no longer exists, are left out after the page
+        is read. A page can therefore hold fewer than `limit` notifications, or
+        none, while more remain: `nextCursor` is null only on the last page.
+
+        All likes on one post share one notification. A new like marks it
+        unread and moves it to the top, so it can appear again on a later
+        request: match items by `id`.
+
+        Default `limit` 20, maximum 50. Rate limited per user: 300 requests per
+        15 minutes, together with `GET /v1/notifications/unread-count`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Notifications page
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotificationList"
+              examples:
+                page:
+                  $ref: "#/components/examples/NotificationPage"
+                empty:
+                  value:
+                    items: []
+                    nextCursor: null
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/notifications/unread-count:
+    get:
+      operationId: getUnreadNotificationCount
+      tags:
+        - notification
+      summary: Unread count
+      description: |
+        How many of the caller's notifications are unread. Counting stops at
+        100, so 100 means "100 or more" and is shown as "99+". Shares its rate
+        limit with `GET /v1/notifications`.
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          $ref: "#/components/responses/UnreadCount"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/notifications/{id}/read:
+    post:
+      operationId: markNotificationRead
+      tags:
+        - notification
+      summary: Mark one notification as read
+      description: |
+        Marks one of the caller's notifications as read and returns the new
+        unread count. Repeating it changes nothing. A notification that is
+        missing or belongs to someone else is 404 `not_found`.
+
+        Rate limited per user: 120 requests per 15 minutes, together with
+        `POST /v1/notifications/read-all`. Origin must match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      parameters:
+        - $ref: "#/components/parameters/NotificationIdPath"
+      responses:
+        "200":
+          $ref: "#/components/responses/UnreadCount"
+        "400":
+          $ref: "#/components/responses/ValidationError"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "404":
+          $ref: "#/components/responses/NotificationNotFound"
+        "429":
+          $ref: "#/components/responses/RateLimited"
+  /v1/notifications/read-all:
+    post:
+      operationId: markAllNotificationsRead
+      tags:
+        - notification
+      summary: Mark all notifications as read
+      description: |
+        Marks every notification of the caller as read and returns the new
+        unread count. It is above 0 only if something new arrived meanwhile.
+        Shares its rate limit with `POST /v1/notifications/{id}/read`. Origin
+        must match `WEB_ORIGIN`.
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          $ref: "#/components/responses/UnreadCount"
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "403":
+          $ref: "#/components/responses/OriginMismatch"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /v1/post-media:
     post:
       operationId: uploadPostMedia
@@ -2153,6 +2276,35 @@ components:
             editedAt: null
             replies: null
         nextCursor: null
+    NotificationPage:
+      summary: A like notification for three people, then a friend request
+      value:
+        items:
+          - id: "193848201234567897"
+            type: post_like
+            actor:
+              id: "193848201234567890"
+              username: minh
+              displayName: Minh
+              avatarUrl: null
+            actorCount: 3
+            postId: "193848201234567893"
+            commentId: null
+            readAt: null
+            updatedAt: "2026-12-26T09:00:00Z"
+          - id: "193848201234567896"
+            type: friend_request
+            actor:
+              id: "193848201234567891"
+              username: lan
+              displayName: Lan
+              avatarUrl: null
+            actorCount: 1
+            postId: null
+            commentId: null
+            readAt: "2026-12-26T08:30:00Z"
+            updatedAt: "2026-12-26T08:00:00Z"
+        nextCursor: null
     PostPhoto:
       value:
         id: "193848201234567894"
@@ -2206,6 +2358,14 @@ components:
       schema:
         $ref: "#/components/schemas/SnowflakeId"
       example: "193848201234567895"
+    NotificationIdPath:
+      name: id
+      in: path
+      required: true
+      description: Decimal Snowflake notification id.
+      schema:
+        $ref: "#/components/schemas/SnowflakeId"
+      example: "193848201234567897"
     PostMediaIdPath:
       name: id
       in: path
@@ -2717,6 +2877,36 @@ components:
                 error:
                   code: media_limit
                   message: Too many photos waiting to be posted. Post or remove some first
+    NotificationNotFound:
+      description: |
+        The notification is missing or belongs to someone else. Same body in
+        both cases (no existence leak).
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          examples:
+            missing:
+              value:
+                error:
+                  code: not_found
+                  message: Resource not found
+    UnreadCount:
+      description: The caller's unread count
+      headers:
+        X-Request-Id:
+          $ref: "#/components/headers/RequestId"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/UnreadCount"
+          examples:
+            some:
+              value:
+                unreadCount: 3
     PostMediaNotFound:
       description: |
         The photo does not exist, belongs to someone else, or is already
@@ -3425,6 +3615,94 @@ components:
         likedByMe:
           type: boolean
           description: Whether the viewer likes the post.
+    NotificationType:
+      type: string
+      enum:
+        - friend_request
+        - friend_accept
+        - post_like
+        - post_comment
+        - comment_reply
+    Notification:
+      type: object
+      additionalProperties: false
+      description: Never contains post or comment text.
+      required:
+        - id
+        - type
+        - actor
+        - actorCount
+        - postId
+        - commentId
+        - readAt
+        - updatedAt
+      properties:
+        id:
+          $ref: "#/components/schemas/SnowflakeId"
+        type:
+          $ref: "#/components/schemas/NotificationType"
+        actor:
+          description: |
+            Who did it. For `post_like`, the latest person who liked the post
+            and can be shown, or null if none of the latest few can.
+          oneOf:
+            - $ref: "#/components/schemas/FriendUser"
+            - type: "null"
+        actorCount:
+          type: integer
+          minimum: 1
+          description: |
+            How many people the notification covers. For `post_like`, everyone
+            who likes the post except its author, including people hidden by a
+            block, as in `likeCount`. 1 for every other type.
+        postId:
+          description: The post it opens. Null for friend requests and acceptances.
+          oneOf:
+            - $ref: "#/components/schemas/SnowflakeId"
+            - type: "null"
+        commentId:
+          description: The new comment or reply. Null for other types.
+          oneOf:
+            - $ref: "#/components/schemas/SnowflakeId"
+            - type: "null"
+        readAt:
+          type:
+            - string
+            - "null"
+          format: date-time
+          description: Null while unread.
+        updatedAt:
+          type: string
+          format: date-time
+          description: Latest activity. Marking as read does not change it.
+    NotificationList:
+      type: object
+      additionalProperties: false
+      required:
+        - items
+        - nextCursor
+      properties:
+        items:
+          type: array
+          maxItems: 50
+          items:
+            $ref: "#/components/schemas/Notification"
+        nextCursor:
+          type:
+            - string
+            - "null"
+          maxLength: 256
+    UnreadCount:
+      type: object
+      additionalProperties: false
+      required:
+        - unreadCount
+      properties:
+        unreadCount:
+          type: integer
+          minimum: 0
+          maximum: 100
+          description: Unread notifications. Counting stops at 100, which means "100 or more".
     PostList:
       type: object
       additionalProperties: false
