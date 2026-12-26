@@ -140,6 +140,7 @@ Run the checks that match what you changed. Docs-only changes still go through e
 - OpenAPI **examples** must be obviously fake (`example-reset-token`, `example-user-id`). Do not paste high-entropy random strings into the spec (GitGuardian has flagged those).
 - Binary assets (png/jpg/gif/webp/ico/mp4/webm/fonts): Git LFS per `.gitattributes`. Do not commit raw binaries as normal blobs.
 - UI PRs: embed **real** screenshots of the states you touched in the PR description (before/after if changing existing UI). Docs-only, API-only, and non-visual PRs are exempt.
+- UI PRs: also update the design canvas and list the artboards in the PR description, following [update-design](../../../.claude/skills/update-design/SKILL.md). If you cannot reach the canvas, write **Design not updated** with the screens affected.
 - No `as any`, skipped tests, or `//nolint` without a one-line reason.
 
 ## 5. Git and PRs (local IDE)
@@ -157,7 +158,7 @@ End with facts, in this order:
 1. Changed files
 2. PR URL(s) or the exact PR blocker
 3. What you validated (commands + results) and what you could not (no Docker, no browser, …)
-4. Screenshots if UI changed (and whether they are in the PR body)
+4. Screenshots if UI changed (and whether they are in the PR body), and the design artboards you updated or **Design not updated**
 5. Setup the reviewer needs (env names, Compose, feature flags) — names only, no secrets
 6. Phase/plan status you updated, and whether that status means **on this branch**, **open PR**, or **merged**
 
