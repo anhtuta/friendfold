@@ -3,6 +3,7 @@ package friend
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -19,7 +20,7 @@ func testFriendService(t *testing.T) (*Service, *memRepo, *memPeople, *redis.Cli
 	t.Cleanup(func() { _ = rdb.Close() })
 	repo := newMemRepo()
 	people := newMemPeople()
-	svc := NewService(repo, people, NoopEvents{}, &seqGen{}, ratelimit.New(rdb), nil)
+	svc := NewService(repo, people, &seqGen{}, ratelimit.New(rdb), nil)
 	svc.now = func() time.Time {
 		return time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC)
 	}
@@ -59,7 +60,7 @@ func TestSendAcceptCreatesBothEdges(t *testing.T) {
 
 func TestSendIdempotentPending(t *testing.T) {
 	t.Parallel()
-	svc, _, people, _ := testFriendService(t)
+	svc, repo, people, _ := testFriendService(t)
 	ctx := context.Background()
 	people.put(Person{ID: 1, Username: "minh", DisplayName: "Minh"})
 	people.put(Person{ID: 2, Username: "lan", DisplayName: "Lan"})
@@ -73,6 +74,9 @@ func TestSendIdempotentPending(t *testing.T) {
 	}
 	if second.Created || second.Request.ID != first.Request.ID {
 		t.Fatalf("first=%+v second=%+v", first, second)
+	}
+	if want := []string{"friend.request_sent 1→2"}; !slices.Equal(repo.events, want) {
+		t.Errorf("events = %v, want %v", repo.events, want)
 	}
 }
 

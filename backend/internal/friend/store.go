@@ -7,14 +7,18 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
-	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/anhtuta/friendfold/backend/internal/friend/sqlc"
+	"github.com/anhtuta/friendfold/backend/internal/platform/outbox"
 )
 
 type repo interface {
 	InTx(ctx context.Context, fn func(repo) error) error
+	// SaveEvent adds an outbox event. It works only inside InTx.
+	SaveEvent(ctx context.Context, eventType string, payload any) error
+	// InsertRequest returns the existing request if the pair already has a
+	// pending one in the same direction.
 	InsertRequest(ctx context.Context, r Request) (Request, error)
 	RequestByID(ctx context.Context, id int64) (Request, error)
 	PendingByPair(ctx context.Context, fromID, toID int64) (Request, error)
@@ -46,30 +50,32 @@ type repo interface {
 	ListBlocksAfter(ctx context.Context, blockerID int64, at time.Time, blockedID int64, limit int32) ([]Block, error)
 }
 
-// Store is the Postgres implementation of repo.
-type Store struct {
-	db sqlc.DBTX
-	q  *sqlc.Queries
+// DB is a pool that can also start transactions (a *pgxpool.Pool).
+type DB interface {
+	sqlc.DBTX
+	Begin(ctx context.Context) (pgx.Tx, error)
 }
 
-// NewStore wraps a pgx pool (or tx).
-func NewStore(db sqlc.DBTX) *Store {
-	return &Store{db: db, q: sqlc.New(db)}
+// Store is the Postgres implementation of repo.
+type Store struct {
+	db     DB
+	tx     pgx.Tx // nil outside InTx
+	q      *sqlc.Queries
+	events *outbox.Writer
+}
+
+// NewStore wraps a pgx pool. Events are saved through events.
+func NewStore(db DB, events *outbox.Writer) *Store {
+	return &Store{db: db, q: sqlc.New(db), events: events}
 }
 
 func (s *Store) InTx(ctx context.Context, fn func(repo) error) error {
-	beginner, ok := s.db.(interface {
-		Begin(context.Context) (pgx.Tx, error)
-	})
-	if !ok {
-		return fn(s)
-	}
-	tx, err := beginner.Begin(ctx)
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("friend begin: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
-	inner := &Store{db: tx, q: sqlc.New(tx)}
+	inner := &Store{db: tx, tx: tx, q: sqlc.New(tx), events: s.events}
 	if err := fn(inner); err != nil {
 		return err
 	}
@@ -77,6 +83,13 @@ func (s *Store) InTx(ctx context.Context, fn func(repo) error) error {
 		return fmt.Errorf("friend commit: %w", err)
 	}
 	return nil
+}
+
+func (s *Store) SaveEvent(ctx context.Context, eventType string, payload any) error {
+	if s.tx == nil {
+		return errors.New("friend: event saved outside a transaction")
+	}
+	return s.events.Save(ctx, s.tx, eventType, payload)
 }
 
 func (s *Store) InsertRequest(ctx context.Context, r Request) (Request, error) {
@@ -88,14 +101,10 @@ func (s *Store) InsertRequest(ctx context.Context, r Request) (Request, error) {
 		CreatedAt:   pgTime(r.CreatedAt),
 		RespondedAt: pgTimePtr(r.RespondedAt, r.HasResponded),
 	})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return s.PendingByPair(ctx, r.FromUserID, r.ToUserID)
+	}
 	if err != nil {
-		var pgErr *pgconn.PgError
-		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
-			existing, getErr := s.PendingByPair(ctx, r.FromUserID, r.ToUserID)
-			if getErr == nil {
-				return existing, nil
-			}
-		}
 		return Request{}, fmt.Errorf("friend insert request: %w", err)
 	}
 	return requestFromRow(row), nil

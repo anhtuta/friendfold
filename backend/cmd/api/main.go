@@ -20,6 +20,7 @@ import (
 	"github.com/anhtuta/friendfold/backend/internal/comment"
 	"github.com/anhtuta/friendfold/backend/internal/feed"
 	"github.com/anhtuta/friendfold/backend/internal/friend"
+	"github.com/anhtuta/friendfold/backend/internal/notification"
 	"github.com/anhtuta/friendfold/backend/internal/platform/blob"
 	"github.com/anhtuta/friendfold/backend/internal/platform/config"
 	"github.com/anhtuta/friendfold/backend/internal/platform/db"
@@ -143,6 +144,10 @@ func run() int {
 		StartTLS: cfg.SMTPStartTLS,
 	}, logger, 8, mailCtx)
 
+	// Modules save their events through this, in the same transaction as the
+	// change (ADR 0014).
+	eventWriter := outbox.NewWriter(gen)
+
 	authStore := auth.NewStore(pools.Write)
 	sessStore := session.NewStore(rdb.Cmdable())
 	limiter := ratelimit.New(rdb.Cmdable())
@@ -179,9 +184,8 @@ func run() int {
 		publicBase: cfg.MediaPublicBaseURL,
 	}
 	friendSvc := friend.NewService(
-		friend.NewStore(pools.Write),
+		friend.NewStore(pools.Write, eventWriter),
 		people,
-		friend.NoopEvents{},
 		gen,
 		limiter,
 		logger,
@@ -213,8 +217,8 @@ func run() int {
 	// does not SELECT graph, profile, or auth tables. Events are no-op:
 	// nothing follows post changes yet. Post photos share blobs and the image
 	// processor with profiles.
-	reactionStore := reaction.NewStore(pools.Write)
-	commentStore := comment.NewStore(pools.Write)
+	reactionStore := reaction.NewStore(pools.Write, eventWriter)
+	commentStore := comment.NewStore(pools.Write, eventWriter)
 	postSvc := post.NewService(
 		post.NewStore(pools.Write),
 		friendSvc,
@@ -227,13 +231,12 @@ func run() int {
 	post.NewHandler(postSvc, sessStore, cfg.WebOrigin).Mount(mux)
 
 	// Likes ask postSvc who may see a post, and postSvc reads its like counts
-	// from reactionStore. Events are no-op until notifications (08).
+	// from reactionStore.
 	reaction.NewHandler(
 		reaction.NewService(
 			reactionStore,
 			postSvc,
 			postPeople{people: people},
-			reaction.NoopEvents{},
 			limiter,
 			logger,
 		),
@@ -248,7 +251,6 @@ func run() int {
 			postSvc,
 			friendSvc,
 			postPeople{people: people},
-			comment.NoopEvents{},
 			gen,
 			limiter,
 			logger,
@@ -267,7 +269,8 @@ func run() int {
 
 	// Handles events that modules save together with their changes (ADR 0014).
 	// It starts after every module exists, because handlers call them.
-	events := outbox.NewWorker(pools.Write, map[string]outbox.Handler{}, logger)
+	notifications := notification.NewService(postSvc, friendSvc, reactionStore, commentStore, gen)
+	events := outbox.NewWorker(pools.Write, notifications.Handlers(), logger)
 	events.Start(context.Background())
 
 	srv := newServer(cfg.APIAddr, mux)

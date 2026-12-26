@@ -175,6 +175,19 @@ func (q *Queries) InsertComment(ctx context.Context, arg InsertCommentParams) (C
 	return i, err
 }
 
+const isLiveComment = `-- name: IsLiveComment :one
+SELECT EXISTS (
+    SELECT 1 FROM comments WHERE id = $1 AND deleted_at IS NULL
+)
+`
+
+func (q *Queries) IsLiveComment(ctx context.Context, id int64) (bool, error) {
+	row := q.db.QueryRow(ctx, isLiveComment, id)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const listReplies = `-- name: ListReplies :many
 SELECT id, post_id, author_id, parent_id, body, reply_count, created_at, edited_at, deleted_at FROM comments
 WHERE parent_id = $1::bigint

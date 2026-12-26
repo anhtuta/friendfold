@@ -5,10 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/anhtuta/friendfold/backend/internal/platform/dbtest"
+	"github.com/anhtuta/friendfold/backend/internal/platform/outbox/outboxtest"
 )
 
 var storeNow = time.Date(2026, 12, 1, 8, 0, 0, 0, time.UTC)
@@ -20,7 +22,7 @@ func testStore(t *testing.T, users int64) *Store {
 	for id := int64(1); id <= users; id++ {
 		dbtest.InsertUser(t, pool, id, fmt.Sprintf("user%d@example.com", id))
 	}
-	return NewStore(pool)
+	return NewStore(pool, outboxtest.NewWriter())
 }
 
 func insertPending(t *testing.T, s *Store, id, from, to int64, at time.Time) {
@@ -172,5 +174,82 @@ func TestStoreInTxRollsBack(t *testing.T) {
 	}
 	if ok, err := s.AreFriends(ctx, 1, 2); err != nil || ok {
 		t.Fatalf("AreFriends after rollback = %v, %v", ok, err)
+	}
+}
+
+func TestSavesEventsWithRequests(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	pool := dbtest.New(t)
+	people := newMemPeople()
+	for id, name := range map[int64]string{1: "minh", 2: "lan"} {
+		dbtest.InsertUser(t, pool, id, name+"@example.com")
+		people.put(Person{ID: id, Username: name, DisplayName: name})
+	}
+	s := NewStore(pool, outboxtest.NewWriter())
+	svc := NewService(s, people, &seqGen{}, nil, nil)
+	broken := NewService(NewStore(pool, outboxtest.Failing()), people, &seqGen{n: 100}, nil, nil)
+
+	// Without its event, a change is not saved either.
+	if _, err := broken.Send(ctx, 1, "lan", ""); !errors.Is(err, outboxtest.ErrSave) {
+		t.Errorf("Send = %v, want the outbox error", err)
+	}
+	if id, err := svc.PendingRequest(ctx, 1, 2); err != nil || id != 0 {
+		t.Errorf("pending after a failed send = %d, %v", id, err)
+	}
+	sent, err := svc.Send(ctx, 1, "lan", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if id, err := svc.PendingRequest(ctx, 1, 2); err != nil || id != sent.Request.ID {
+		t.Errorf("pending = %d, %v, want %d", id, err, sent.Request.ID)
+	}
+	if _, err := broken.Accept(ctx, 2, sent.Request.ID); !errors.Is(err, outboxtest.ErrSave) {
+		t.Errorf("Accept = %v, want the outbox error", err)
+	}
+	if ok, err := s.AreFriends(ctx, 1, 2); err != nil || ok {
+		t.Errorf("AreFriends after a failed accept = %v, %v", ok, err)
+	}
+	if _, err := svc.Accept(ctx, 2, sent.Request.ID); err != nil {
+		t.Fatal(err)
+	}
+	const payload = `{"toUserId": "2", "requestId": "1", "fromUserId": "1"}`
+	want := []string{"friend.request_sent " + payload, "friend.request_accepted " + payload}
+	if got := outboxtest.Saved(t, pool); !slices.Equal(got, want) {
+		t.Errorf("events = %q, want %q", got, want)
+	}
+
+	if err := s.SaveEvent(ctx, "x", nil); err == nil {
+		t.Error("an event was saved outside a transaction")
+	}
+}
+
+// Sending the same request many times at once saves one request and one event.
+func TestSimultaneousSends(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := testStore(t, 2)
+	var wg sync.WaitGroup
+	for id := int64(1); id <= 8; id++ {
+		wg.Go(func() {
+			err := s.InTx(ctx, func(tx repo) error {
+				row, err := tx.InsertRequest(ctx, Request{ID: id, FromUserID: 1, ToUserID: 2, Status: StatusPending, CreatedAt: storeNow})
+				if err != nil || row.ID != id {
+					return err
+				}
+				return tx.SaveEvent(ctx, EventRequestSent, requestEvent(row))
+			})
+			if err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	var requests, events int
+	if err := s.db.QueryRow(ctx, "SELECT (SELECT count(*) FROM friend_requests), (SELECT count(*) FROM outbox_events)").Scan(&requests, &events); err != nil {
+		t.Fatal(err)
+	}
+	if requests != 1 || events != 1 {
+		t.Errorf("requests = %d, events = %d, want 1 and 1", requests, events)
 	}
 }

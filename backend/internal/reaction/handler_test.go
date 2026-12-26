@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"sync"
 	"testing"
 	"time"
@@ -30,15 +31,19 @@ const (
 type memRepo struct {
 	mu    sync.Mutex
 	likes map[[2]int64]bool
+	added []Like
 	err   error
 }
 
-func (m *memRepo) Like(_ context.Context, postID, userID int64, _ time.Time) (bool, error) {
+func (m *memRepo) Like(_ context.Context, l Like, _ time.Time) (bool, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	key := [2]int64{postID, userID}
+	key := [2]int64{l.PostID, l.UserID}
 	added := !m.likes[key]
 	m.likes[key] = true
+	if added {
+		m.added = append(m.added, l)
+	}
 	return added, m.err
 }
 
@@ -94,23 +99,12 @@ func (memPeople) ByIDs(_ context.Context, ids []int64) (map[int64]post.Person, e
 	return out, nil
 }
 
-type memEvents struct {
-	got []Like
-	err error
-}
-
-func (e *memEvents) PostLiked(_ context.Context, l Like) error {
-	e.got = append(e.got, l)
-	return e.err
-}
-
 type fixture struct {
-	repo   *memRepo
-	posts  *memPosts
-	events *memEvents
-	sess   *session.Store
-	mr     *miniredis.Miniredis
-	h      http.Handler
+	repo  *memRepo
+	posts *memPosts
+	sess  *session.Store
+	mr    *miniredis.Miniredis
+	h     http.Handler
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -122,10 +116,10 @@ func newFixture(t *testing.T) *fixture {
 		t.Cleanup(func() { _ = c.Close() })
 		return c
 	}
-	f := &fixture{repo: &memRepo{likes: map[[2]int64]bool{}}, posts: &memPosts{}, events: &memEvents{}, mr: limits}
+	f := &fixture{repo: &memRepo{likes: map[[2]int64]bool{}}, posts: &memPosts{}, mr: limits}
 	f.sess = session.NewStore(client(sessions))
 	r := chi.NewRouter()
-	NewHandler(NewService(f.repo, f.posts, memPeople{}, f.events, ratelimit.New(client(limits)), nil), f.sess, webOrigin).Mount(r)
+	NewHandler(NewService(f.repo, f.posts, memPeople{}, ratelimit.New(client(limits)), nil), f.sess, webOrigin).Mount(r)
 	f.h = r
 	return f
 }
@@ -153,7 +147,6 @@ func (f *fixture) do(method, path, origin string, c *http.Cookie) *httptest.Resp
 func TestLikeAndUnlike(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	f.events.err = errors.New("events down") // logged, never returned
 	users := map[int64]*http.Cookie{minh: f.cookie(t, minh), lan: f.cookie(t, lan)}
 	steps := []struct {
 		user   int64
@@ -174,10 +167,10 @@ func TestLikeAndUnlike(t *testing.T) {
 			t.Fatalf("step %d: %d %s, want %+v", i, rec.Code, rec.Body.String(), step.want)
 		}
 	}
-	// Only new likes are events.
+	// Each like carries what its event needs.
 	want := []Like{{PostID: 10, PostAuthorID: minh, UserID: lan}, {PostID: 10, PostAuthorID: minh, UserID: minh}}
-	if len(f.events.got) != 2 || f.events.got[0] != want[0] || f.events.got[1] != want[1] {
-		t.Errorf("events = %+v, want %+v", f.events.got, want)
+	if !slices.Equal(f.repo.added, want) {
+		t.Errorf("likes = %+v, want %+v", f.repo.added, want)
 	}
 }
 

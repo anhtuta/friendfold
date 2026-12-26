@@ -32,20 +32,23 @@ type People interface {
 	ByIDs(ctx context.Context, ids []int64) (map[int64]Person, error)
 }
 
-// Events is the in-process hook for notifications (08). Errors are logged, not returned.
-type Events interface {
-	FriendRequestSent(ctx context.Context, fromID, toID, requestID int64)
-	FriendRequestAccepted(ctx context.Context, fromID, toID, requestID int64)
+// Outbox events, saved with the change they describe. Their payload is a
+// RequestEvent.
+const (
+	EventRequestSent     = "friend.request_sent"
+	EventRequestAccepted = "friend.request_accepted"
+)
+
+// RequestEvent is one friend request, from its sender to its recipient.
+type RequestEvent struct {
+	RequestID  int64 `json:"requestId,string"`
+	FromUserID int64 `json:"fromUserId,string"`
+	ToUserID   int64 `json:"toUserId,string"`
 }
 
-// NoopEvents is the feature-08 placeholder.
-type NoopEvents struct{}
-
-// FriendRequestSent implements Events.
-func (NoopEvents) FriendRequestSent(context.Context, int64, int64, int64) {}
-
-// FriendRequestAccepted implements Events.
-func (NoopEvents) FriendRequestAccepted(context.Context, int64, int64, int64) {}
+func requestEvent(r Request) RequestEvent {
+	return RequestEvent{RequestID: r.ID, FromUserID: r.FromUserID, ToUserID: r.ToUserID}
+}
 
 type limiter interface {
 	Allow(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Result, error)
@@ -55,25 +58,20 @@ type limiter interface {
 type Service struct {
 	repo    repo
 	people  People
-	events  Events
 	ids     idGen
 	limiter limiter
 	logger  *slog.Logger
 	now     func() time.Time
 }
 
-// NewService wires dependencies. events, limiter, and logger may be nil.
-func NewService(repo repo, people People, events Events, ids idGen, limiter limiter, logger *slog.Logger) *Service {
+// NewService wires dependencies. limiter and logger may be nil.
+func NewService(repo repo, people People, ids idGen, limiter limiter, logger *slog.Logger) *Service {
 	if logger == nil {
 		logger = slog.Default()
-	}
-	if events == nil {
-		events = NoopEvents{}
 	}
 	return &Service{
 		repo:    repo,
 		people:  people,
-		events:  events,
 		ids:     ids,
 		limiter: limiter,
 		logger:  logger,
@@ -147,17 +145,26 @@ func (s *Service) Send(ctx context.Context, fromID int64, username, ip string) (
 		return SendResult{}, fmt.Errorf("friend id: %w", err)
 	}
 	now := s.now().UTC()
-	row, err := s.repo.InsertRequest(ctx, Request{
-		ID:         id,
-		FromUserID: fromID,
-		ToUserID:   target.ID,
-		Status:     StatusPending,
-		CreatedAt:  now,
+	var row Request
+	err = s.repo.InTx(ctx, func(tx repo) error {
+		var txErr error
+		row, txErr = tx.InsertRequest(ctx, Request{
+			ID:         id,
+			FromUserID: fromID,
+			ToUserID:   target.ID,
+			Status:     StatusPending,
+			CreatedAt:  now,
+		})
+		// Another ID means the same request was sent twice at once. The other one
+		// saved the event.
+		if txErr != nil || row.ID != id {
+			return txErr
+		}
+		return tx.SaveEvent(ctx, EventRequestSent, requestEvent(row))
 	})
 	if err != nil {
 		return SendResult{}, err
 	}
-	s.events.FriendRequestSent(ctx, fromID, target.ID, row.ID)
 	out, err := s.hydrateRequest(ctx, row)
 	if err != nil {
 		return SendResult{}, err
@@ -210,7 +217,7 @@ func (s *Service) accept(ctx context.Context, viewerID, requestID int64) (Reques
 		if txErr = tx.InsertFriendship(ctx, req.FromUserID, req.ToUserID, now); txErr != nil {
 			return txErr
 		}
-		return nil
+		return tx.SaveEvent(ctx, EventRequestAccepted, requestEvent(accepted))
 	})
 	if errors.Is(err, ErrNotFound) {
 		// Answered since the check above. Losing to another accept still succeeds;
@@ -226,7 +233,6 @@ func (s *Service) accept(ctx context.Context, viewerID, requestID int64) (Reques
 	if err != nil {
 		return Request{}, err
 	}
-	s.events.FriendRequestAccepted(ctx, req.FromUserID, req.ToUserID, req.ID)
 	return s.hydrateRequest(ctx, accepted)
 }
 
@@ -565,6 +571,16 @@ func (s *Service) AreFriends(ctx context.Context, a, b int64) (bool, error) {
 		return false, nil
 	}
 	return s.repo.AreFriends(ctx, a, b)
+}
+
+// PendingRequest returns the ID of the pending request from one user to
+// another, or 0 when there is none.
+func (s *Service) PendingRequest(ctx context.Context, fromID, toID int64) (int64, error) {
+	r, err := s.repo.PendingByPair(ctx, fromID, toID)
+	if errors.Is(err, ErrNotFound) {
+		return 0, nil
+	}
+	return r.ID, err
 }
 
 // FriendIDs lists everyone userID is friends with, at most FriendCap, without

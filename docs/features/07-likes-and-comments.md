@@ -51,7 +51,7 @@ People can like a post, comment on it, and reply to a comment. Every post shows 
 | F-07-10 | `likeCount` and `commentCount` are the same for every viewer. `commentCount` includes replies and excludes deleted comments. It includes hidden comments, so it can be higher than the number a viewer sees (Q2). |
 | F-07-11 | Top-level comments are listed newest first and replies oldest first (Q6). Paging does not repeat or skip comments that share a timestamp. |
 | F-07-12 | Hidden comments, and comments whose author no longer exists, are left out after a page is read. A page can therefore be short or empty while `nextCursor` is set, so clients rely on `nextCursor`. |
-| F-07-13 | A new like, comment or reply calls an `Events` interface, which does nothing until [08](08-notifications.md). A repeated like does not call it. An event failure is logged and does not fail the request. |
+| F-07-13 | A new like, comment or reply saves an outbox event in the same transaction ([ADR 0014](../decisions/0014-transactional-outbox.md)). [08](08-notifications.md) turns it into a notification. A repeated like saves none. |
 
 ## Data model
 

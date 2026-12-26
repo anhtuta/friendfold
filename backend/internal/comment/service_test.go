@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -33,6 +34,7 @@ var errDown = errors.New("down")
 
 type memRepo struct {
 	comments map[int64]Comment
+	events   []Created
 	err      error
 }
 
@@ -44,8 +46,11 @@ func (m *memRepo) Get(_ context.Context, id int64) (Comment, error) {
 	return c, m.err
 }
 
-func (m *memRepo) Insert(_ context.Context, c Comment) (Comment, error) {
+func (m *memRepo) Insert(_ context.Context, c Comment, event Created) (Comment, error) {
 	m.comments[c.ID] = c
+	if m.err == nil {
+		m.events = append(m.events, event)
+	}
 	return c, m.err
 }
 
@@ -86,9 +91,8 @@ func (m *memRepo) FirstReplies(context.Context, []int64, int32) ([]Comment, erro
 
 // fakes knows one visible post, 10 by minh, and nobody is blocked.
 type fakes struct {
-	postsErr, blocksErr, peopleErr, eventsErr error
-	events                                    []Created
-	nextID                                    int64
+	postsErr, blocksErr, peopleErr error
+	nextID                         int64
 }
 
 func (f *fakes) VisibleAuthor(_ context.Context, _, postID int64) (int64, error) {
@@ -111,11 +115,6 @@ func (f *fakes) ByIDs(_ context.Context, ids []int64) (map[int64]post.Person, er
 		}
 	}
 	return out, f.peopleErr
-}
-
-func (f *fakes) CommentCreated(_ context.Context, c Created) error {
-	f.events = append(f.events, c)
-	return f.eventsErr
 }
 
 func (f *fakes) Next(context.Context) (int64, error) {
@@ -145,7 +144,7 @@ func newFixture(t *testing.T) *fixture {
 		20: {ID: 20, PostID: 10, AuthorID: minh, Body: "first", ReplyCount: 1, CreatedAt: at},
 		21: {ID: 21, PostID: 10, AuthorID: lan, ParentID: 20, Body: "reply", CreatedAt: at},
 	}}}
-	svc := NewService(f.repo, f, f, f, f, f, ratelimit.New(client(limits)), nil)
+	svc := NewService(f.repo, f, f, f, f, ratelimit.New(client(limits)), nil)
 	svc.now = func() time.Time { return at.Add(time.Hour) }
 	r := chi.NewRouter()
 	NewHandler(svc, f.sess, webOrigin).Mount(r)
@@ -173,7 +172,6 @@ func (f *fixture) do(t *testing.T, user int64, method, path, origin, body string
 func TestWriteResponses(t *testing.T) {
 	t.Parallel()
 	f := newFixture(t)
-	f.eventsErr = errDown // logged, never returned
 	const lanCard = `{"id":"2","username":"lan","displayName":"lan","avatarUrl":null}`
 	steps := []struct {
 		method, path, body string
@@ -199,10 +197,10 @@ func TestWriteResponses(t *testing.T) {
 	}
 	want := []Created{
 		{CommentID: 101, PostID: 10, PostAuthorID: minh, AuthorID: lan},
-		{CommentID: 102, PostID: 10, PostAuthorID: minh, AuthorID: lan, ParentID: 20, ParentAuthorID: minh},
+		{CommentID: 102, PostID: 10, PostAuthorID: minh, AuthorID: lan, ParentAuthorID: minh},
 	}
-	if len(f.events) != 2 || f.events[0] != want[0] || f.events[1] != want[1] {
-		t.Errorf("events = %+v, want %+v", f.events, want)
+	if !slices.Equal(f.repo.events, want) {
+		t.Errorf("events = %+v, want %+v", f.repo.events, want)
 	}
 }
 
@@ -261,8 +259,8 @@ func TestWriteErrors(t *testing.T) {
 				if rec.Code != tc.status || got.Error.Code != tc.code {
 					t.Errorf("got %d %s, want %d %s", rec.Code, rec.Body.String(), tc.status, tc.code)
 				}
-				if len(f.events) != 0 {
-					t.Errorf("a failed request sent %+v", f.events)
+				if len(f.repo.events) != 0 {
+					t.Errorf("a failed request sent %+v", f.repo.events)
 				}
 			})
 		}
