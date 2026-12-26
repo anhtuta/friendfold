@@ -27,24 +27,22 @@ func (p friendPeople) ByUsername(ctx context.Context, username string) (friend.P
 	return p.personFrom(ctx, rec)
 }
 
+// ByIDs makes two queries however many people are asked for. IDs without a
+// profile or a live account are left out.
 func (p friendPeople) ByIDs(ctx context.Context, ids []int64) (map[int64]friend.Person, error) {
-	out := make(map[int64]friend.Person, len(ids))
-	for _, id := range ids {
-		rec, err := p.profiles.ByUserID(ctx, id)
-		if err != nil {
-			if errors.Is(err, profile.ErrNotFound) {
-				continue
-			}
-			return nil, err
+	recs, err := p.profiles.ByUserIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	names, err := p.users.DisplayNames(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]friend.Person, len(recs))
+	for id, rec := range recs {
+		if name, ok := names[id]; ok {
+			out[id] = p.person(rec, name)
 		}
-		person, err := p.personFrom(ctx, rec)
-		if err != nil {
-			if errors.Is(err, friend.ErrNotFound) {
-				continue
-			}
-			return nil, err
-		}
-		out[id] = person
 	}
 	return out, nil
 }
@@ -57,12 +55,16 @@ func (p friendPeople) personFrom(ctx context.Context, rec profile.Record) (frien
 		}
 		return friend.Person{}, err
 	}
+	return p.person(rec, u.DisplayName), nil
+}
+
+func (p friendPeople) person(rec profile.Record, displayName string) friend.Person {
 	return friend.Person{
 		ID:          rec.UserID,
 		Username:    rec.Username,
-		DisplayName: u.DisplayName,
+		DisplayName: displayName,
 		AvatarURL:   blob.PublicURL(p.publicBase, rec.AvatarObjectKey),
-	}, nil
+	}
 }
 
 func mapFriendPersonErr(err error) error {

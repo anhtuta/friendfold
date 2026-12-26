@@ -134,6 +134,41 @@ func (q *Queries) InsertMediaObject(ctx context.Context, arg InsertMediaObjectPa
 	return i, err
 }
 
+const listProfilesByUserIDs = `-- name: ListProfilesByUserIDs :many
+SELECT user_id, username, username_changed_at, bio, avatar_object_key, cover_object_key, created_at, updated_at
+FROM profiles
+WHERE user_id = ANY($1::bigint[])
+`
+
+func (q *Queries) ListProfilesByUserIDs(ctx context.Context, userIds []int64) ([]Profile, error) {
+	rows, err := q.db.Query(ctx, listProfilesByUserIDs, userIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Profile{}
+	for rows.Next() {
+		var i Profile
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Username,
+			&i.UsernameChangedAt,
+			&i.Bio,
+			&i.AvatarObjectKey,
+			&i.CoverObjectKey,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const setAvatarKey = `-- name: SetAvatarKey :one
 UPDATE profiles
 SET avatar_object_key = $2, updated_at = $3
