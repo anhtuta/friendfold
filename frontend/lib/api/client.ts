@@ -363,6 +363,17 @@ export async function fetchComments(postId: string, cursor?: string): Promise<Co
   return (await res.json()) as CommentPage;
 }
 
+/** More replies to a comment, oldest first. */
+export async function fetchReplies(commentId: string, cursor: string): Promise<CommentPage> {
+  const query = new URLSearchParams({ cursor }).toString();
+  const res = await apiFetch(`/v1/comments/${encodeURIComponent(commentId)}/replies?${query}`);
+  if (!res.ok) {
+    throw await readApiError(res);
+  }
+  return (await res.json()) as CommentPage;
+}
+
+/** Comments on a post, or replies when `parentId` is set. */
 export async function createComment(postId: string, body: CreateCommentRequest): Promise<Comment> {
   const res = await apiFetch(`/v1/posts/${encodeURIComponent(postId)}/comments`, {
     method: "POST",
