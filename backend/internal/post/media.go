@@ -39,11 +39,6 @@ func (s *Service) WithMedia(blobs blobStore, images imageProcessor, publicBase s
 	return s
 }
 
-// PhotoURL is the public address of a stored photo file (ADR 0011).
-func (s *Service) PhotoURL(key string) string {
-	return blob.PublicURL(s.publicBase, key)
-}
-
 // UploadMedia stores one photo in two sizes, not yet attached to a post.
 func (s *Service) UploadMedia(ctx context.Context, authorID int64, raw []byte) (Media, error) {
 	if authorID == 0 {

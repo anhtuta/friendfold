@@ -160,3 +160,20 @@ WHERE blocker_id = @blocker_id
   )
 ORDER BY created_at DESC, blocked_id DESC
 LIMIT @fetch_limit;
+
+-- name: ListFriendIDs :many
+-- Everyone user_id is friends with, newest first, without anyone who has
+-- blocked them or whom they have blocked.
+SELECT f.friend_id
+FROM friendships AS f
+WHERE f.user_id = @user_id
+  AND NOT EXISTS (
+    SELECT 1 FROM blocks AS b
+    WHERE b.blocker_id = f.user_id AND b.blocked_id = f.friend_id
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM blocks AS b
+    WHERE b.blocker_id = f.friend_id AND b.blocked_id = f.user_id
+  )
+ORDER BY f.created_at DESC, f.friend_id DESC
+LIMIT @fetch_limit;

@@ -567,6 +567,12 @@ func (s *Service) AreFriends(ctx context.Context, a, b int64) (bool, error) {
 	return s.repo.AreFriends(ctx, a, b)
 }
 
+// FriendIDs lists everyone userID is friends with, at most FriendCap, without
+// blocked pairs. The feed (06) uses it to choose whose posts to show.
+func (s *Service) FriendIDs(ctx context.Context, userID int64) ([]int64, error) {
+	return s.repo.FriendIDs(ctx, userID, FriendCap)
+}
+
 // Blocked is a one-direction PK get (blocker → blocked).
 func (s *Service) Blocked(ctx context.Context, blockerID, blockedID int64) (bool, error) {
 	if blockerID == 0 || blockedID == 0 || blockerID == blockedID {

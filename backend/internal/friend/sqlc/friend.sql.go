@@ -340,6 +340,49 @@ func (q *Queries) ListBlocksAfter(ctx context.Context, arg ListBlocksAfterParams
 	return items, nil
 }
 
+const listFriendIDs = `-- name: ListFriendIDs :many
+SELECT f.friend_id
+FROM friendships AS f
+WHERE f.user_id = $1
+  AND NOT EXISTS (
+    SELECT 1 FROM blocks AS b
+    WHERE b.blocker_id = f.user_id AND b.blocked_id = f.friend_id
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM blocks AS b
+    WHERE b.blocker_id = f.friend_id AND b.blocked_id = f.user_id
+  )
+ORDER BY f.created_at DESC, f.friend_id DESC
+LIMIT $2
+`
+
+type ListFriendIDsParams struct {
+	UserID     int64
+	FetchLimit int32
+}
+
+// Everyone user_id is friends with, newest first, without anyone who has
+// blocked them or whom they have blocked.
+func (q *Queries) ListFriendIDs(ctx context.Context, arg ListFriendIDsParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, listFriendIDs, arg.UserID, arg.FetchLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var friend_id int64
+		if err := rows.Scan(&friend_id); err != nil {
+			return nil, err
+		}
+		items = append(items, friend_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listFriends = `-- name: ListFriends :many
 SELECT user_id, friend_id, created_at
 FROM friendships

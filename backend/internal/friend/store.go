@@ -32,6 +32,9 @@ type repo interface {
 	CountFriends(ctx context.Context, userID int64) (int, error)
 	ListFriends(ctx context.Context, userID int64, limit int32) ([]Edge, error)
 	ListFriendsAfter(ctx context.Context, userID int64, at time.Time, friendID int64, limit int32) ([]Edge, error)
+	// FriendIDs lists at most limit friends, newest first, without blocked
+	// pairs in either direction.
+	FriendIDs(ctx context.Context, userID int64, limit int32) ([]int64, error)
 	DeleteFriendshipPair(ctx context.Context, a, b int64) error
 	Blocked(ctx context.Context, blockerID, blockedID int64) (bool, error)
 	InsertBlock(ctx context.Context, blockerID, blockedID int64, at time.Time) (Block, error)
@@ -249,6 +252,14 @@ func (s *Store) ListFriendsAfter(ctx context.Context, userID int64, at time.Time
 		return nil, fmt.Errorf("friend list after: %w", err)
 	}
 	return edgesFromRows(rows), nil
+}
+
+func (s *Store) FriendIDs(ctx context.Context, userID int64, limit int32) ([]int64, error) {
+	ids, err := s.q.ListFriendIDs(ctx, sqlc.ListFriendIDsParams{UserID: userID, FetchLimit: limit})
+	if err != nil {
+		return nil, fmt.Errorf("friend list ids: %w", err)
+	}
+	return ids, nil
 }
 
 func (s *Store) DeleteFriendshipPair(ctx context.Context, a, b int64) error {

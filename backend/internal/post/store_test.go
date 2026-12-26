@@ -184,8 +184,9 @@ func (d *planDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, 
 	return d.TxDB.Query(ctx, sql, args...)
 }
 
-// Profile timelines read posts_feed_idx in order, without sorting.
-func TestStoreTimelineUsesFeedIndex(t *testing.T) {
+// Profile timelines read posts_feed_idx in order, without sorting. The feed
+// reads it once per author.
+func TestStoreListsUseFeedIndex(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	pool := dbtest.New(t)
@@ -219,4 +220,21 @@ func TestStoreTimelineUsesFeedIndex(t *testing.T) {
 	last := first[len(first)-1]
 	next, err := s.ListByAuthorAfter(ctx, 1, privacies, last.CreatedAt, last.ID, 21)
 	check("next page", next, err)
+
+	// The feed sorts across authors, but finds each author's posts by index.
+	authors := []int64{1, 2, 3}
+	first, err = s.ListFeed(ctx, 1, authors, 21)
+	checkFeed := func(name string, got []Post, err error) {
+		t.Helper()
+		if err != nil || len(got) != 21 {
+			t.Fatalf("%s: %d posts, %v", name, len(got), err)
+		}
+		if !strings.Contains(db.plan, "posts_feed_idx") {
+			t.Errorf("%s plan:\n%s", name, db.plan)
+		}
+	}
+	checkFeed("feed", first, err)
+	last = first[len(first)-1]
+	next, err = s.ListFeedAfter(ctx, 1, authors, last.CreatedAt, last.ID, 21)
+	checkFeed("next feed page", next, err)
 }

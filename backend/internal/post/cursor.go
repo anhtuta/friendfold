@@ -36,7 +36,8 @@ func decodeCursor(s string) (time.Time, int64, error) {
 	return at.UTC(), id, nil
 }
 
-func parseLimit(raw string) (int32, error) {
+// ParseLimit reads the limit query parameter; empty means DefaultLimit.
+func ParseLimit(raw string) (int32, error) {
 	if raw == "" {
 		return DefaultLimit, nil
 	}

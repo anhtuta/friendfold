@@ -60,6 +60,51 @@ WHERE author_id = @author_id
 ORDER BY created_at DESC, id DESC
 LIMIT @fetch_limit;
 
+-- name: ListFeedPosts :many
+-- Home feed. For each author, take their newest matching posts from
+-- posts_feed_idx, keep the newest overall, and only then load those rows.
+-- author_ids must hold only the viewer and the viewer's friends.
+SELECT p.id, p.author_id, p.body, p.privacy, p.created_at, p.updated_at, p.edited_at, p.deleted_at
+FROM (
+    SELECT c.id
+    FROM unnest(@author_ids::bigint[]) AS a (id)
+    CROSS JOIN LATERAL (
+        SELECT posts.id, posts.created_at
+        FROM posts
+        WHERE posts.author_id = a.id
+          AND posts.deleted_at IS NULL
+          AND (posts.privacy IN ('public', 'friends') OR posts.author_id = @viewer_id)
+        ORDER BY posts.created_at DESC, posts.id DESC
+        LIMIT @fetch_limit
+    ) AS c
+    ORDER BY c.created_at DESC, c.id DESC
+    LIMIT @fetch_limit
+) AS k
+JOIN posts AS p ON p.id = k.id
+ORDER BY p.created_at DESC, p.id DESC;
+
+-- name: ListFeedPostsAfter :many
+-- The page of ListFeedPosts after the post at (@created_at, @id).
+SELECT p.id, p.author_id, p.body, p.privacy, p.created_at, p.updated_at, p.edited_at, p.deleted_at
+FROM (
+    SELECT c.id
+    FROM unnest(@author_ids::bigint[]) AS a (id)
+    CROSS JOIN LATERAL (
+        SELECT posts.id, posts.created_at
+        FROM posts
+        WHERE posts.author_id = a.id
+          AND posts.deleted_at IS NULL
+          AND (posts.privacy IN ('public', 'friends') OR posts.author_id = @viewer_id)
+          AND (posts.created_at, posts.id) < (@created_at::timestamptz, @id::bigint)
+        ORDER BY posts.created_at DESC, posts.id DESC
+        LIMIT @fetch_limit
+    ) AS c
+    ORDER BY c.created_at DESC, c.id DESC
+    LIMIT @fetch_limit
+) AS k
+JOIN posts AS p ON p.id = k.id
+ORDER BY p.created_at DESC, p.id DESC;
+
 -- name: InsertPostMedia :one
 -- An uploaded photo that is not attached to a post yet.
 INSERT INTO post_media (
