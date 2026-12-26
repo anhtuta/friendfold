@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/anhtuta/friendfold/backend/internal/auth"
+	"github.com/anhtuta/friendfold/backend/internal/feed"
 	"github.com/anhtuta/friendfold/backend/internal/friend"
 	"github.com/anhtuta/friendfold/backend/internal/platform/blob"
 	"github.com/anhtuta/friendfold/backend/internal/platform/config"
@@ -206,21 +207,26 @@ func run() int {
 
 	// Posts check visibility through friendSvc (friends and blocks, both
 	// directions) and load author cards through postPeople, so this module
-	// does not SELECT graph, profile, or auth tables. Events stay no-op until
-	// the news feed (06). Post photos share blobs and the image processor
-	// with profiles.
-	post.NewHandler(
-		post.NewService(
-			post.NewStore(pools.Write),
-			friendSvc,
-			postPeople{people: people},
-			post.NoopEvents{},
-			gen,
-			limiter,
-			logger,
-		).WithMedia(blobs, images, cfg.MediaPublicBaseURL),
+	// does not SELECT graph, profile, or auth tables. Events are no-op:
+	// nothing follows post changes yet. Post photos share blobs and the image
+	// processor with profiles.
+	postSvc := post.NewService(
+		post.NewStore(pools.Write),
+		friendSvc,
+		postPeople{people: people},
+		post.NoopEvents{},
+		gen,
+		limiter,
+		logger,
+	).WithMedia(blobs, images, cfg.MediaPublicBaseURL)
+	post.NewHandler(postSvc, sessStore, cfg.WebOrigin).Mount(mux)
+
+	// The home feed owns no tables: friendSvc says whose posts to show and
+	// postSvc loads them (ADR 0012).
+	feed.NewHandler(
+		feed.NewService(friendSvc, postSvc, limiter, logger),
 		sessStore,
-		cfg.WebOrigin,
+		cfg.MediaPublicBaseURL,
 	).Mount(mux)
 
 	srv := newServer(cfg.APIAddr, mux)

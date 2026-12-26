@@ -337,6 +337,131 @@ func (q *Queries) ListAuthorPostsAfter(ctx context.Context, arg ListAuthorPostsA
 	return items, nil
 }
 
+const listFeedPosts = `-- name: ListFeedPosts :many
+SELECT p.id, p.author_id, p.body, p.privacy, p.created_at, p.updated_at, p.edited_at, p.deleted_at
+FROM (
+    SELECT c.id
+    FROM unnest($1::bigint[]) AS a (id)
+    CROSS JOIN LATERAL (
+        SELECT posts.id, posts.created_at
+        FROM posts
+        WHERE posts.author_id = a.id
+          AND posts.deleted_at IS NULL
+          AND (posts.privacy IN ('public', 'friends') OR posts.author_id = $2)
+        ORDER BY posts.created_at DESC, posts.id DESC
+        LIMIT $3
+    ) AS c
+    ORDER BY c.created_at DESC, c.id DESC
+    LIMIT $3
+) AS k
+JOIN posts AS p ON p.id = k.id
+ORDER BY p.created_at DESC, p.id DESC
+`
+
+type ListFeedPostsParams struct {
+	AuthorIds  []int64
+	ViewerID   int64
+	FetchLimit int32
+}
+
+// Home feed. For each author, take their newest matching posts from
+// posts_feed_idx, keep the newest overall, and only then load those rows.
+// author_ids must hold only the viewer and the viewer's friends.
+func (q *Queries) ListFeedPosts(ctx context.Context, arg ListFeedPostsParams) ([]Post, error) {
+	rows, err := q.db.Query(ctx, listFeedPosts, arg.AuthorIds, arg.ViewerID, arg.FetchLimit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Post{}
+	for rows.Next() {
+		var i Post
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorID,
+			&i.Body,
+			&i.Privacy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFeedPostsAfter = `-- name: ListFeedPostsAfter :many
+SELECT p.id, p.author_id, p.body, p.privacy, p.created_at, p.updated_at, p.edited_at, p.deleted_at
+FROM (
+    SELECT c.id
+    FROM unnest($1::bigint[]) AS a (id)
+    CROSS JOIN LATERAL (
+        SELECT posts.id, posts.created_at
+        FROM posts
+        WHERE posts.author_id = a.id
+          AND posts.deleted_at IS NULL
+          AND (posts.privacy IN ('public', 'friends') OR posts.author_id = $2)
+          AND (posts.created_at, posts.id) < ($3::timestamptz, $4::bigint)
+        ORDER BY posts.created_at DESC, posts.id DESC
+        LIMIT $5
+    ) AS c
+    ORDER BY c.created_at DESC, c.id DESC
+    LIMIT $5
+) AS k
+JOIN posts AS p ON p.id = k.id
+ORDER BY p.created_at DESC, p.id DESC
+`
+
+type ListFeedPostsAfterParams struct {
+	AuthorIds  []int64
+	ViewerID   int64
+	CreatedAt  pgtype.Timestamptz
+	ID         int64
+	FetchLimit int32
+}
+
+// The page of ListFeedPosts after the post at (@created_at, @id).
+func (q *Queries) ListFeedPostsAfter(ctx context.Context, arg ListFeedPostsAfterParams) ([]Post, error) {
+	rows, err := q.db.Query(ctx, listFeedPostsAfter,
+		arg.AuthorIds,
+		arg.ViewerID,
+		arg.CreatedAt,
+		arg.ID,
+		arg.FetchLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Post{}
+	for rows.Next() {
+		var i Post
+		if err := rows.Scan(
+			&i.ID,
+			&i.AuthorID,
+			&i.Body,
+			&i.Privacy,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.EditedAt,
+			&i.DeletedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listMediaForPosts = `-- name: ListMediaForPosts :many
 SELECT id, author_id, post_id, sort_order, feed_key, feed_width, feed_height, full_key, full_width, full_height, bytes, created_at
 FROM post_media

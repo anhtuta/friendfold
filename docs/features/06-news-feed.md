@@ -1,6 +1,6 @@
 # Feature 06: News feed
 
-**Status:** In progress (phases 1–2 Done)  
+**Status:** In progress (phases 1–3 Done)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -95,7 +95,20 @@ ORDER BY p.created_at DESC, p.id DESC;
 
 These are repeat runs of the first page. The first run at 5,000 friends, before the data was cached, took 234 ms. Older pages took about the same time as the first page. "Version 1 style" selects every friend's posts and sorts them.
 
-The test used Postgres 16 in Docker on a laptop, with 2 million posts by 20,000 authors. It measures the main query only, not loading photos and authors or sending the response. The numbers show which design is faster; they do not predict production. Phase 3 repeats the measurement on the finished endpoint.
+The test used Postgres 16 in Docker on a laptop, with 2 million posts by 20,000 authors. It measures the main query only, not loading photos and authors or sending the response. The numbers show which design is faster; they do not predict production. The next table repeats it on the finished endpoint.
+
+`GET /v1/feed` with 20 posts per page, including the session, rate limit, friend, photo and author lookups. Same laptop setup and data size, no photos. Two runs, one after the other:
+
+| Run | Friends | First request | First page, p50 / p95 | Older pages, p50 / p95 |
+| --- | --- | --- | --- | --- |
+| 1 (after a database restart) | 200 | 38 ms | 4.6 / 6.5 ms | 8.7 / 22.0 ms |
+| 1 | 5,000 | 133 ms | 41.1 / 55.2 ms | 43.4 / 49.3 ms |
+| 2 (data cached) | 200 | 8 ms | 4.0 / 4.9 ms | 4.4 / 5.8 ms |
+| 2 | 5,000 | 47 ms | 40.6 / 47.7 ms | 42.7 / 53.4 ms |
+
+The users, posts and friendships are generated. Each row is one client sending one request at a time: 1 first request, 60 repeats of the first page, then 40 older pages. The p95 values are therefore rough, and nothing here measures concurrent load. In run 1 the 5,000-friend requests came after the 200-friend ones, so some data was already cached. A later repeat on the same laptop gave similar p50 values but higher p95 at 5,000 friends: 61–83 ms for the first page and 69–215 ms for older pages. To repeat the test, run [`backend/db/bench/feed.sh`](../../backend/db/bench/feed.sh).
+
+These need a vacuumed table. Straight after a bulk load, before any vacuum, Postgres had to check the table for every index entry: with 5,000 friends the first request took 5.2 s and a few later ones about 3 s. Autovacuum normally prevents this, so keep it on for `posts` and run `VACUUM` after any bulk import.
 
 ### Redis
 
@@ -219,7 +232,7 @@ Acceptance:
 
 ### Phase 3 — Feed backend
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -227,13 +240,13 @@ Work:
 
 Acceptance:
 
-- [ ] Every cell of the visibility table is tested against Postgres.
-- [ ] A stranger's public post does not appear.
-- [ ] Delete, privacy change, unfriend and block apply to the next request.
-- [ ] Paging does not skip or repeat posts that share a timestamp.
-- [ ] A failed friendship lookup returns 500, and a missing session returns 401.
-- [ ] The number of queries per page is the same for 1 and 50 authors.
-- [ ] The PR reports the endpoint's response time with 200 and 5,000 friends.
+- [x] Every cell of the visibility table is tested against Postgres.
+- [x] A stranger's public post does not appear.
+- [x] Delete, privacy change, unfriend and block apply to the next request.
+- [x] Paging does not skip or repeat posts that share a timestamp.
+- [x] A failed friendship lookup returns 500, and a missing session returns 401.
+- [x] The number of queries per page is the same for 1 and 50 authors.
+- [x] The PR reports the endpoint's response time with 200 and 5,000 friends.
 
 ### Phase 4 — Home UI
 

@@ -4,7 +4,6 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
-	"time"
 
 	"github.com/go-chi/chi/v5"
 
@@ -76,7 +75,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, h.postJSON(out))
+	httpx.WriteJSON(w, http.StatusCreated, newPostJSON(out, h.svc.publicBase))
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
@@ -90,7 +89,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, h.postJSON(out))
+	httpx.WriteJSON(w, http.StatusOK, newPostJSON(out, h.svc.publicBase))
 }
 
 func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
@@ -109,7 +108,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusOK, h.postJSON(out))
+	httpx.WriteJSON(w, http.StatusOK, newPostJSON(out, h.svc.publicBase))
 }
 
 func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
@@ -136,7 +135,7 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	httpx.WriteJSON(w, http.StatusCreated, h.photoJSON(m))
+	httpx.WriteJSON(w, http.StatusCreated, newPhotoJSON(m, h.svc.publicBase))
 }
 
 func (h *Handler) removeMedia(w http.ResponseWriter, r *http.Request) {
@@ -153,7 +152,7 @@ func (h *Handler) removeMedia(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) listByUser(w http.ResponseWriter, r *http.Request) {
-	limit, err := parseLimit(r.URL.Query().Get("limit"))
+	limit, err := ParseLimit(r.URL.Query().Get("limit"))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -170,11 +169,7 @@ func (h *Handler) listByUser(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	items := make([]postJSON, 0, len(page.Items))
-	for _, p := range page.Items {
-		items = append(items, h.postJSON(p))
-	}
-	httpx.WriteJSON(w, http.StatusOK, postListJSON{Items: items, NextCursor: strPtr(page.NextCursor)})
+	httpx.WriteJSON(w, http.StatusOK, NewPageJSON(page, h.svc.publicBase))
 }
 
 func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
@@ -216,81 +211,4 @@ func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 	default:
 		httpx.WriteInternalError(w, r, err)
 	}
-}
-
-type personJSON struct {
-	ID          string  `json:"id"`
-	Username    string  `json:"username"`
-	DisplayName string  `json:"displayName"`
-	AvatarURL   *string `json:"avatarUrl"`
-}
-
-type postJSON struct {
-	ID        string      `json:"id"`
-	Author    personJSON  `json:"author"`
-	Body      string      `json:"body"`
-	Privacy   string      `json:"privacy"`
-	CreatedAt string      `json:"createdAt"`
-	EditedAt  *string     `json:"editedAt"`
-	Photos    []photoJSON `json:"photos"`
-}
-
-type photoSizeJSON struct {
-	URL    string `json:"url"`
-	Width  int    `json:"width"`
-	Height int    `json:"height"`
-}
-
-type photoJSON struct {
-	ID   string        `json:"id"`
-	Feed photoSizeJSON `json:"feed"`
-	Full photoSizeJSON `json:"full"`
-}
-
-type postListJSON struct {
-	Items      []postJSON `json:"items"`
-	NextCursor *string    `json:"nextCursor"`
-}
-
-func (h *Handler) postJSON(p Post) postJSON {
-	out := postJSONFrom(p)
-	out.Photos = make([]photoJSON, 0, len(p.Photos))
-	for _, m := range p.Photos {
-		out.Photos = append(out.Photos, h.photoJSON(m))
-	}
-	return out
-}
-
-func (h *Handler) photoJSON(m Media) photoJSON {
-	return photoJSON{
-		ID:   strconv.FormatInt(m.ID, 10),
-		Feed: photoSizeJSON{URL: h.svc.PhotoURL(m.FeedKey), Width: m.FeedWidth, Height: m.FeedHeight},
-		Full: photoSizeJSON{URL: h.svc.PhotoURL(m.FullKey), Width: m.FullWidth, Height: m.FullHeight},
-	}
-}
-
-func postJSONFrom(p Post) postJSON {
-	out := postJSON{
-		ID: strconv.FormatInt(p.ID, 10),
-		Author: personJSON{
-			ID:          strconv.FormatInt(p.Author.ID, 10),
-			Username:    p.Author.Username,
-			DisplayName: p.Author.DisplayName,
-			AvatarURL:   strPtr(p.Author.AvatarURL),
-		},
-		Body:      p.Body,
-		Privacy:   APIPrivacy(p.Privacy),
-		CreatedAt: p.CreatedAt.UTC().Format(time.RFC3339),
-	}
-	if !p.EditedAt.IsZero() {
-		out.EditedAt = strPtr(p.EditedAt.UTC().Format(time.RFC3339))
-	}
-	return out
-}
-
-func strPtr(s string) *string {
-	if s == "" {
-		return nil
-	}
-	return &s
 }

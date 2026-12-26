@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 	"time"
 
@@ -97,6 +98,32 @@ func TestStoreFriendshipsAndBlocks(t *testing.T) {
 	}
 	if err := s.DeleteBlock(ctx, 1, 2); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("second DeleteBlock err = %v", err)
+	}
+}
+
+func TestStoreFriendIDs(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	s := testStore(t, 5)
+	for i, friendID := range []int64{2, 3, 4, 5} {
+		if err := s.InsertFriendship(ctx, 1, friendID, storeNow.Add(time.Duration(i)*time.Minute)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Friendship rows left behind by a block in either direction.
+	for _, pair := range [][2]int64{{1, 3}, {4, 1}} {
+		if _, err := s.InsertBlock(ctx, pair[0], pair[1], storeNow); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if ids, err := s.FriendIDs(ctx, 1, 10); err != nil || !slices.Equal(ids, []int64{5, 2}) {
+		t.Fatalf("FriendIDs = %v, %v", ids, err)
+	}
+	if ids, err := s.FriendIDs(ctx, 1, 1); err != nil || !slices.Equal(ids, []int64{5}) {
+		t.Fatalf("limited FriendIDs = %v, %v", ids, err)
+	}
+	if ids, err := s.FriendIDs(ctx, 2, 10); err != nil || len(ids) != 0 {
+		t.Fatalf("FriendIDs without friends = %v, %v", ids, err)
 	}
 }
 

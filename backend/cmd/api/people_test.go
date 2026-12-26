@@ -7,10 +7,12 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/anhtuta/friendfold/backend/internal/auth"
 	authsqlc "github.com/anhtuta/friendfold/backend/internal/auth/sqlc"
 	"github.com/anhtuta/friendfold/backend/internal/platform/dbtest"
+	"github.com/anhtuta/friendfold/backend/internal/post"
 	"github.com/anhtuta/friendfold/backend/internal/profile"
 )
 
@@ -28,6 +30,24 @@ func (c *countingDB) Query(ctx context.Context, sql string, args ...any) (pgx.Ro
 func (c *countingDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
 	c.queries.Add(1)
 	return c.DBTX.QueryRow(ctx, sql, args...)
+}
+
+// countingTxDB is countingDB for stores that also start transactions.
+type countingTxDB struct {
+	*countingDB
+	post.TxDB
+}
+
+func (c countingTxDB) Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error) {
+	return c.countingDB.Query(ctx, sql, args...)
+}
+
+func (c countingTxDB) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	return c.countingDB.QueryRow(ctx, sql, args...)
+}
+
+func (c countingTxDB) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	return c.countingDB.Exec(ctx, sql, args...)
 }
 
 func TestFriendPeopleByIDs(t *testing.T) {

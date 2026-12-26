@@ -38,7 +38,8 @@ type People interface {
 	ByIDs(ctx context.Context, ids []int64) (map[int64]Person, error)
 }
 
-// Events lets the feed (06) follow post changes. Errors are logged, never
+// Events lets another module follow post changes, such as stored feed timelines
+// if ADR 0012 is ever revisited. Errors are logged, never
 // returned to the client.
 type Events interface {
 	PostCreated(ctx context.Context, p Post) error
@@ -46,7 +47,7 @@ type Events interface {
 	PostDeleted(ctx context.Context, p Post) error
 }
 
-// NoopEvents is the placeholder until feature 06.
+// NoopEvents ignores every event. The feed (06) reads posts directly (ADR 0012).
 type NoopEvents struct{}
 
 func (NoopEvents) PostCreated(context.Context, Post) error        { return nil }
@@ -240,6 +241,75 @@ func (s *Service) ListByAuthor(ctx context.Context, viewerID int64, username, cu
 	}
 	page.Items = rows
 	return page, nil
+}
+
+// ListForFeed is a page of posts by authorIDs that viewerID may see, newest
+// first. It does not check friendships or blocks: the caller passes only the
+// viewer and the viewer's friends. Posts whose author no longer exists are left
+// out, so a page can be short while NextCursor is still set.
+func (s *Service) ListForFeed(ctx context.Context, viewerID int64, authorIDs []int64, cursor string, limit int32) (Page, error) {
+	if viewerID == 0 {
+		return Page{}, ErrUnauthenticated
+	}
+	if limit < 1 || limit > MaxLimit {
+		limit = DefaultLimit
+	}
+	fetch := limit + 1
+	var rows []Post
+	var err error
+	if cursor == "" {
+		rows, err = s.repo.ListFeed(ctx, viewerID, authorIDs, fetch)
+	} else {
+		at, id, cerr := decodeCursor(cursor)
+		if cerr != nil {
+			return Page{}, cerr
+		}
+		rows, err = s.repo.ListFeedAfter(ctx, viewerID, authorIDs, at, id, fetch)
+	}
+	if err != nil {
+		return Page{}, err
+	}
+	var page Page
+	if int32(len(rows)) > limit {
+		last := rows[limit-1]
+		page.NextCursor = encodeCursor(last.CreatedAt, last.ID)
+		rows = rows[:limit]
+	}
+	if page.Items, err = s.withAuthors(ctx, rows); err != nil {
+		return Page{}, err
+	}
+	if err := s.withPhotos(ctx, page.Items); err != nil {
+		return Page{}, err
+	}
+	return page, nil
+}
+
+// withAuthors fills in author cards with one lookup, and drops posts whose
+// author no longer exists.
+func (s *Service) withAuthors(ctx context.Context, posts []Post) ([]Post, error) {
+	if len(posts) == 0 {
+		return posts, nil
+	}
+	seen := make(map[int64]bool, len(posts))
+	ids := make([]int64, 0, len(posts))
+	for _, p := range posts {
+		if !seen[p.AuthorID] {
+			seen[p.AuthorID] = true
+			ids = append(ids, p.AuthorID)
+		}
+	}
+	people, err := s.people.ByIDs(ctx, ids)
+	if err != nil {
+		return nil, fmt.Errorf("post authors: %w", err)
+	}
+	out := make([]Post, 0, len(posts))
+	for _, p := range posts {
+		if author, ok := people[p.AuthorID]; ok {
+			p.Author = author
+			out = append(out, p)
+		}
+	}
+	return out, nil
 }
 
 // Update edits the body, the privacy, or both. Only the author may edit;

@@ -268,6 +268,20 @@ func (m *memRepo) ListBlocks(ctx context.Context, blockerID int64, limit int32) 
 	return m.listBlocks(ctx, blockerID, time.Time{}, 0, limit, false)
 }
 
+func (m *memRepo) FriendIDs(_ context.Context, userID int64, limit int32) ([]int64, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var ids []int64
+	for k := range m.friends {
+		_, blocked := m.blocks[k]
+		_, blockedBy := m.blocks[[2]int64{k[1], k[0]}]
+		if k[0] == userID && !blocked && !blockedBy && int32(len(ids)) < limit {
+			ids = append(ids, k[1])
+		}
+	}
+	return ids, nil
+}
+
 func (m *memRepo) ListBlocksAfter(ctx context.Context, blockerID int64, at time.Time, blockedID int64, limit int32) ([]Block, error) {
 	return m.listBlocks(ctx, blockerID, at, blockedID, limit, true)
 }

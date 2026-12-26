@@ -23,6 +23,10 @@ type repo interface {
 	SoftDelete(ctx context.Context, id, authorID int64, at time.Time) (Post, error)
 	ListByAuthor(ctx context.Context, authorID int64, privacies []string, limit int32) ([]Post, error)
 	ListByAuthorAfter(ctx context.Context, authorID int64, privacies []string, at time.Time, id int64, limit int32) ([]Post, error)
+	// ListFeed returns the newest live posts by authorIDs: public and friends
+	// posts, and any privacy when the author is viewerID.
+	ListFeed(ctx context.Context, viewerID int64, authorIDs []int64, limit int32) ([]Post, error)
+	ListFeedAfter(ctx context.Context, viewerID int64, authorIDs []int64, at time.Time, id int64, limit int32) ([]Post, error)
 
 	// InsertWithMedia inserts p and claims mediaIDs for it in one
 	// transaction. Each photo must be the author's, unattached, and created
@@ -119,6 +123,28 @@ func (s *Store) ListByAuthorAfter(ctx context.Context, authorID int64, privacies
 	})
 	if err != nil {
 		return nil, fmt.Errorf("post list: %w", err)
+	}
+	return fromRows(rows), nil
+}
+
+func (s *Store) ListFeed(ctx context.Context, viewerID int64, authorIDs []int64, limit int32) ([]Post, error) {
+	rows, err := s.q.ListFeedPosts(ctx, sqlc.ListFeedPostsParams{AuthorIds: authorIDs, ViewerID: viewerID, FetchLimit: limit})
+	if err != nil {
+		return nil, fmt.Errorf("post feed: %w", err)
+	}
+	return fromRows(rows), nil
+}
+
+func (s *Store) ListFeedAfter(ctx context.Context, viewerID int64, authorIDs []int64, at time.Time, id int64, limit int32) ([]Post, error) {
+	rows, err := s.q.ListFeedPostsAfter(ctx, sqlc.ListFeedPostsAfterParams{
+		AuthorIds:  authorIDs,
+		ViewerID:   viewerID,
+		CreatedAt:  pgTime(at),
+		ID:         id,
+		FetchLimit: limit,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("post feed: %w", err)
 	}
 	return fromRows(rows), nil
 }

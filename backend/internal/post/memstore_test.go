@@ -213,12 +213,33 @@ func (m *memRepo) ListByAuthorAfter(_ context.Context, authorID int64, privacies
 	return m.list(authorID, privacies, at, id, limit), nil
 }
 
+func (m *memRepo) ListFeed(_ context.Context, viewerID int64, authorIDs []int64, limit int32) ([]Post, error) {
+	return m.feed(viewerID, authorIDs, time.Time{}, 0, limit), nil
+}
+
+func (m *memRepo) ListFeedAfter(_ context.Context, viewerID int64, authorIDs []int64, at time.Time, id int64, limit int32) ([]Post, error) {
+	return m.feed(viewerID, authorIDs, at, id, limit), nil
+}
+
+func (m *memRepo) feed(viewerID int64, authorIDs []int64, at time.Time, id int64, limit int32) []Post {
+	return m.pick(func(p Post) bool {
+		return slices.Contains(authorIDs, p.AuthorID) && (p.Privacy != PrivacyOnlyMe || p.AuthorID == viewerID)
+	}, at, id, limit)
+}
+
 func (m *memRepo) list(authorID int64, privacies []string, at time.Time, id int64, limit int32) []Post {
+	return m.pick(func(p Post) bool {
+		return p.AuthorID == authorID && contains(privacies, p.Privacy)
+	}, at, id, limit)
+}
+
+// pick returns live posts that match, newest first.
+func (m *memRepo) pick(match func(Post) bool, at time.Time, id int64, limit int32) []Post {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	var out []Post
 	for _, p := range m.posts {
-		if p.AuthorID != authorID || m.deleted[p.ID] || !contains(privacies, p.Privacy) {
+		if m.deleted[p.ID] || !match(p) {
 			continue
 		}
 		if id != 0 && !p.CreatedAt.Before(at) && (!p.CreatedAt.Equal(at) || p.ID >= id) {
