@@ -22,6 +22,10 @@ export type BlockedList = components["schemas"]["BlockedList"];
 export type BlockedUser = components["schemas"]["BlockedUser"];
 export type Post = components["schemas"]["Post"];
 export type LikeState = components["schemas"]["LikeState"];
+export type Comment = components["schemas"]["Comment"];
+export type CommentPage = components["schemas"]["CommentList"];
+export type CreateCommentRequest = components["schemas"]["CreateCommentRequest"];
+export type PatchCommentRequest = components["schemas"]["PatchCommentRequest"];
 export type PostList = components["schemas"]["PostList"];
 export type PostPrivacy = components["schemas"]["PostPrivacy"];
 export type PostPhoto = components["schemas"]["PostPhoto"];
@@ -347,6 +351,47 @@ export async function setPostLiked(id: string, liked: boolean): Promise<LikeStat
     throw await readApiError(res);
   }
   return (await res.json()) as LikeState;
+}
+
+/** One page of a post's comments, newest first. */
+export async function fetchComments(postId: string, cursor?: string): Promise<CommentPage> {
+  const query = cursor ? `?${new URLSearchParams({ cursor }).toString()}` : "";
+  const res = await apiFetch(`/v1/posts/${encodeURIComponent(postId)}/comments${query}`);
+  if (!res.ok) {
+    throw await readApiError(res);
+  }
+  return (await res.json()) as CommentPage;
+}
+
+export async function createComment(postId: string, body: CreateCommentRequest): Promise<Comment> {
+  const res = await apiFetch(`/v1/posts/${encodeURIComponent(postId)}/comments`, {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw await readApiError(res);
+  }
+  return (await res.json()) as Comment;
+}
+
+/** Edits a comment. The result leaves out its replies. */
+export async function updateComment(id: string, body: PatchCommentRequest): Promise<Comment> {
+  const res = await apiFetch(`/v1/comments/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    throw await readApiError(res);
+  }
+  return (await res.json()) as Comment;
+}
+
+/** Deletes a comment. One that is already gone is fine. */
+export async function deleteComment(id: string): Promise<void> {
+  const res = await apiFetch(`/v1/comments/${encodeURIComponent(id)}`, { method: "DELETE" });
+  if (!res.ok && res.status !== 404) {
+    throw await readApiError(res);
+  }
 }
 
 /** A failed API call with its `error.code`, for callers that react to it. */

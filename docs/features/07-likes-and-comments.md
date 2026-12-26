@@ -1,6 +1,6 @@
 # Feature 07: Likes and comments
 
-**Status:** In progress (phase 8)  
+**Status:** In progress (phase 9)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -332,7 +332,7 @@ Acceptance:
 
 ### Phase 8 — Comments: UI
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -340,10 +340,10 @@ Work:
 
 Acceptance:
 
-- [ ] A new comment appears at the top and the count goes up without a reload.
-- [ ] Editing, deleting, placeholders, and the empty, error, retry and "Load more" states work, also by keyboard.
-- [ ] Post authors can delete other people's comments.
-- [ ] Before and after screenshots are in the PR, and the design canvas is updated.
+- [x] A new comment appears at the top and the count goes up without a reload.
+- [x] Editing, deleting, placeholders, and the empty, error, retry and "Load more" states work, also by keyboard.
+- [x] Post authors can delete other people's comments.
+- [x] Before and after screenshots are in the PR, and the design canvas is updated.
 
 ### Phase 9 — Replies: UI
 

@@ -1,0 +1,159 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+
+import { ApiError, fetchComments, type Comment, type Post } from "@/lib/api/client";
+import {
+  appendComments,
+  focusAfterRemoval,
+  removeComment,
+  replaceComment,
+} from "@/lib/commentThreads";
+import {
+  commentAddedStatus,
+  commentDeletedLabel,
+  commentsEmpty,
+  commentsHeading,
+  commentsLoadError,
+  commentsMoreError,
+  feedLoadingLabel,
+  loadMoreLabel,
+  retryLabel,
+} from "@/lib/copy";
+import type { CommentsResult } from "@/lib/loadComments";
+import { secondaryButtonClass } from "@/lib/postStyles";
+
+import { CommentComposer } from "./CommentComposer";
+import { CommentItem, commentElementId } from "./CommentItem";
+
+type CommentListProps = {
+  post: Pick<Post, "id" | "author">;
+  /** The first page from the server. */
+  initial: CommentsResult;
+  /** A comment was added (+1) or deleted (-1). */
+  onCountChange: (change: number) => void;
+};
+
+/** The composer and the post's comments, newest first. */
+export function CommentList({ post, initial, onCountChange }: CommentListProps) {
+  const loaded = initial.kind === "ok" ? initial.page : null;
+  const [items, setItems] = useState<Comment[]>(loaded?.items ?? []);
+  // undefined until the first page is loaded; null after the last one.
+  const [cursor, setCursor] = useState(loaded?.nextCursor);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(loaded ? null : commentsLoadError);
+  const [status, setStatus] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  const more = useRef<HTMLButtonElement>(null);
+  const focusNext = useRef<string | null>(null);
+
+  // Moves the focus once the list has changed on the page.
+  useEffect(() => {
+    if (focusNext.current !== null) {
+      (document.getElementById(focusNext.current) ?? heading.current)?.focus();
+      focusNext.current = null;
+    }
+  }, [items, cursor]);
+
+  async function load() {
+    if (loading) {
+      return;
+    }
+    setLoading(true);
+    setStatus(feedLoadingLabel);
+    try {
+      const page = await fetchComments(post.id, cursor ?? undefined);
+      // The button goes away with the last page. If it has focus, the first
+      // new comment takes over.
+      if (page.nextCursor === null && document.activeElement === more.current) {
+        focusNext.current = commentElementId(page.items[0]?.id ?? "");
+      }
+      setItems((prev) => appendComments(prev, page.items));
+      setCursor(page.nextCursor);
+      setError(null);
+    } catch (err) {
+      const limited = err instanceof ApiError && err.code === "rate_limited";
+      setError(
+        limited ? err.message : cursor === undefined ? commentsLoadError : commentsMoreError,
+      );
+    } finally {
+      setLoading(false);
+      setStatus("");
+    }
+  }
+
+  function removed(comment: Comment) {
+    const left = removeComment(items, comment);
+    focusNext.current = commentElementId(focusAfterRemoval(items, left, comment.id) ?? "");
+    setItems(left);
+    setStatus(commentDeletedLabel);
+    onCountChange(-1);
+  }
+
+  return (
+    <section
+      id="comments"
+      aria-labelledby="comments-heading"
+      className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+    >
+      <h2
+        ref={heading}
+        id="comments-heading"
+        tabIndex={-1}
+        className="font-semibold text-foreground focus:outline-none"
+      >
+        {commentsHeading}
+      </h2>
+      <CommentComposer
+        postId={post.id}
+        onCreated={(comment) => {
+          setItems((prev) => appendComments([comment], prev));
+          setStatus(commentAddedStatus);
+          onCountChange(1);
+        }}
+      />
+      {items.length > 0 ? (
+        <ul className="flex flex-col gap-5">
+          {items.map((comment) => (
+            <li key={comment.id}>
+              <CommentItem
+                comment={comment}
+                postAuthorId={post.author.id}
+                onChanged={(saved) => {
+                  setItems((prev) => replaceComment(prev, saved));
+                }}
+                onDeleted={removed}
+              />
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {cursor === null && items.length === 0 ? (
+        <p className="text-sm text-muted">{commentsEmpty}</p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      ) : null}
+      {/* Always present, so screen readers announce what appears in it. */}
+      <p role="status" className="sr-only">
+        {status}
+      </p>
+      {cursor !== null ? (
+        // aria-disabled, because a disabled button would lose keyboard focus.
+        <button
+          ref={more}
+          type="button"
+          aria-disabled={loading}
+          className={`${secondaryButtonClass} self-center aria-disabled:opacity-60`}
+          onClick={() => {
+            void load();
+          }}
+        >
+          {error ? retryLabel : loadMoreLabel}
+        </button>
+      ) : null}
+    </section>
+  );
+}

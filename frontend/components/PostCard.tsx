@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { Post } from "@/lib/api/client";
-import { photoByAlt, postEditedLabel } from "@/lib/copy";
+import { commentLinkName, commentSubmitLabel, photoByAlt, postEditedLabel } from "@/lib/copy";
 
 import { Avatar } from "./Avatar";
 import { LikeButton } from "./LikeButton";
@@ -65,6 +65,24 @@ export function PostCard({ post, menu, children }: PostCardProps) {
       />
       <footer className="-mx-2 -mb-2 mt-3 flex flex-wrap items-center gap-x-4 px-2 [&>button]:-ml-2">
         <LikeButton post={post} />
+        <Link
+          href={`/p/${post.id}#comments`}
+          aria-label={commentLinkName(post.commentCount)}
+          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-subtle hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            className="h-5 w-5 fill-none stroke-current stroke-[1.5]"
+          >
+            <path
+              strokeLinejoin="round"
+              d="M4.5 3.5h11a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H10l-4 3.5v-3.5H4.5a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2Z"
+            />
+          </svg>
+          <span>{commentSubmitLabel}</span>
+          {post.commentCount > 0 ? <span>{post.commentCount}</span> : null}
+        </Link>
       </footer>
     </article>
   );

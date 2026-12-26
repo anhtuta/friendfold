@@ -3,10 +3,11 @@ import { displayInitials } from "@/lib/displayInitials";
 type AvatarProps = {
   displayName: string;
   src: string | null;
-  size?: "md" | "lg";
+  size?: "sm" | "md" | "lg";
 };
 
 const sizeClass = {
+  sm: "h-8 w-8 shrink-0 text-xs",
   md: "h-10 w-10 text-sm",
   lg: "h-24 w-24 text-2xl",
 } as const;
