@@ -330,3 +330,135 @@ func TestSecondFriendRequest(t *testing.T) {
 		t.Error("the second request is not unread")
 	}
 }
+
+func TestNotificationsAreRemovedWithTheirCause(t *testing.T) {
+	t.Parallel()
+	// setup returns the second half, which runs after the first was delivered.
+	type half func(*testing.T, *feedFixture)
+	unlike := func(t *testing.T, f *feedFixture, user int64) {
+		f.ok(t, user, http.MethodDelete, "/v1/posts/10/like", "")
+	}
+	answer := func(user int64, how string) func(*testing.T, *feedFixture) half {
+		return func(t *testing.T, f *feedFixture) half {
+			path := f.request(t, lan, hoa)
+			return func(t *testing.T, f *feedFixture) { f.ok(t, user, http.MethodPost, path+how, "") }
+		}
+	}
+	accepted := map[int64][]string{lan: {"friend_accept 3 0"}}
+	cases := []struct {
+		name  string
+		setup func(*testing.T, *feedFixture) half
+		want  map[int64][]string
+	}{
+		{"accept", answer(hoa, "/accept"), accepted},
+		{"decline", answer(hoa, "/decline"), nil},
+		{"cancel", answer(lan, "/cancel"), nil},
+		{"request in the other direction", func(t *testing.T, f *feedFixture) half {
+			f.request(t, lan, hoa)
+			return func(t *testing.T, f *feedFixture) { f.request(t, hoa, lan) }
+		}, accepted},
+		{"last unlike", func(t *testing.T, f *feedFixture) half {
+			f.like(t, lan, 10)
+			f.like(t, writer, 10) // your own like does not keep it
+			return func(t *testing.T, f *feedFixture) { unlike(t, f, lan) }
+		}, nil},
+		{"one unlike of two", func(t *testing.T, f *feedFixture) half {
+			f.like(t, lan, 10)
+			f.like(t, hoa, 10)
+			return func(t *testing.T, f *feedFixture) { unlike(t, f, hoa) }
+		}, map[int64][]string{writer: {"post_like 0 10"}}},
+		{"delete a reply", func(t *testing.T, f *feedFixture) half {
+			reply := f.comment(t, hoa, 10, f.comment(t, lan, 10, ""))
+			return func(t *testing.T, f *feedFixture) { f.ok(t, hoa, http.MethodDelete, "/v1/comments/"+reply, "") }
+		}, map[int64][]string{writer: {"post_comment 2 10"}}},
+		{"delete a post", func(t *testing.T, f *feedFixture) half {
+			f.like(t, lan, 10)
+			f.comment(t, hoa, 10, f.comment(t, lan, 10, ""))
+			f.insert(t, 12, writer, post.PrivacyPublic, feedNow)
+			f.like(t, lan, 12)
+			return func(t *testing.T, f *feedFixture) { f.ok(t, writer, http.MethodDelete, "/v1/posts/10", "") }
+		}, map[int64][]string{writer: {"post_like 0 12"}}},
+		{"unfriend keeps the acceptance", func(t *testing.T, f *feedFixture) half {
+			f.ok(t, hoa, http.MethodPost, f.request(t, lan, hoa)+"/accept", "")
+			return func(t *testing.T, f *feedFixture) { f.ok(t, lan, http.MethodDelete, "/v1/friends/3", "") }
+		}, accepted},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			f := newNotifyFixture(t)
+			change := tc.setup(t, f)
+			f.deliver(t)
+			change(t, f)
+			f.deliver(t)
+			f.wantStored(t, tc.name, tc.want)
+		})
+	}
+}
+
+func TestBlockRemovesNotificationsBothWays(t *testing.T) {
+	t.Parallel()
+	for _, unblock := range []bool{false, true} {
+		t.Run(fmt.Sprintf("unblocked at once: %v", unblock), func(t *testing.T) {
+			t.Parallel()
+			f := newNotifyFixture(t)
+			f.insert(t, 20, lan, post.PrivacyPublic, feedNow)
+			f.comment(t, lan, 10, "")
+			f.request(t, lan, writer)
+			f.comment(t, writer, 20, "")
+			f.comment(t, hoa, 10, "")
+			f.comment(t, hoa, 20, "")
+			f.deliver(t)
+			f.ok(t, writer, http.MethodPost, "/v1/blocks", `{"username":"user2"}`)
+			want := map[int64][]string{writer: {"post_comment 3 10"}, lan: {"post_comment 3 20"}}
+			if unblock {
+				f.ok(t, writer, http.MethodDelete, "/v1/blocks/2", "")
+				// Newer than the block, so it stays.
+				f.comment(t, lan, 10, "")
+				want[writer] = []string{"post_comment 2 10", "post_comment 3 10"}
+			}
+			f.deliver(t)
+			f.wantStored(t, "blocked", want)
+		})
+	}
+}
+
+// A "liked" event that failed runs again after the like is gone.
+func TestLateLikeDoesNotComeBack(t *testing.T) {
+	t.Parallel()
+	f := newNotifyFixture(t)
+	f.like(t, lan, 10)
+	f.exec(t, "UPDATE outbox_events SET next_attempt_at = now() + interval '1 hour'")
+	f.ok(t, lan, http.MethodDelete, "/v1/posts/10/like", "")
+	f.runWorker(t)
+	if got := f.count(t, "SELECT count(*) FROM outbox_events WHERE type = 'post.liked'"); got != 1 {
+		t.Fatalf("%d liked events wait, want 1", got)
+	}
+	f.exec(t, "UPDATE outbox_events SET next_attempt_at = now()")
+	f.deliver(t)
+	f.wantStored(t, "late like", nil)
+}
+
+// One person likes a post at the moment the only other like is removed.
+func TestLikeDuringTheLastUnlike(t *testing.T) {
+	t.Parallel()
+	f := newNotifyFixture(t)
+	liker, other := lan, hoa
+	f.like(t, liker, 10)
+	f.deliver(t)
+	for round := range 20 {
+		var wg sync.WaitGroup
+		for user, method := range map[int64]string{liker: http.MethodDelete, other: http.MethodPut} {
+			wg.Go(func() {
+				if code, body := f.do(t, user, method, "/v1/posts/10/like", ""); code != http.StatusOK {
+					t.Errorf("%s = %d %s", method, code, body)
+				}
+			})
+		}
+		wg.Go(func() { f.runWorker(t) })
+		wg.Wait()
+		f.deliver(t)
+		f.wantStored(t, fmt.Sprintf("round %d", round), map[int64][]string{writer: {"post_like 0 10"}})
+		liker, other = other, liker
+	}
+}

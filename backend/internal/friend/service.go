@@ -32,11 +32,15 @@ type People interface {
 	ByIDs(ctx context.Context, ids []int64) (map[int64]Person, error)
 }
 
-// Outbox events, saved with the change they describe. Their payload is a
-// RequestEvent.
+// Outbox events, saved with the change they describe. The payload is a
+// RequestEvent, or a BlockEvent for EventBlocked.
 const (
 	EventRequestSent     = "friend.request_sent"
 	EventRequestAccepted = "friend.request_accepted"
+	// EventRequestClosed is a request that is no longer pending, whatever the
+	// answer. A block closes requests too, but saves only EventBlocked.
+	EventRequestClosed = "friend.request_closed"
+	EventBlocked       = "friend.blocked"
 )
 
 // RequestEvent is one friend request, from its sender to its recipient.
@@ -44,6 +48,12 @@ type RequestEvent struct {
 	RequestID  int64 `json:"requestId,string"`
 	FromUserID int64 `json:"fromUserId,string"`
 	ToUserID   int64 `json:"toUserId,string"`
+}
+
+// BlockEvent is one person blocking another.
+type BlockEvent struct {
+	BlockerID int64 `json:"blockerId,string"`
+	BlockedID int64 `json:"blockedId,string"`
 }
 
 func requestEvent(r Request) RequestEvent {
@@ -208,8 +218,15 @@ func (s *Service) accept(ctx context.Context, viewerID, requestID int64) (Reques
 		if txErr != nil {
 			return txErr
 		}
-		if txErr = tx.CancelPendingBetween(ctx, req.FromUserID, req.ToUserID, now); txErr != nil {
+		// A request in the other direction ends too.
+		cancelled, txErr := tx.CancelPendingBetween(ctx, req.FromUserID, req.ToUserID, now)
+		if txErr != nil {
 			return txErr
+		}
+		for _, closed := range append(cancelled, accepted) {
+			if txErr = tx.SaveEvent(ctx, EventRequestClosed, requestEvent(closed)); txErr != nil {
+				return txErr
+			}
 		}
 		if txErr = tx.InsertFriendship(ctx, req.ToUserID, req.FromUserID, now); txErr != nil {
 			return txErr
@@ -267,7 +284,14 @@ func (s *Service) respond(ctx context.Context, viewerID, requestID int64, asReci
 		return Request{}, ErrNotFound
 	}
 	now := s.now().UTC()
-	updated, err := s.repo.RespondToPending(ctx, req.ID, status, now)
+	var updated Request
+	err = s.repo.InTx(ctx, func(tx repo) error {
+		var txErr error
+		if updated, txErr = tx.RespondToPending(ctx, req.ID, status, now); txErr != nil {
+			return txErr
+		}
+		return tx.SaveEvent(ctx, EventRequestClosed, requestEvent(updated))
+	})
 	if err != nil {
 		return Request{}, err
 	}
@@ -484,10 +508,13 @@ func (s *Service) Block(ctx context.Context, viewerID int64, username string) (B
 		}
 		// Cancel first: it waits on the row lock of an accept in progress, so the
 		// delete below then sees the friendship that accept committed.
-		if txErr = tx.CancelPendingBetween(ctx, viewerID, target.ID, now); txErr != nil {
+		if _, txErr = tx.CancelPendingBetween(ctx, viewerID, target.ID, now); txErr != nil {
 			return txErr
 		}
-		return tx.DeleteFriendshipPair(ctx, viewerID, target.ID)
+		if txErr = tx.DeleteFriendshipPair(ctx, viewerID, target.ID); txErr != nil {
+			return txErr
+		}
+		return tx.SaveEvent(ctx, EventBlocked, BlockEvent{BlockerID: viewerID, BlockedID: target.ID})
 	})
 	if err != nil {
 		return BlockItem{}, err

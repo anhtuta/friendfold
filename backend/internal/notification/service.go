@@ -45,9 +45,11 @@ type Friends interface {
 	BlockedAmong(ctx context.Context, userID int64, otherIDs []int64) (map[int64]bool, error)
 }
 
-// Likes answers whether a like is still there. reaction.Store implements it.
+// Likes answers who likes a post now. reaction.Store implements it.
 type Likes interface {
 	Liked(ctx context.Context, userID, postID int64) (bool, error)
+	// LikedByOthers reports whether anyone except authorID likes the post.
+	LikedByOthers(ctx context.Context, postID, authorID int64) (bool, error)
 }
 
 // Comments answers whether a comment is still there. comment.Store implements
@@ -84,8 +86,13 @@ func (s *Service) Handlers() map[string]outbox.Handler {
 	return map[string]outbox.Handler{
 		friend.EventRequestSent:     on(s.requestSent),
 		friend.EventRequestAccepted: on(s.requestAccepted),
+		friend.EventRequestClosed:   on(s.requestClosed),
+		friend.EventBlocked:         on(s.userBlocked),
 		reaction.EventPostLiked:     on(s.postLiked),
+		reaction.EventPostUnliked:   on(s.postUnliked),
 		comment.EventCreated:        on(s.commentCreated),
+		comment.EventDeleted:        on(s.commentDeleted),
+		post.EventDeleted:           on(s.postDeleted),
 	}
 }
 
@@ -120,6 +127,31 @@ func (s *Service) requestAccepted(ctx context.Context, tx pgx.Tx, r friend.Reque
 	})
 }
 
+func (s *Service) requestClosed(ctx context.Context, tx pgx.Tx, r friend.RequestEvent, _ time.Time) error {
+	pending, err := s.friends.PendingRequest(ctx, r.FromUserID, r.ToUserID)
+	if err != nil {
+		return err
+	}
+	// They asked again since, so the notification is about the new request.
+	if pending != 0 {
+		return nil
+	}
+	return removeRequest(ctx, tx, r.ToUserID, r.FromUserID)
+}
+
+func (s *Service) userBlocked(ctx context.Context, tx pgx.Tx, b friend.BlockEvent, at time.Time) error {
+	blocked, err := s.blocked(ctx, b.BlockerID, b.BlockedID)
+	if err != nil {
+		return err
+	}
+	if blocked {
+		return removeBetween(ctx, tx, b.BlockerID, b.BlockedID)
+	}
+	// Unblocked since. What happened before the block stays gone (plan Q8), but
+	// anything newer is kept.
+	return removeBetweenUntil(ctx, tx, b.BlockerID, b.BlockedID, at)
+}
+
 func (s *Service) postLiked(ctx context.Context, tx pgx.Tx, l reaction.Like, at time.Time) error {
 	if l.UserID == l.PostAuthorID {
 		return nil
@@ -138,6 +170,26 @@ func (s *Service) postLiked(ctx context.Context, tx pgx.Tx, l reaction.Like, at 
 	}
 	// The row covers every like on the post, so it names nobody.
 	return s.add(ctx, tx, row{recipientID: l.PostAuthorID, kind: TypePostLike, postID: l.PostID, at: at})
+}
+
+func (s *Service) postUnliked(ctx context.Context, tx pgx.Tx, l reaction.Like, _ time.Time) error {
+	// A like saved just after this check has its own event, which adds the
+	// notification again.
+	liked, err := s.likes.LikedByOthers(ctx, l.PostID, l.PostAuthorID)
+	if err != nil || liked {
+		return err
+	}
+	return removeLike(ctx, tx, l.PostAuthorID, l.PostID)
+}
+
+// commentDeleted needs no check: a deleted comment never comes back.
+func (s *Service) commentDeleted(ctx context.Context, tx pgx.Tx, c comment.Deleted, _ time.Time) error {
+	return removeByComment(ctx, tx, c.CommentID)
+}
+
+// postDeleted needs no check: a deleted post never comes back.
+func (s *Service) postDeleted(ctx context.Context, tx pgx.Tx, p post.Deleted, _ time.Time) error {
+	return removeByPost(ctx, tx, p.PostID)
 }
 
 func (s *Service) commentCreated(ctx context.Context, tx pgx.Tx, c comment.Created, at time.Time) error {

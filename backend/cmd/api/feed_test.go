@@ -68,7 +68,7 @@ func newFeedFixture(t *testing.T) *feedFixture {
 	f := &feedFixture{pool: pool, db: db, sess: session.NewStore(rdb)}
 	events := outbox.NewWriter(&f.ids)
 	f.friends = friend.NewStore(txDB, events)
-	f.posts = post.NewStore(txDB)
+	f.posts = post.NewStore(txDB, events)
 	f.friend = friend.NewService(f.friends, people, &f.ids, nil, nil)
 	f.post = post.NewService(f.posts, f.friend, postPeople{people: people}, nil, nil, nil, nil)
 	likes := reaction.NewStore(txDB, events)

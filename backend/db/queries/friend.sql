@@ -32,14 +32,15 @@ WHERE id = $1
   AND status = 'pending'
 RETURNING id, from_user_id, to_user_id, status, created_at, responded_at;
 
--- name: CancelPendingBetween :exec
+-- name: CancelPendingBetween :many
 UPDATE friend_requests
 SET status = 'cancelled', responded_at = $3
 WHERE status = 'pending'
   AND (
     (from_user_id = $1 AND to_user_id = $2)
     OR (from_user_id = $2 AND to_user_id = $1)
-  );
+  )
+RETURNING id, from_user_id, to_user_id, status, created_at, responded_at;
 
 -- name: CountPendingOutgoing :one
 SELECT COUNT(*)::bigint

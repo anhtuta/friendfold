@@ -25,7 +25,9 @@ type repo interface {
 	// RespondToPending moves a request out of pending. ErrNotFound means it is
 	// missing or another request already answered it.
 	RespondToPending(ctx context.Context, id int64, status string, at time.Time) (Request, error)
-	CancelPendingBetween(ctx context.Context, a, b int64, at time.Time) error
+	// CancelPendingBetween returns the requests it cancelled, at most one in
+	// each direction.
+	CancelPendingBetween(ctx context.Context, a, b int64, at time.Time) ([]Request, error)
 	CountPendingOutgoing(ctx context.Context, fromID int64) (int, error)
 	ListIncoming(ctx context.Context, toID int64, limit int32) ([]Request, error)
 	ListIncomingAfter(ctx context.Context, toID int64, at time.Time, id int64, limit int32) ([]Request, error)
@@ -141,15 +143,16 @@ func (s *Store) RespondToPending(ctx context.Context, id int64, status string, a
 	return requestFromRow(row), nil
 }
 
-func (s *Store) CancelPendingBetween(ctx context.Context, a, b int64, at time.Time) error {
-	if err := s.q.CancelPendingBetween(ctx, sqlc.CancelPendingBetweenParams{
+func (s *Store) CancelPendingBetween(ctx context.Context, a, b int64, at time.Time) ([]Request, error) {
+	rows, err := s.q.CancelPendingBetween(ctx, sqlc.CancelPendingBetweenParams{
 		FromUserID:  a,
 		ToUserID:    b,
 		RespondedAt: pgTime(at),
-	}); err != nil {
-		return fmt.Errorf("friend cancel pending: %w", err)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("friend cancel pending: %w", err)
 	}
-	return nil
+	return requestsFromRows(rows), nil
 }
 
 func (s *Store) CountPendingOutgoing(ctx context.Context, fromID int64) (int, error) {

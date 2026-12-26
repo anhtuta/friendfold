@@ -22,7 +22,7 @@ func testStore(t *testing.T) (*pgxpool.Pool, *Store) {
 	pool := dbtest.New(t)
 	dbtest.InsertUser(t, pool, 1, "minh@example.com")
 	p := post.Post{ID: 10, AuthorID: 1, Body: "hi", Privacy: post.PrivacyPublic, CreatedAt: at}
-	if _, err := post.NewStore(pool).Insert(context.Background(), p); err != nil {
+	if _, err := post.NewStore(pool, nil).Insert(context.Background(), p); err != nil {
 		t.Fatal(err)
 	}
 	return pool, NewStore(pool, outboxtest.NewWriter())
@@ -176,10 +176,18 @@ func TestStoreSavesEventsWithComments(t *testing.T) {
 	if live, err := s.IsLive(ctx, 1); err != nil || !live {
 		t.Errorf("IsLive = %v, %v", live, err)
 	}
+	if err := NewStore(pool, outboxtest.Failing()).Delete(ctx, c, at); !errors.Is(err, outboxtest.ErrSave) {
+		t.Errorf("Delete = %v, want the outbox error", err)
+	}
+	wantCounts(t, pool, s, "delete event not saved", 1)
 	if err := s.Delete(ctx, c, at); err != nil {
 		t.Fatal(err)
 	}
 	if live, err := s.IsLive(ctx, 1); err != nil || live {
 		t.Errorf("IsLive after deleting = %v, %v", live, err)
+	}
+	want = append(want, `comment.deleted {"commentId": "1"}`)
+	if got := outboxtest.Saved(t, pool); !slices.Equal(got, want) {
+		t.Errorf("events = %q, want %q", got, want)
 	}
 }

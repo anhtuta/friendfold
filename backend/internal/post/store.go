@@ -9,6 +9,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/anhtuta/friendfold/backend/internal/platform/outbox"
 	"github.com/anhtuta/friendfold/backend/internal/post/sqlc"
 )
 
@@ -19,7 +20,8 @@ type repo interface {
 	// Update changes body, privacy, updated_at and edited_at of the author's
 	// live post. ErrNotFound if there is no such row.
 	Update(ctx context.Context, p Post) (Post, error)
-	// SoftDelete marks the author's live post deleted. ErrNotFound if none.
+	// SoftDelete marks the author's live post deleted, and saves EventDeleted
+	// with it. ErrNotFound if none.
 	SoftDelete(ctx context.Context, id, authorID int64, at time.Time) (Post, error)
 	ListByAuthor(ctx context.Context, authorID int64, privacies []string, limit int32) ([]Post, error)
 	ListByAuthorAfter(ctx context.Context, authorID int64, privacies []string, at time.Time, id int64, limit int32) ([]Post, error)
@@ -51,13 +53,14 @@ type TxDB interface {
 
 // Store is the Postgres implementation of repo.
 type Store struct {
-	db TxDB
-	q  *sqlc.Queries
+	db     TxDB
+	q      *sqlc.Queries
+	events *outbox.Writer
 }
 
-// NewStore wraps a pgx pool.
-func NewStore(db TxDB) *Store {
-	return &Store{db: db, q: sqlc.New(db)}
+// NewStore wraps a pgx pool. Events are saved through events.
+func NewStore(db TxDB, events *outbox.Writer) *Store {
+	return &Store{db: db, q: sqlc.New(db), events: events}
 }
 
 func (s *Store) Insert(ctx context.Context, p Post) (Post, error) {
@@ -98,11 +101,19 @@ func (s *Store) Update(ctx context.Context, p Post) (Post, error) {
 }
 
 func (s *Store) SoftDelete(ctx context.Context, id, authorID int64, at time.Time) (Post, error) {
-	row, err := s.q.SoftDeletePost(ctx, sqlc.SoftDeletePostParams{ID: id, AuthorID: authorID, DeletedAt: pgTime(at)})
+	var out Post
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		row, err := s.q.WithTx(tx).SoftDeletePost(ctx, sqlc.SoftDeletePostParams{ID: id, AuthorID: authorID, DeletedAt: pgTime(at)})
+		if err != nil {
+			return err
+		}
+		out = fromRow(row)
+		return s.events.Save(ctx, tx, EventDeleted, Deleted{PostID: id})
+	})
 	if err != nil {
 		return Post{}, mapErr("post delete", err)
 	}
-	return fromRow(row), nil
+	return out, nil
 }
 
 func (s *Store) ListByAuthor(ctx context.Context, authorID int64, privacies []string, limit int32) ([]Post, error) {

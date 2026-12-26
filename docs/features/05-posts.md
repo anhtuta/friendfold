@@ -49,7 +49,7 @@ A user can publish a text or photo post, choose who can see it (`public`, `frien
 | F-05-06 | The owner can edit the body, the privacy, or both. `edited_at` is set only when the stored body changes (Q6). An edit cannot leave a post with no text and no photos. |
 | F-05-07 | The owner can delete a post. It returns 404 from then on, and its photo files are deleted (Q3). |
 | F-05-08 | A signed-in user sees the composer on `/` and on their own profile. After posting from `/`, the new post appears at the top of the feed ([06](06-news-feed.md)). |
-| F-05-09 | Creating a post, changing its privacy, and deleting it each call the `Events` interface, which does nothing until 06. An event failure is logged and does not fail the request. |
+| F-05-09 | Creating a post and changing its privacy each call the `Events` interface, which does nothing. An event failure is logged and does not fail the request. Deleting a post saves an outbox event in the same transaction ([ADR 0014](../decisions/0014-transactional-outbox.md)), which removes its notifications ([08](08-notifications.md)). |
 | F-05-10 | Photos are uploaded first, then attached by ID when the post is created (Q2). Only the uploader can attach a photo, only once, and only within 24 hours of uploading it. |
 | F-05-11 | A user can have at most 20 unattached photos uploaded in the last 24 hours (Q4). Older ones stop counting, so abandoned uploads cannot lock anyone out. |
 | F-05-12 | Posting requires a username, because the author link and profile timeline depend on it. It does not require a verified email (Q8). |
@@ -208,7 +208,6 @@ type People interface {
 type Events interface {
     PostCreated(ctx context.Context, p Post) error
     PostPrivacyChanged(ctx context.Context, p Post) error
-    PostDeleted(ctx context.Context, p Post) error
 }
 ```
 

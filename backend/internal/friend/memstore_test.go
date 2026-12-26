@@ -32,8 +32,12 @@ func (m *memRepo) InTx(_ context.Context, fn func(repo) error) error {
 func (m *memRepo) SaveEvent(_ context.Context, eventType string, payload any) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	e := payload.(RequestEvent)
-	m.events = append(m.events, fmt.Sprintf("%s %d→%d", eventType, e.FromUserID, e.ToUserID))
+	switch e := payload.(type) {
+	case RequestEvent:
+		m.events = append(m.events, fmt.Sprintf("%s %d→%d", eventType, e.FromUserID, e.ToUserID))
+	case BlockEvent:
+		m.events = append(m.events, fmt.Sprintf("%s %d→%d", eventType, e.BlockerID, e.BlockedID))
+	}
 	return nil
 }
 
@@ -86,9 +90,10 @@ func (m *memRepo) RespondToPending(_ context.Context, id int64, status string, a
 	return r, nil
 }
 
-func (m *memRepo) CancelPendingBetween(_ context.Context, a, b int64, at time.Time) error {
+func (m *memRepo) CancelPendingBetween(_ context.Context, a, b int64, at time.Time) ([]Request, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	var out []Request
 	for _, pair := range [][2]int64{{a, b}, {b, a}} {
 		id, ok := m.pending[pair]
 		if !ok {
@@ -100,8 +105,9 @@ func (m *memRepo) CancelPendingBetween(_ context.Context, a, b int64, at time.Ti
 		r.HasResponded = true
 		m.requests[id] = r
 		delete(m.pending, pair)
+		out = append(out, r)
 	}
-	return nil
+	return out, nil
 }
 
 func (m *memRepo) CountPendingOutgoing(_ context.Context, fromID int64) (int, error) {

@@ -58,6 +58,25 @@ func (q *Queries) HasLike(ctx context.Context, arg HasLikeParams) (bool, error) 
 	return exists, err
 }
 
+const hasLikeByOthers = `-- name: HasLikeByOthers :one
+SELECT EXISTS (
+    SELECT 1 FROM reactions
+    WHERE post_id = $1 AND user_id <> $2
+)
+`
+
+type HasLikeByOthersParams struct {
+	PostID   int64
+	AuthorID int64
+}
+
+func (q *Queries) HasLikeByOthers(ctx context.Context, arg HasLikeByOthersParams) (bool, error) {
+	row := q.db.QueryRow(ctx, hasLikeByOthers, arg.PostID, arg.AuthorID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const likesForPosts = `-- name: LikesForPosts :many
 SELECT
     c.post_id,

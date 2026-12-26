@@ -1,6 +1,6 @@
 # Feature 08: Notifications
 
-**Status:** In progress (phase 3)  
+**Status:** In progress (phase 4)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -309,7 +309,7 @@ Acceptance:
 
 ### Phase 4 — Removing notifications (backend)
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -317,11 +317,11 @@ Work:
 
 Acceptance:
 
-- [ ] Accepting, declining or cancelling a request removes its notification, also when a request in the other direction accepts it.
-- [ ] Removing the last like removes the notification. Removing one of several does not.
-- [ ] A like at the same moment as the last unlike keeps its notification, and a late "liked" event does not bring back a removed one.
-- [ ] Deleting a comment or post removes its notifications.
-- [ ] Blocking removes notifications in both directions.
+- [x] Accepting, declining or cancelling a request removes its notification, also when a request in the other direction accepts it.
+- [x] Removing the last like removes the notification. Removing one of several does not.
+- [x] A like at the same moment as the last unlike keeps its notification, and a late "liked" event does not bring back a removed one.
+- [x] Deleting a comment or post removes its notifications.
+- [x] Blocking removes notifications in both directions.
 
 ### Phase 5 — Reading notifications (backend)
 

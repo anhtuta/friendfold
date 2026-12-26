@@ -46,6 +46,45 @@ func insert(ctx context.Context, db sqlc.DBTX, r row) error {
 	return nil
 }
 
+func removeRequest(ctx context.Context, db sqlc.DBTX, recipientID, senderID int64) error {
+	return removed(sqlc.New(db).RemoveFriendRequest(ctx, sqlc.RemoveFriendRequestParams{
+		RecipientID: recipientID, ActorID: pgID(senderID),
+	}))
+}
+
+func removeLike(ctx context.Context, db sqlc.DBTX, recipientID, postID int64) error {
+	return removed(sqlc.New(db).RemovePostLike(ctx, sqlc.RemovePostLikeParams{
+		RecipientID: recipientID, PostID: pgID(postID),
+	}))
+}
+
+func removeByPost(ctx context.Context, db sqlc.DBTX, postID int64) error {
+	return removed(sqlc.New(db).RemoveByPost(ctx, pgID(postID)))
+}
+
+func removeByComment(ctx context.Context, db sqlc.DBTX, commentID int64) error {
+	return removed(sqlc.New(db).RemoveByComment(ctx, pgID(commentID)))
+}
+
+// removeBetween removes everything two people have about each other.
+func removeBetween(ctx context.Context, db sqlc.DBTX, a, b int64) error {
+	return removed(sqlc.New(db).RemoveBetween(ctx, sqlc.RemoveBetweenParams{
+		UserA: a, UserB: b, Until: pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true},
+	}))
+}
+
+// removeBetweenUntil is removeBetween, but keeps activity after until.
+func removeBetweenUntil(ctx context.Context, db sqlc.DBTX, a, b int64, until time.Time) error {
+	return removed(sqlc.New(db).RemoveBetween(ctx, sqlc.RemoveBetweenParams{UserA: a, UserB: b, Until: pgTime(until)}))
+}
+
+func removed(err error) error {
+	if err != nil {
+		return fmt.Errorf("remove notifications: %w", err)
+	}
+	return nil
+}
+
 func pgID(id int64) pgtype.Int8 { return pgtype.Int8{Int64: id, Valid: id != 0} }
 
 func pgTime(t time.Time) pgtype.Timestamptz {

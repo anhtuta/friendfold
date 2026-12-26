@@ -17,8 +17,8 @@ type repo interface {
 	// Like reports whether it added a like, and saves EventPostLiked with it.
 	// false means it was there already.
 	Like(ctx context.Context, l Like, at time.Time) (bool, error)
-	// Unlike reports whether it removed a like.
-	Unlike(ctx context.Context, postID, userID int64) (bool, error)
+	// Unlike reports whether it removed a like, and saves EventPostUnliked if so.
+	Unlike(ctx context.Context, l Like) (bool, error)
 	LikesForPosts(ctx context.Context, viewerID int64, postIDs []int64) (map[int64]post.Likes, error)
 }
 
@@ -36,23 +36,31 @@ func NewStore(db post.TxDB, events *outbox.Writer) *Store {
 }
 
 func (s *Store) Like(ctx context.Context, l Like, at time.Time) (bool, error) {
-	var added bool
-	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
-		n, err := sqlc.New(tx).AddLike(ctx, sqlc.AddLikeParams{
+	added, err := s.change(ctx, EventPostLiked, l, func(q *sqlc.Queries) (int64, error) {
+		return q.AddLike(ctx, sqlc.AddLikeParams{
 			PostID:    l.PostID,
 			UserID:    l.UserID,
 			CreatedAt: pgtype.Timestamptz{Time: at, Valid: true},
 		})
-		if err != nil || n == 0 {
-			return err
-		}
-		added = true
-		return s.events.Save(ctx, tx, EventPostLiked, l)
 	})
 	if err != nil {
 		return false, fmt.Errorf("like: %w", err)
 	}
 	return added, nil
+}
+
+// change runs write, and saves an event with it if it changed a row.
+func (s *Store) change(ctx context.Context, event string, l Like, write func(*sqlc.Queries) (int64, error)) (bool, error) {
+	var changed bool
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		n, err := write(sqlc.New(tx))
+		if err != nil || n == 0 {
+			return err
+		}
+		changed = true
+		return s.events.Save(ctx, tx, event, l)
+	})
+	return changed && err == nil, err
 }
 
 // Liked reports whether userID likes the post now.
@@ -64,12 +72,23 @@ func (s *Store) Liked(ctx context.Context, userID, postID int64) (bool, error) {
 	return liked, nil
 }
 
-func (s *Store) Unlike(ctx context.Context, postID, userID int64) (bool, error) {
-	n, err := s.q.RemoveLike(ctx, sqlc.RemoveLikeParams{PostID: postID, UserID: userID})
+func (s *Store) Unlike(ctx context.Context, l Like) (bool, error) {
+	removed, err := s.change(ctx, EventPostUnliked, l, func(q *sqlc.Queries) (int64, error) {
+		return q.RemoveLike(ctx, sqlc.RemoveLikeParams{PostID: l.PostID, UserID: l.UserID})
+	})
 	if err != nil {
 		return false, fmt.Errorf("unlike: %w", err)
 	}
-	return n > 0, nil
+	return removed, nil
+}
+
+// LikedByOthers reports whether anyone except authorID likes the post now.
+func (s *Store) LikedByOthers(ctx context.Context, postID, authorID int64) (bool, error) {
+	liked, err := s.q.HasLikeByOthers(ctx, sqlc.HasLikeByOthersParams{PostID: postID, AuthorID: authorID})
+	if err != nil {
+		return false, fmt.Errorf("has like by others: %w", err)
+	}
+	return liked, nil
 }
 
 // LikesForPosts makes one query. Posts without likes are left out. viewerID is

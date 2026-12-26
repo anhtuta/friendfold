@@ -214,13 +214,13 @@ func run() int {
 
 	// Posts check visibility through friendSvc (friends and blocks, both
 	// directions) and load author cards through postPeople, so this module
-	// does not SELECT graph, profile, or auth tables. Events are no-op:
-	// nothing follows post changes yet. Post photos share blobs and the image
-	// processor with profiles.
+	// does not SELECT graph, profile, or auth tables. PostCreated and
+	// PostPrivacyChanged are no-op: nothing follows them yet. Post photos share
+	// blobs and the image processor with profiles.
 	reactionStore := reaction.NewStore(pools.Write, eventWriter)
 	commentStore := comment.NewStore(pools.Write, eventWriter)
 	postSvc := post.NewService(
-		post.NewStore(pools.Write),
+		post.NewStore(pools.Write, eventWriter),
 		friendSvc,
 		postPeople{people: people},
 		post.NoopEvents{},
