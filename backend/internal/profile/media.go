@@ -17,7 +17,6 @@ import (
 const (
 	avatarMaxBytes = 5 << 20
 	coverMaxBytes  = 10 << 20
-	multipartSlack = 64 << 10
 	avatarMaxLong  = 1024
 	coverMaxLong   = 2048
 )

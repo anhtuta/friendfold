@@ -126,7 +126,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request) {
-	raw, err := readUploadFile(w, r, MaxPhotoBytes)
+	raw, err := httpx.ReadUpload(w, r, MaxPhotoBytes)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -183,6 +183,11 @@ func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", ve.Msg)
 		return
 	}
+	var ue httpx.UploadError
+	if errors.As(err, &ue) {
+		httpx.WriteError(w, http.StatusBadRequest, "validation_error", ue.Msg)
+		return
+	}
 	var rl RateLimitError
 	if errors.As(err, &rl) {
 		if rl.RetryAfter > 0 {
@@ -204,7 +209,7 @@ func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid_image", "Image must be JPEG, PNG, or WebP")
 	case errors.Is(err, ErrMediaLimit):
 		httpx.WriteError(w, http.StatusConflict, "media_limit", "Too many photos waiting to be posted. Post or remove some first")
-	case errors.Is(err, ErrTooLarge):
+	case errors.Is(err, ErrTooLarge), errors.Is(err, httpx.ErrUploadTooLarge):
 		httpx.WriteError(w, http.StatusRequestEntityTooLarge, "payload_too_large", "File is too large")
 	case errors.Is(err, ErrMediaBusy):
 		httpx.WriteError(w, http.StatusServiceUnavailable, "media_busy", "We are processing a lot of images right now. Try again in a moment")
