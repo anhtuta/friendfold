@@ -1,7 +1,6 @@
 package post
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"strconv"
@@ -12,8 +11,6 @@ import (
 	httpx "github.com/anhtuta/friendfold/backend/internal/platform/http"
 	"github.com/anhtuta/friendfold/backend/internal/platform/session"
 )
-
-type ctxKey struct{}
 
 // Handler serves /v1/posts* and /v1/users/{username}/posts.
 type Handler struct {
@@ -31,17 +28,17 @@ func NewHandler(svc *Service, sessions *session.Store, webOrigin string) *Handle
 func (h *Handler) Mount(r chi.Router) {
 	r.Route("/v1/posts", func(r chi.Router) {
 		r.Use(httpx.RequireOrigin(h.webOrigin))
-		r.With(h.requireSession).Post("/", h.create)
-		r.With(h.optionalSession).Get("/{id}", h.get)
-		r.With(h.requireSession).Patch("/{id}", h.update)
-		r.With(h.requireSession).Delete("/{id}", h.delete)
+		r.With(httpx.RequireSession(h.sessions)).Post("/", h.create)
+		r.With(httpx.OptionalSession(h.sessions)).Get("/{id}", h.get)
+		r.With(httpx.RequireSession(h.sessions)).Patch("/{id}", h.update)
+		r.With(httpx.RequireSession(h.sessions)).Delete("/{id}", h.delete)
 	})
 	r.Route("/v1/post-media", func(r chi.Router) {
-		r.Use(httpx.RequireOrigin(h.webOrigin), h.requireSession)
+		r.Use(httpx.RequireOrigin(h.webOrigin), httpx.RequireSession(h.sessions))
 		r.Post("/", h.uploadMedia)
 		r.Delete("/{id}", h.removeMedia)
 	})
-	r.With(h.optionalSession).Get("/v1/users/{username}/posts", h.listByUser)
+	r.With(httpx.OptionalSession(h.sessions)).Get("/v1/users/{username}/posts", h.listByUser)
 }
 
 type createBody struct {
@@ -74,7 +71,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		}
 		in.MediaIDs = append(in.MediaIDs, id)
 	}
-	out, err := h.svc.Create(r.Context(), sessionUserID(r), in)
+	out, err := h.svc.Create(r.Context(), httpx.SessionUserID(r), in)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -88,7 +85,7 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	out, err := h.svc.Get(r.Context(), sessionUserID(r), id, httpx.ClientIP(r))
+	out, err := h.svc.Get(r.Context(), httpx.SessionUserID(r), id, httpx.ClientIP(r))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -107,7 +104,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 		httpx.WriteError(w, http.StatusBadRequest, "validation_error", "Request is invalid")
 		return
 	}
-	out, err := h.svc.Update(r.Context(), sessionUserID(r), id, PatchInput(body))
+	out, err := h.svc.Update(r.Context(), httpx.SessionUserID(r), id, PatchInput(body))
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -121,7 +118,7 @@ func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	if err := h.svc.Delete(r.Context(), sessionUserID(r), id); err != nil {
+	if err := h.svc.Delete(r.Context(), httpx.SessionUserID(r), id); err != nil {
 		h.writeErr(w, r, err)
 		return
 	}
@@ -134,7 +131,7 @@ func (h *Handler) uploadMedia(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	m, err := h.svc.UploadMedia(r.Context(), sessionUserID(r), raw)
+	m, err := h.svc.UploadMedia(r.Context(), httpx.SessionUserID(r), raw)
 	if err != nil {
 		h.writeErr(w, r, err)
 		return
@@ -148,7 +145,7 @@ func (h *Handler) removeMedia(w http.ResponseWriter, r *http.Request) {
 		h.writeErr(w, r, err)
 		return
 	}
-	if err := h.svc.RemoveMedia(r.Context(), sessionUserID(r), id); err != nil {
+	if err := h.svc.RemoveMedia(r.Context(), httpx.SessionUserID(r), id); err != nil {
 		h.writeErr(w, r, err)
 		return
 	}
@@ -163,7 +160,7 @@ func (h *Handler) listByUser(w http.ResponseWriter, r *http.Request) {
 	}
 	page, err := h.svc.ListByAuthor(
 		r.Context(),
-		sessionUserID(r),
+		httpx.SessionUserID(r),
 		chi.URLParam(r, "username"),
 		r.URL.Query().Get("cursor"),
 		limit,
@@ -178,59 +175,6 @@ func (h *Handler) listByUser(w http.ResponseWriter, r *http.Request) {
 		items = append(items, h.postJSON(p))
 	}
 	httpx.WriteJSON(w, http.StatusOK, postListJSON{Items: items, NextCursor: strPtr(page.NextCursor)})
-}
-
-// requireSession answers 401 only when there is no valid session. A session
-// store failure is a 500, so an outage is not mistaken for being signed out.
-func (h *Handler) requireSession(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		userID, err := h.sessionUser(r)
-		if err != nil {
-			httpx.WriteInternalError(w, r, err)
-			return
-		}
-		if userID == 0 {
-			httpx.WriteError(w, http.StatusUnauthorized, "unauthenticated", "Authentication required")
-			return
-		}
-		next.ServeHTTP(w, withUser(r, userID))
-	})
-}
-
-// optionalSession treats a missing or expired session as signed out.
-func (h *Handler) optionalSession(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		userID, err := h.sessionUser(r)
-		if err != nil {
-			httpx.WriteInternalError(w, r, err)
-			return
-		}
-		if userID == 0 {
-			next.ServeHTTP(w, r)
-			return
-		}
-		next.ServeHTTP(w, withUser(r, userID))
-	})
-}
-
-func (h *Handler) sessionUser(r *http.Request) (int64, error) {
-	c, err := r.Cookie(httpx.SessionCookieName)
-	if err != nil || c.Value == "" {
-		return 0, nil
-	}
-	rec, err := h.sessions.GetAndTouch(r.Context(), c.Value)
-	if errors.Is(err, session.ErrNotFound) {
-		return 0, nil
-	}
-	if err != nil {
-		return 0, err
-	}
-	return rec.UserID, nil
-}
-
-func withUser(r *http.Request, userID int64) *http.Request {
-	httpx.SetLogUserID(r.Context(), userID)
-	return r.WithContext(context.WithValue(r.Context(), ctxKey{}, userID))
 }
 
 func (h *Handler) writeErr(w http.ResponseWriter, r *http.Request, err error) {
@@ -344,9 +288,4 @@ func strPtr(s string) *string {
 		return nil
 	}
 	return &s
-}
-
-func sessionUserID(r *http.Request) int64 {
-	id, _ := r.Context().Value(ctxKey{}).(int64)
-	return id
 }

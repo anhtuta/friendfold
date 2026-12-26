@@ -286,3 +286,22 @@ func TestHandlerUploadTooLarge(t *testing.T) {
 		t.Fatalf("oversize %d %s", rec.Code, rec.Body.String())
 	}
 }
+
+func TestHandlerSessionStoreDownIsNot401(t *testing.T) {
+	t.Parallel()
+	svc, _, acct, mr := testProfileService(t)
+	acct.put(Account{ID: 9, Email: "minh@example.com", DisplayName: "Minh"})
+	sess := session.NewStore(svc.cache.rdb)
+	sid, err := sess.Create(context.Background(), session.Record{UserID: 9})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := chi.NewRouter()
+	NewHandler(svc, sess, "http://localhost:3000").Mount(r)
+	mr.Close()
+	rec := doProfileJSON(t, r, http.MethodGet, "/v1/me/profile", "",
+		[]*http.Cookie{{Name: httpx.SessionCookieName, Value: sid}})
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want 500", rec.Code)
+	}
+}
