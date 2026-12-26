@@ -17,9 +17,8 @@ import {
   resetPasswordSuccess,
   signInLabel,
 } from "@/lib/copy";
-
-const fieldClass =
-  "mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+import { fieldClass, labelClass, linkClass, submitButtonClass } from "@/lib/styles";
+import { Note } from "./Note";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -69,24 +68,18 @@ export function ResetPasswordForm() {
         {resetPasswordHeading}
       </h1>
       {done ? (
-        <p role="status" className="text-sm text-muted">
-          {resetPasswordSuccess}
-        </p>
+        <Note kind="success">{resetPasswordSuccess}</Note>
       ) : !token ? (
-        <p role="alert" className="text-sm text-danger">
-          {resetPasswordMissingToken}
-        </p>
+        <Note kind="error">{resetPasswordMissingToken}</Note>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
           {error ? (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
+            <Note kind="error">{error}</Note>
           ) : null}
-          <label className="text-sm text-muted">
+          <label className={labelClass}>
             {newPasswordLabel}
             <input
-              className={fieldClass}
+              className={`${fieldClass} mt-2`}
               type="password"
               name="newPassword"
               autoComplete="new-password"
@@ -97,12 +90,13 @@ export function ResetPasswordForm() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </label>
-          <label className="text-sm text-muted">
+          <label className={labelClass}>
             {confirmPasswordLabel}
             <input
-              className={fieldClass}
+              className={`${fieldClass} mt-2`}
               type="password"
               name="confirmPassword"
+              aria-invalid={error === passwordMismatch || undefined}
               autoComplete="new-password"
               required
               minLength={8}
@@ -114,17 +108,14 @@ export function ResetPasswordForm() {
           <button
             type="submit"
             disabled={pending}
-            className="mt-2 rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+            className={`${submitButtonClass} mt-1`}
           >
             {resetPasswordSubmit}
           </button>
         </form>
       )}
       <p className="text-sm text-subtle">
-        <Link
-          href="/login"
-          className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
+        <Link href="/login" className={linkClass}>
           {signInLabel}
         </Link>
       </p>

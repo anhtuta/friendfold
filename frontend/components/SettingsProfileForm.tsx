@@ -18,15 +18,20 @@ import {
   usernameHint,
   usernameLabel,
 } from "@/lib/copy";
+import {
+  fieldClass,
+  labelClass,
+  linkClass,
+  lockedFieldClass,
+  submitButtonClass,
+} from "@/lib/styles";
 import { usernameCooldownEndsAt } from "@/lib/usernameCooldown";
 
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
 import { LoadError } from "./LoadError";
+import { Note } from "./Note";
 import { ProfilePhotos } from "./ProfilePhotos";
-
-const fieldClass =
-  "mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 
 export function SettingsProfileForm() {
   const router = useRouter();
@@ -102,29 +107,22 @@ function SettingsProfileFields({
         {settingsProfileHeading}
       </h1>
       <p>
-        <Link
-          href="/settings/blocks"
-          className="text-sm text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
+        <Link href="/settings/blocks" className={`${linkClass} text-sm`}>
           {blocksSettingsLink}
         </Link>
       </p>
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         {error ? (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
+          <Note kind="error">{error}</Note>
         ) : null}
         {saved ? (
-          <p role="status" className="text-sm text-muted">
-            {settingsProfileSaved}
-          </p>
+          <Note kind="success">{settingsProfileSaved}</Note>
         ) : null}
         <ProfilePhotos profile={profile} refresh={refresh} />
-        <label className="text-sm text-muted">
+        <label className={labelClass}>
           {displayNameLabel}
           <input
-            className={fieldClass}
+            className={`${fieldClass} mt-2`}
             name="displayName"
             autoComplete="name"
             required
@@ -133,10 +131,10 @@ function SettingsProfileFields({
             onChange={(e) => setDisplayName(e.target.value)}
           />
         </label>
-        <label className="text-sm text-muted">
+        <label className={labelClass}>
           {bioLabel}
           <textarea
-            className={fieldClass}
+            className={`${fieldClass} mt-2`}
             name="bio"
             maxLength={160}
             rows={3}
@@ -144,10 +142,10 @@ function SettingsProfileFields({
             onChange={(e) => setBio(e.target.value)}
           />
         </label>
-        <label className="text-sm text-muted">
+        <label className={labelClass}>
           {usernameLabel}
           <input
-            className={fieldClass}
+            className={`${usernameLocked ? lockedFieldClass : fieldClass} mt-2`}
             name="username"
             autoComplete="username"
             required
@@ -165,7 +163,7 @@ function SettingsProfileFields({
         <button
           type="submit"
           disabled={pending}
-          className="mt-2 rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+          className={`${submitButtonClass} mt-1`}
         >
           {settingsProfileSubmit}
         </button>

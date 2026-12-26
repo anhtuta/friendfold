@@ -9,6 +9,7 @@ import {
   photoViewerLabel,
   previousPhotoLabel,
 } from "@/lib/copy";
+import { secondaryButtonClass } from "@/lib/styles";
 
 type PhotoViewerProps = {
   photos: PostPhoto[];
@@ -17,9 +18,6 @@ type PhotoViewerProps = {
   onIndexChange: (index: number) => void;
   onClose: () => void;
 };
-
-const viewerButtonClass =
-  "rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-40";
 
 /**
  * A larger view of one photo. Escape closes it, the arrow keys move between
@@ -99,7 +97,7 @@ export function PhotoViewer({ photos, index, alt, onIndexChange, onClose }: Phot
             onClick={() => {
               onIndexChange(index - 1);
             }}
-            className={viewerButtonClass}
+            className={secondaryButtonClass}
           >
             <span aria-hidden="true">← </span>
             {previousPhotoLabel}
@@ -117,13 +115,13 @@ export function PhotoViewer({ photos, index, alt, onIndexChange, onClose }: Phot
             onClick={() => {
               onIndexChange(index + 1);
             }}
-            className={viewerButtonClass}
+            className={secondaryButtonClass}
           >
             {nextPhotoLabel}
             <span aria-hidden="true"> →</span>
           </button>
         ) : null}
-        <button ref={closeButton} type="button" onClick={onClose} className={viewerButtonClass}>
+        <button ref={closeButton} type="button" onClick={onClose} className={secondaryButtonClass}>
           {closePhotoLabel}
         </button>
       </div>

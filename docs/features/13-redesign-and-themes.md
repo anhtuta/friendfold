@@ -1,6 +1,6 @@
 # Feature 13: Redesign, with dark and light themes
 
-**Status:** In progress (phase 1)  
+**Status:** In progress (phase 2)  
 **Owner:** —  
 **Plan version:** 1
 
@@ -173,7 +173,7 @@ Acceptance:
 
 ### Phase 2 — Shared controls
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -181,8 +181,8 @@ Work:
 
 Acceptance:
 
-- [ ] No component defines its own version of these styles.
-- [ ] Hover, focus, disabled and error states match the Controls artboard.
+- [x] No component defines its own version of these styles.
+- [x] Hover, focus, disabled and error states match the Controls artboard.
 
 ### Phase 3 — Avatars and covers
 

@@ -23,7 +23,7 @@ import {
   retryLabel,
 } from "@/lib/copy";
 import type { CommentsResult } from "@/lib/loadComments";
-import { secondaryButtonClass } from "@/lib/postStyles";
+import { cardClass, errorTextClass, secondaryButtonClass } from "@/lib/styles";
 
 import { CommentComposer } from "./CommentComposer";
 import { commentElementId } from "./CommentItem";
@@ -101,7 +101,7 @@ export function CommentList({ post, initial, onCountChange }: CommentListProps) 
     <section
       id="comments"
       aria-labelledby="comments-heading"
-      className="flex flex-col gap-4 rounded-lg border border-border bg-surface p-4"
+      className={`${cardClass} flex flex-col gap-4`}
     >
       <h2
         ref={heading}
@@ -151,7 +151,7 @@ export function CommentList({ post, initial, onCountChange }: CommentListProps) 
         <p className="text-sm text-muted">{commentsEmpty}</p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className={errorTextClass}>
           {error}
         </p>
       ) : null}
@@ -165,7 +165,7 @@ export function CommentList({ post, initial, onCountChange }: CommentListProps) 
           ref={more}
           type="button"
           aria-disabled={loading}
-          className={`${secondaryButtonClass} self-center aria-disabled:opacity-60`}
+          className={`${secondaryButtonClass} self-center`}
           onClick={() => {
             void load();
           }}

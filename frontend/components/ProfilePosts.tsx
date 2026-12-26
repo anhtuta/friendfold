@@ -11,13 +11,11 @@ import {
   profilePostsEmpty,
   retryLabel,
 } from "@/lib/copy";
+import { errorTextClass, secondaryButtonClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { PostComposer } from "./PostComposer";
 import { PostItem } from "./PostItem";
-
-const secondaryClass =
-  "rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
 
 type ProfilePostsProps = {
   username: string;
@@ -92,10 +90,10 @@ export function ProfilePosts({ username }: ProfilePostsProps) {
       ) : null}
       {state.kind === "loading" ? null : state.kind === "error" ? (
         <div role="alert" className="mt-3 flex items-center gap-3">
-          <p className="text-sm text-danger">{postsLoadError}</p>
+          <p className={errorTextClass}>{postsLoadError}</p>
           <button
             type="button"
-            className={secondaryClass}
+            className={secondaryButtonClass}
             onClick={() => {
               setState({ kind: "loading" });
               setAttempt((n) => n + 1);
@@ -125,14 +123,14 @@ export function ProfilePosts({ username }: ProfilePostsProps) {
         </ul>
       )}
       {moreError ? (
-        <p role="alert" className="mt-3 text-sm text-danger">
+        <p role="alert" className={`${errorTextClass} mt-3`}>
           {moreError}
         </p>
       ) : null}
       {state.kind === "ready" && state.cursor ? (
         <button
           type="button"
-          className={`${secondaryClass} mt-4`}
+          className={`${secondaryButtonClass} mt-4`}
           disabled={pending}
           onClick={() => {
             const cursor = state.cursor;

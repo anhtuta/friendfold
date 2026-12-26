@@ -17,6 +17,7 @@ import {
   friendsNavLabel,
   signedInPrefix,
 } from "@/lib/copy";
+import { errorTextClass, linkClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { RetryButton } from "./RetryButton";
@@ -43,7 +44,7 @@ export function SiteHeader() {
       <div className="mx-auto flex max-w-xl items-center justify-between gap-4 px-6 py-4">
         <Link
           href="/"
-          className="text-sm font-semibold text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="text-sm font-semibold text-foreground"
         >
           {productName}
         </Link>
@@ -51,7 +52,7 @@ export function SiteHeader() {
           {connectionFailed ? (
             <>
               <span className="text-subtle">{headerNotConnected}</span>
-              <RetryButton className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60" />
+              <RetryButton className={linkClass} />
             </>
           ) : !ready ? (
             <span className="text-subtle">{authLoadingLabel}</span>
@@ -62,30 +63,18 @@ export function SiteHeader() {
               </span>
               {profile?.username ? (
                 <>
-                  <Link
-                    href={`/u/${profile.username}`}
-                    className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
+                  <Link href={`/u/${profile.username}`} className={linkClass}>
                     {profileNavLabel}
                   </Link>
-                  <Link
-                    href="/friends"
-                    className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
+                  <Link href="/friends" className={linkClass}>
                     {friendsNavLabel}
                   </Link>
-                  <Link
-                    href="/settings/profile"
-                    className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
+                  <Link href="/settings/profile" className={linkClass}>
                     {settingsNavLabel}
                   </Link>
                 </>
               ) : null}
-              <Link
-                href="/change-password"
-                className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
+              <Link href="/change-password" className={linkClass}>
                 {changePasswordLink}
               </Link>
               <button
@@ -94,23 +83,17 @@ export function SiteHeader() {
                 onClick={() => {
                   void onSignOut();
                 }}
-                className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+                className={linkClass}
               >
                 {signOutLabel}
               </button>
             </>
           ) : (
             <>
-              <Link
-                href="/login"
-                className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
+              <Link href="/login" className={linkClass}>
                 {signInLabel}
               </Link>
-              <Link
-                href="/signup"
-                className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
+              <Link href="/signup" className={linkClass}>
                 {signUpLabel}
               </Link>
             </>
@@ -118,7 +101,7 @@ export function SiteHeader() {
         </nav>
       </div>
       {user && signOutError ? (
-        <p role="alert" className="mx-auto max-w-xl px-6 pb-4 text-sm text-danger">
+        <p role="alert" className={`${errorTextClass} mx-auto max-w-xl px-6 pb-4`}>
           {signOutFailed}
         </p>
       ) : null}

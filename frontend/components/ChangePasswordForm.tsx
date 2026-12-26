@@ -14,12 +14,11 @@ import {
   newPasswordLabel,
   passwordMismatch,
 } from "@/lib/copy";
+import { fieldClass, labelClass, submitButtonClass } from "@/lib/styles";
 
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
-
-const fieldClass =
-  "mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+import { Note } from "./Note";
 
 export function ChangePasswordForm() {
   const router = useRouter();
@@ -80,20 +79,16 @@ export function ChangePasswordForm() {
         {changePasswordHeading}
       </h1>
       {done ? (
-        <p role="status" className="text-sm text-muted">
-          {changePasswordSuccess}
-        </p>
+        <Note kind="success">{changePasswordSuccess}</Note>
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
           {error ? (
-            <p role="alert" className="text-sm text-danger">
-              {error}
-            </p>
+            <Note kind="error">{error}</Note>
           ) : null}
-          <label className="text-sm text-muted">
+          <label className={labelClass}>
             {currentPasswordLabel}
             <input
-              className={fieldClass}
+              className={`${fieldClass} mt-2`}
               type="password"
               name="currentPassword"
               autoComplete="current-password"
@@ -104,10 +99,10 @@ export function ChangePasswordForm() {
               onChange={(e) => setCurrentPassword(e.target.value)}
             />
           </label>
-          <label className="text-sm text-muted">
+          <label className={labelClass}>
             {newPasswordLabel}
             <input
-              className={fieldClass}
+              className={`${fieldClass} mt-2`}
               type="password"
               name="newPassword"
               autoComplete="new-password"
@@ -118,12 +113,13 @@ export function ChangePasswordForm() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </label>
-          <label className="text-sm text-muted">
+          <label className={labelClass}>
             {confirmPasswordLabel}
             <input
-              className={fieldClass}
+              className={`${fieldClass} mt-2`}
               type="password"
               name="confirmPassword"
+              aria-invalid={error === passwordMismatch || undefined}
               autoComplete="new-password"
               required
               minLength={8}
@@ -135,7 +131,7 @@ export function ChangePasswordForm() {
           <button
             type="submit"
             disabled={pending}
-            className="mt-2 rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+            className={`${submitButtonClass} mt-1`}
           >
             {changePasswordSubmit}
           </button>

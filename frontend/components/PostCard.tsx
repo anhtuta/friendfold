@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import type { Post } from "@/lib/api/client";
 import { commentLinkName, commentSubmitLabel, photoByAlt, postEditedLabel } from "@/lib/copy";
+import { cardClass, nameLinkClass } from "@/lib/styles";
 
 import { Avatar } from "./Avatar";
 import { LikeButton } from "./LikeButton";
@@ -18,28 +19,22 @@ type PostCardProps = {
   children?: ReactNode;
 };
 
-const linkClass =
-  "underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
-
 export function PostCard({ post, menu, children }: PostCardProps) {
   const { author } = post;
   return (
-    <article
-      aria-labelledby={`post-${post.id}-author`}
-      className="rounded-lg border border-border bg-surface p-4"
-    >
+    <article aria-labelledby={`post-${post.id}-author`} className={cardClass}>
       <header className="flex items-start gap-3">
         <Avatar displayName={author.displayName} src={author.avatarUrl} size="md" />
         <div className="min-w-0 flex-1">
           <Link
             id={`post-${post.id}-author`}
             href={`/u/${author.username}`}
-            className={`font-medium text-foreground ${linkClass}`}
+            className={nameLinkClass}
           >
             {author.displayName}
           </Link>
           <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-subtle">
-            <Link href={`/p/${post.id}`} className={linkClass}>
+            <Link href={`/p/${post.id}`} className="underline-offset-3 hover:underline">
               <PostTime iso={post.createdAt} />
             </Link>
             {post.editedAt ? (
@@ -68,7 +63,7 @@ export function PostCard({ post, menu, children }: PostCardProps) {
         <Link
           href={`/p/${post.id}#comments`}
           aria-label={commentLinkName(post.commentCount)}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-subtle hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-subtle hover:bg-background"
         >
           <svg
             aria-hidden="true"

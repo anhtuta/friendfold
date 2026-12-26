@@ -17,11 +17,10 @@ import {
   submitSignUp,
   termsLabel,
 } from "@/lib/copy";
+import { fieldClass, labelClass, linkClass, submitButtonClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
-
-const fieldClass =
-  "mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+import { Note } from "./Note";
 
 export function SignupForm() {
   const router = useRouter();
@@ -77,14 +76,12 @@ export function SignupForm() {
       </h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         {error ? (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
+          <Note kind="error">{error}</Note>
         ) : null}
-        <label className="text-sm text-muted">
+        <label className={labelClass}>
           {emailLabel}
           <input
-            className={fieldClass}
+            className={`${fieldClass} mt-2`}
             type="email"
             name="email"
             autoComplete="email"
@@ -94,10 +91,10 @@ export function SignupForm() {
             onChange={(e) => setEmail(e.target.value)}
           />
         </label>
-        <label className="text-sm text-muted">
+        <label className={labelClass}>
           {passwordLabel}
           <input
-            className={fieldClass}
+            className={`${fieldClass} mt-2`}
             type="password"
             name="password"
             autoComplete="new-password"
@@ -108,10 +105,10 @@ export function SignupForm() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        <label className="text-sm text-muted">
+        <label className={labelClass}>
           {displayNameLabel}
           <input
-            className={fieldClass}
+            className={`${fieldClass} mt-2`}
             type="text"
             name="displayName"
             autoComplete="name"
@@ -122,10 +119,10 @@ export function SignupForm() {
             onChange={(e) => setDisplayName(e.target.value)}
           />
         </label>
-        <label className="text-sm text-muted">
+        <label className={labelClass}>
           {dateOfBirthLabel}
           <input
-            className={fieldClass}
+            className={`${fieldClass} mt-2`}
             type="date"
             name="dateOfBirth"
             required
@@ -146,17 +143,14 @@ export function SignupForm() {
         <button
           type="submit"
           disabled={pending}
-          className="mt-2 rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+          className={`${submitButtonClass} mt-1`}
         >
           {submitSignUp}
         </button>
       </form>
       <p className="text-sm text-subtle">
         {haveAccountPrompt}{" "}
-        <Link
-          href="/login"
-          className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
+        <Link href="/login" className={linkClass}>
           {signInLabel}
         </Link>
       </p>

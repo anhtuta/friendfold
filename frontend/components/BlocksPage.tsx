@@ -12,13 +12,12 @@ import {
   loadMoreLabel,
   unblockLabel,
 } from "@/lib/copy";
+import { nameLinkClass, secondaryButtonClass } from "@/lib/styles";
 
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
-
-const secondaryClass =
-  "rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
+import { Note } from "./Note";
 
 export function BlocksPage() {
   const router = useRouter();
@@ -88,9 +87,7 @@ export function BlocksPage() {
     <main className="mx-auto max-w-xl px-6 py-16">
       <h1 className="text-2xl font-semibold text-foreground">{blocksHeading}</h1>
       {error ? (
-        <p role="alert" className="mt-4 text-sm text-danger">
-          {error}
-        </p>
+        <Note kind="error" className="mt-4">{error}</Note>
       ) : null}
       {items.length === 0 ? (
         <p className="mt-6 text-sm text-muted">{blocksEmpty}</p>
@@ -99,15 +96,12 @@ export function BlocksPage() {
           {items.map((item) => (
             <li key={item.id} className="flex items-center gap-3 py-3">
               <Avatar displayName={item.displayName} src={item.avatarUrl} size="md" />
-              <Link
-                href={`/u/${item.username}`}
-                className="text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
+              <Link href={`/u/${item.username}`} className={nameLinkClass}>
                 {item.displayName}
               </Link>
               <button
                 type="button"
-                className={`${secondaryClass} ml-auto`}
+                className={`${secondaryButtonClass} ml-auto`}
                 disabled={pending}
                 onClick={() => {
                   void run(async () => {
@@ -125,7 +119,7 @@ export function BlocksPage() {
       {cursor ? (
         <button
           type="button"
-          className={`${secondaryClass} mt-4`}
+          className={`${secondaryButtonClass} mt-4`}
           disabled={pending}
           onClick={() => {
             void run(() => load(cursor));

@@ -12,12 +12,11 @@ import {
   usernameHint,
   usernameLabel,
 } from "@/lib/copy";
+import { fieldClass, labelClass, submitButtonClass } from "@/lib/styles";
 
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
-
-const fieldClass =
-  "mt-1 w-full rounded-md border border-border bg-surface px-3 py-2 text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+import { Note } from "./Note";
 
 export function OnboardingUsernameForm() {
   const router = useRouter();
@@ -69,14 +68,12 @@ export function OnboardingUsernameForm() {
       <p className="text-muted">{onboardingUsernameBody}</p>
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
         {error ? (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
+          <Note kind="error">{error}</Note>
         ) : null}
-        <label className="text-sm text-muted">
+        <label className={labelClass}>
           {usernameLabel}
           <input
-            className={fieldClass}
+            className={`${fieldClass} mt-2`}
             name="username"
             autoComplete="username"
             required
@@ -91,7 +88,7 @@ export function OnboardingUsernameForm() {
         <button
           type="submit"
           disabled={pending}
-          className="mt-2 rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+          className={`${submitButtonClass} mt-1`}
         >
           {onboardingUsernameSubmit}
         </button>

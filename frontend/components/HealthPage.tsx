@@ -8,6 +8,7 @@ import {
   homeNavLabel,
 } from "@/lib/copy";
 import type { ReadyStatus } from "@/lib/readyStatus";
+import { linkClass } from "@/lib/styles";
 
 const statusLabel: Record<ReadyStatus["kind"], string> = {
   ok: healthOk,
@@ -25,10 +26,7 @@ export function HealthPage({ status }: { status: ReadyStatus }) {
         {statusLabel[status.kind]}
       </p>
       <p>
-        <Link
-          href="/"
-          className="text-sm text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
+        <Link href="/" className={`${linkClass} text-sm`}>
           {homeNavLabel}
         </Link>
       </p>
