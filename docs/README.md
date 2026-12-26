@@ -14,7 +14,7 @@ Root [README.md](../README.md) is a short public intro and is owned by a separat
 
 ## Feature plans
 
-Build in number order, except that phases 1–5 of 13 come before phases 6–9 of 08 ([why](features/13-redesign-and-themes.md#q1--when-do-we-build-this-relative-to-notifications)). Numbers 10–12 are under [Agent tooling](#agent-tooling). Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR first, then owner confirmation, then implementation. One phase per PR (stacked PRs state merge order); update **Status** when a phase ships.
+Build in number order, except that 13 comes before phases 6–9 of 08 ([why](features/13-redesign-and-themes.md#q1--when-do-we-build-this-relative-to-notifications)). Numbers 10–12 are under [Agent tooling](#agent-tooling). Template: [_TEMPLATE.md](features/_TEMPLATE.md). Plan PR first, then owner confirmation, then implementation. One phase per PR (stacked PRs state merge order); update **Status** when a phase ships.
 
 | # | Feature | Doc | User-visible? |
 | --- | --- | --- | --- |

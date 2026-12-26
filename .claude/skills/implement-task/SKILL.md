@@ -54,7 +54,7 @@ Never implement without the owner's confirmation.
 1. A **new** feature starts with **only** the plan PR. After opening it, stop and ask the owner to decide every Proposed question. Do not open implementation PRs until then.
 2. During implementation, any new open question or multi-option design choice also stops work: options + suggestion, then wait.
 3. Record the owner's chosen options in the plan (and ADR) before continuing. New ADRs stay **Proposed** until the owner accepts them.
-4. After all decisions, continue with other PRs (one concern each; stacked PRs state merge order). Frontend: **pnpm**. UI screenshots: real, dark theme, Git LFS. Do not merge. Do not force-push.
+4. After all decisions, continue with other PRs (one concern each; stacked PRs state merge order). Frontend: **pnpm**. UI screenshots: real, main states in both themes, Git LFS. Do not merge. Do not force-push.
 
 Canonical text: [AGENTS.md](../../../AGENTS.md) (Owner confirmation) and [.claude/rules/00-owner-confirmation.md](../../rules/00-owner-confirmation.md).
 
@@ -68,7 +68,7 @@ Read, in this order, before changing application code:
 4. The matching plan under `docs/features/` (template: `docs/features/_TEMPLATE.md`)
 5. ADRs in `docs/decisions/` that the phase relies on (only **Accepted** ADRs are decided; **Proposed** ones still need the owner)
 
-Keep the existing architecture: `frontend/` is Next.js + React + TypeScript (web only, dark theme by default), `backend/` is Go, `docs/` holds plans. No second frontend, no React Native/Expo, no Node API.
+Keep the existing architecture: `frontend/` is Next.js + React + TypeScript (web only, dark and light themes), `backend/` is Go, `docs/` holds plans. No second frontend, no React Native/Expo, no Node API.
 
 Canonical files (repo-root paths from this skill):
 
@@ -113,7 +113,7 @@ Typical order inside a phase (skip steps that do not apply):
 2. Generate types from the spec; do not hand-maintain a parallel DTO layer that can drift. Read the repo for the current generator (`frontend/package.json` scripts such as `openapi:types`, backend tooling if present). If codegen is still deferred in the plan, follow the plan, do not silently invent a stack.
 3. Goose migration in `backend/db/migrations/` for schema changes. Never edit a migration already on `main`. sqlc queries in `backend/db/queries/`; no SQL in handlers.
 4. Go module under `backend/internal/<feature>/` (handlers decode/encode; business rules in the service). Import `internal/platform`; call other features through small interfaces, not their tables.
-5. Next.js App Router UI in `frontend/`. Server Components by default; `"use client"` only when needed. Named exports; one component per file. Dark theme tokens from `frontend/app/globals.css` ([ADR 0008](../../../docs/decisions/0008-dark-theme.md)).
+5. Next.js App Router UI in `frontend/`. Server Components by default; `"use client"` only when needed. Named exports; one component per file. Color tokens from `frontend/app/globals.css`, so it works in both themes ([ADR 0015](../../../docs/decisions/0015-dark-and-light-themes.md)).
 6. Tests in the same PR: Go table-driven service tests, handler tests, frontend tests for user-visible behavior you added.
 7. Update the feature plan, OpenAPI, and ADRs in that same PR. No "TODO: update docs later".
 

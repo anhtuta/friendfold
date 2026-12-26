@@ -71,11 +71,27 @@ function pairs(table: Record<string, readonly string[]>): [string, string][] {
   );
 }
 
-describe("dark theme tokens", () => {
-  const css = readFileSync(globalsPath, "utf8");
+const css = readFileSync(globalsPath, "utf8");
 
+/** What is between the braces after this heading in globals.css. */
+function block(heading: string): string {
+  const start = css.indexOf(`${heading} {`);
+  const end = css.indexOf("\n}", start);
+  if (start === -1 || end === -1) {
+    throw new Error(`missing ${heading} in globals.css`);
+  }
+  return css.slice(start, end);
+}
+
+function tokenNames(source: string): (string | undefined)[] {
+  return [...source.matchAll(/--color-([\w-]+):/g)].map((match) => match[1]);
+}
+
+const themes = { light: block("@theme"), dark: block("@utility theme-dark") };
+
+describe.each(Object.entries(themes))("%s theme tokens", (_theme, source) => {
   function ratio(token: string, ground: string): number {
-    return contrastRatio(themeColor(css, token), themeColor(css, ground));
+    return contrastRatio(themeColor(source, token), themeColor(source, ground));
   }
 
   it.each(pairs(textPairs))("%s text is at least 4.5:1 on %s", (token, ground) => {
@@ -87,22 +103,26 @@ describe("dark theme tokens", () => {
   });
 
   it("checks every token except the ones that are only backgrounds or decoration", () => {
-    const tokens = [...css.matchAll(/--color-([\w-]+):/g)].map((match) => match[1]);
     const checked = new Set([
       ...[...pairs(textPairs), ...pairs(controlPairs)].flat(),
       "border",
     ]);
-    expect(tokens.filter((token) => token && !checked.has(token))).toEqual([]);
+    expect(tokenNames(source).filter((token) => token && !checked.has(token))).toEqual([]);
+  });
+});
+
+describe("both themes", () => {
+  it("have the same tokens", () => {
+    expect(tokenNames(themes.dark)).toEqual(tokenNames(themes.light));
   });
 });
 
 describe("papers", () => {
   it("keeps initials readable on both tones of every paper", () => {
-    const css = readFileSync(globalsPath, "utf8");
     const tones = [...css.matchAll(/--paper-(?:light|dark):\s*(#[0-9a-f]{6})/g)].map((m) => m[1]);
     expect(tones).toHaveLength(papers.length * 2);
     for (const tone of tones) {
-      expect(contrastRatio(themeColor(css, "on-accent"), tone ?? ""), tone).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(themeColor(themes.light, "on-accent"), tone ?? ""), tone).toBeGreaterThanOrEqual(4.5);
     }
   });
 });
@@ -119,5 +139,17 @@ describe("accent", () => {
       /(text|outline)-accent\b/.test(readFileSync(file, "utf8")),
     );
     expect(wrong).toEqual([]);
+  });
+});
+
+describe("components", () => {
+  it("have no colors of their own, except the logo and the photo viewer", () => {
+    const folder = path.join(path.dirname(globalsPath), "../components");
+    const withColors = readdirSync(folder).filter(
+      (file) =>
+        !file.includes(".test.") &&
+        /#[0-9a-f]{3,8}\b|\b(?:rgb|hsl|oklch)a?\(/i.test(readFileSync(path.join(folder, file), "utf8")),
+    );
+    expect(withColors).toEqual(["Logo.tsx", "PhotoViewer.tsx"]);
   });
 });

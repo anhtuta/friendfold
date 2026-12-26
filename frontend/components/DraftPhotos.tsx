@@ -41,7 +41,7 @@ export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: Dra
           return (
             <li
               key={d.key}
-              className="relative h-26 w-26 overflow-hidden rounded-[14px] bg-background"
+              className="theme-dark relative h-26 w-26 overflow-hidden rounded-[14px] bg-background"
             >
               {src ? (
                 // Local preview or a server-transcoded photo; next/image remote allowlist is later.

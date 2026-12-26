@@ -97,7 +97,7 @@ Accepted ADRs already in the repo:
 - [0012](docs/decisions/0012-feed-reads-from-postgres.md) — feed reads from Postgres until traffic needs Redis timelines
 - [0013](docs/decisions/0013-realtime-sse-redis-pubsub.md) — SSE and Redis pub/sub for live updates
 - [0014](docs/decisions/0014-transactional-outbox.md) — Postgres outbox for events that must not be lost
-- [0015](docs/decisions/0015-dark-and-light-themes.md) — dark and light themes, chosen per device (the app is dark only until [feature 13](docs/features/13-redesign-and-themes.md) phase 9)
+- [0015](docs/decisions/0015-dark-and-light-themes.md) — dark and light themes, chosen per device
 
 Next number is `0016`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, or `Deprecated`.
 

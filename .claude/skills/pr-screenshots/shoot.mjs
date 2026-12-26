@@ -11,7 +11,7 @@
 //   BASE_URL   web app origin. Default: http://localhost:3000
 //
 // spec: array of
-//   { name, user?, path, height?, full?,
+//   { name, user?, path, height?, full?, theme?: "dark" | "light",
 //     route?:    { match, status, body? }            fail every matching request
 //     routeNth?: { match, n, status, body, method? } fail only the nth one
 //     actions?:  [ { click, role? } | { fill, value } | { select, value }
@@ -44,7 +44,7 @@ for (const shot of spec) {
   const context = await browser.newContext({
     viewport: { width: 1000, height: shot.height ?? 900 },
     deviceScaleFactor: 1,
-    colorScheme: "dark", // ADR 0008: dark is the default look
+    colorScheme: shot.theme ?? "dark",
     locale: "en-GB",
     timezoneId: "Asia/Ho_Chi_Minh", // fixed, so post times do not change between runs
   });

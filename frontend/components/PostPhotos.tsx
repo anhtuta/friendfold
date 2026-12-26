@@ -72,7 +72,7 @@ export function PostPhotos({ photos, alt }: PostPhotosProps) {
               {more ? (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0 flex items-center justify-center bg-background/72 font-heading text-[32px] font-extrabold text-foreground"
+                  className="theme-dark absolute inset-0 flex items-center justify-center bg-background/72 font-heading text-[32px] font-extrabold text-foreground"
                 >
                   {morePhotosLabel(hidden)}
                 </span>
