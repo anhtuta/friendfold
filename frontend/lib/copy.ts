@@ -242,6 +242,10 @@ export const postRateLimitedHeading = "Too many posts opened";
 export const postRateLimitedBody =
   "You have opened a lot of posts. Try again in a few minutes.";
 
+export const pageNotFoundHeading = "Page not found";
+
+export const pageNotFoundBody = "This page could not be found.";
+
 export const profileNotFoundHeading = "Profile not found";
 
 export const profileNotFoundBody =
@@ -350,6 +354,20 @@ export const blockConfirm =
 export const blockKeepLabel = "Don't block";
 
 export const unblockLabel = "Unblock";
+
+export const appearanceHeading = "Appearance";
+
+export const themeHeading = "Theme";
+
+export const themeHint = "Your choice is saved on this device only.";
+
+export const themeDeviceLabel = "Use device setting";
+
+export const themeDeviceHint = "Matches your phone or computer.";
+
+export const themeLightLabel = "Light";
+
+export const themeDarkLabel = "Dark";
 
 export const blocksHeading = "Blocked people";
 

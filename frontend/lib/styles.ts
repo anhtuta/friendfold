@@ -152,6 +152,13 @@ export function settingsLinkClass(current: boolean): string {
   }`;
 }
 
+/** The card of one theme. The radio button inside is the real control. */
+export const themeOptionClass =
+  "flex min-w-0 cursor-pointer flex-col gap-3.5 rounded-[20px] border-3 border-border bg-surface p-3 hover:border-field has-checked:border-edge";
+
+export const radioClass =
+  "h-5.5 w-5.5 flex-none cursor-pointer appearance-none rounded-full border-2 border-field bg-inset checked:border-7 checked:border-edge";
+
 /** The options of a post or a comment. */
 export const optionsPanelClass = "w-42 rounded-[18px] border border-field bg-inset p-1.5";
 
