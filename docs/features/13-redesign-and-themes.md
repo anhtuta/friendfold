@@ -1,6 +1,6 @@
 # Feature 13: Redesign, with dark and light themes
 
-**Status:** In progress (phase 8)  
+**Status:** In progress (phase 9)  
 **Owner:** —  
 **Plan version:** 1
 
@@ -153,8 +153,6 @@ Each phase is **one PR**. They are merged in this order, before phases 6 to 9 of
 - Affected pages match the canvas at desktop and 390px width.
 - Before and after screenshots are in the PR, and the design canvas is up to date.
 
-Dark is the only theme until phase 9.
-
 ### Phase 1 — Colors and fonts
 
 **Status:** Done  
@@ -265,7 +263,7 @@ Acceptance:
 
 ### Phase 9 — Light theme
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -273,11 +271,11 @@ Work:
 
 Acceptance:
 
-- [ ] The contrast test passes for both themes.
-- [ ] Changing the device setting changes an open page.
-- [ ] Every page and state has been checked in light. The photo viewer stays dark.
-- [ ] Browser controls, such as scrollbars and date fields, match the theme.
-- [ ] No current rule, skill or overview says Friendfold is only dark. Finished feature plans stay as they are.
+- [x] The contrast test passes for both themes.
+- [x] Changing the device setting changes an open page.
+- [x] Every page and state has been checked in light. The photo viewer stays dark.
+- [x] Browser controls, such as scrollbars and date fields, match the theme.
+- [x] No current rule, skill or overview says Friendfold is only dark. Finished feature plans stay as they are.
 
 ### Phase 10 — Appearance setting
 

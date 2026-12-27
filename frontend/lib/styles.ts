@@ -66,10 +66,10 @@ export const selectClass =
 /** A short error inside a card. For errors of a form or page use Note. */
 export const errorTextClass = "text-[15px] leading-[22px] font-semibold text-danger";
 
-export const cardClass = "rounded-3xl bg-surface p-5";
+export const cardClass = "card-line rounded-3xl bg-surface p-5";
 
 /** A card with a form in it. */
-export const formCardClass = "flex flex-col gap-5 rounded-3xl bg-surface p-5 sm:p-7";
+export const formCardClass = "flex flex-col gap-5 card-line rounded-3xl bg-surface p-5 sm:p-7";
 
 /** The heading of a card or of a section on a page. */
 export const cardHeadingClass =

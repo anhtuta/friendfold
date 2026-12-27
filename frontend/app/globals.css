@@ -1,12 +1,42 @@
 @import "tailwindcss";
 
-/* Color tokens (docs/features/13-redesign-and-themes.md, Look). Only the dark
-   values exist until phase 9. lib/themeContrast.test.ts checks the contrast of
-   each token on the backgrounds it is used on.
+/* Color tokens (docs/features/13-redesign-and-themes.md, Look). These are the
+   light values; theme-dark below has the dark ones. Components use the tokens
+   and never check which theme is active. lib/themeContrast.test.ts checks the
+   contrast of each token on the backgrounds it is used on, in both themes.
 
    accent is a button background. For text use link, and for focus rings use
    focus: the yellow accent cannot be read on white in the light theme. */
 @theme {
+  --color-background: #e9edfb;
+  --color-surface: #ffffff;
+  --color-raised: #c9d4f4;
+  --color-inset: #ffffff;
+  --color-border: #c2cbe8;
+  --color-field: #5d699a;
+  --color-foreground: #0a0d1a;
+  --color-muted: #333c5c;
+  --color-subtle: #4c5678;
+  --color-accent: #ffd233;
+  --color-on-accent: #0a0d1a;
+  --color-edge: #0a0d1a;
+  --color-link: #1f45c4;
+  --color-focus: #1f45c4;
+  --color-like: #a3124f;
+  --color-like-surface: #ffd3e4;
+  --color-danger: #b3261e;
+  --color-on-danger: #ffffff;
+  --color-success: #12663a;
+
+  /* The font variables are set on <html> by app/layout.tsx. */
+  --font-sans: var(--font-be-vietnam-pro), system-ui, sans-serif;
+  --font-heading: var(--font-bricolage-grotesque), "Trebuchet MS", sans-serif;
+}
+
+/* The dark theme. Also a class, for what is dark in both themes: the photo
+   viewer, and what is drawn on photos. */
+@utility theme-dark {
+  color-scheme: dark;
   --color-background: #0a0d1a;
   --color-surface: #1f2642;
   --color-raised: #303a61;
@@ -26,15 +56,24 @@
   --color-danger: #ffa296;
   --color-on-danger: #0a0d1a;
   --color-success: #7be39a;
+  --card-line: transparent;
+}
 
-  /* The font variables are set on <html> by app/layout.tsx. */
-  --font-sans: var(--font-be-vietnam-pro), system-ui, sans-serif;
-  --font-heading: var(--font-bricolage-grotesque), "Trebuchet MS", sans-serif;
+/* White cards need a line around them on the light page. */
+@utility card-line {
+  box-shadow: 0 0 0 1px var(--card-line);
 }
 
 @layer base {
-  html {
-    color-scheme: dark;
+  :root {
+    color-scheme: light;
+    --card-line: var(--color-border);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      @apply theme-dark;
+    }
   }
 
   body {
@@ -48,7 +87,7 @@
     outline-offset: 3px;
   }
 
-  /* The ring is yellow in the dark theme, so it needs another color on yellow. */
+  /* On yellow, the ring of the dark theme is yellow and the blue one is weak. */
   .bg-accent :focus-visible {
     outline-color: var(--color-on-accent);
   }

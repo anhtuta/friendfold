@@ -1,7 +1,7 @@
 ---
 name: pr-screenshots
 description: >-
-  Take real dark-theme screenshots of the Friendfold web app and put them in a
+  Take real screenshots of the Friendfold web app and put them in a
   pull request description. Use after implementing a UI change, when a PR
   changes pages, layout, styling or components and needs before/after
   screenshots (AGENTS.md section f), or when the user asks for PR screenshots.
@@ -82,6 +82,8 @@ The spec format is documented at the top of
 - Real states come from real data. Use `route` / `routeNth` only for states
   that are hard to cause for real (server errors, one failed upload), and say
   in the PR which shots use a mocked response.
+- Shots are in the dark theme. Add `"theme": "light"` for the light one. Show the
+  main states of a changed page in both themes.
 - Name files `<area>_<state>.png`. For changed UI, take "before" shots from the
   base branch: check it out (detached) with the dev server running, shoot,
   then return to your branch. Name them `*_before.png`.

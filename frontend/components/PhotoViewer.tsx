@@ -20,7 +20,7 @@ type PhotoViewerProps = {
 };
 
 /**
- * A larger view of one photo. Escape closes it, the arrow keys move between
+ * A larger view of one photo, dark in both themes. Escape closes it, the arrow keys move between
  * photos, and Tab stays inside until it closes.
  */
 export function PhotoViewer({ photos, index, alt, onIndexChange, onClose }: PhotoViewerProps) {
@@ -78,7 +78,7 @@ export function PhotoViewer({ photos, index, alt, onIndexChange, onClose }: Phot
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-[#04060e]/94 p-6 text-foreground"
+      className="theme-dark fixed inset-0 z-50 flex flex-col items-center justify-center gap-6 bg-[#04060e]/94 p-6 text-foreground"
     >
       {/* Server-transcoded photo; next/image remote allowlist is later. */}
       {/* eslint-disable-next-line @next/next/no-img-element */}
