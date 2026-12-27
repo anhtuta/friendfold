@@ -9,7 +9,7 @@ import {
   commentLengthLabel,
   genericAuthError,
 } from "@/lib/copy";
-import { fieldClass, primaryButtonClass, secondaryButtonClass } from "@/lib/postStyles";
+import { errorTextClass, fieldClass, primaryButtonClass, quietButtonClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 
@@ -105,7 +105,7 @@ export function CommentForm({
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-1 text-sm text-danger">
+        <p role="alert" className={`${errorTextClass} mt-1`}>
           {error}
         </p>
       ) : null}
@@ -113,7 +113,7 @@ export function CommentForm({
         {onCancel ? (
           <button
             type="button"
-            className={secondaryButtonClass}
+            className={quietButtonClass}
             onClick={onCancel}
             disabled={pending}
           >

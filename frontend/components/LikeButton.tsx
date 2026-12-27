@@ -5,6 +5,7 @@ import { useRef, useState } from "react";
 
 import { ApiError, setPostLiked, type LikeState, type Post } from "@/lib/api/client";
 import { likeButtonName, likeError, likeLabel, likesCount, signInToLikeLabel } from "@/lib/copy";
+import { errorTextClass, linkClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 
@@ -54,10 +55,7 @@ export function LikeButton({ post }: LikeButtonProps) {
     return (
       <p className="flex flex-wrap items-center gap-x-2 py-1 text-sm text-subtle">
         {count > 0 ? <span>{likesCount(count)}</span> : null}
-        <Link
-          href="/login"
-          className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
+        <Link href="/login" className={linkClass}>
           {signInToLikeLabel}
         </Link>
       </p>
@@ -78,7 +76,7 @@ export function LikeButton({ post }: LikeButtonProps) {
             void save(saved);
           }
         }}
-        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${liked ? "text-like" : "text-subtle"}`}
+        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium hover:bg-background ${liked ? "text-like" : "text-subtle"}`}
       >
         <svg
           aria-hidden="true"
@@ -91,7 +89,7 @@ export function LikeButton({ post }: LikeButtonProps) {
         {count > 0 ? <span>{count}</span> : null}
       </button>
       {error ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className={errorTextClass}>
           {error}
         </p>
       ) : null}

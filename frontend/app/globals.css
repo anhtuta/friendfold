@@ -42,6 +42,12 @@
     color: var(--color-foreground);
   }
 
+  /* The only focus ring. Components do not define their own. */
+  :focus-visible {
+    outline: 3px solid var(--color-focus);
+    outline-offset: 3px;
+  }
+
   h1,
   h2,
   h3 {

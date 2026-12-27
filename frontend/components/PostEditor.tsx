@@ -9,7 +9,7 @@ import {
   genericAuthError,
   saveEditLabel,
 } from "@/lib/copy";
-import { fieldClass, primaryButtonClass, secondaryButtonClass } from "@/lib/postStyles";
+import { errorTextClass, fieldClass, primaryButtonClass, quietButtonClass } from "@/lib/styles";
 
 import { maxPostLength } from "./PostComposer";
 import { PrivacySelect } from "./PrivacySelect";
@@ -77,14 +77,14 @@ export function PostEditor({ post, onSaved, onCancel }: PostEditorProps) {
         className={`${fieldClass} resize-y`}
       />
       {error ? (
-        <p role="alert" className="mt-2 text-sm text-danger">
+        <p role="alert" className={`${errorTextClass} mt-2`}>
           {error}
         </p>
       ) : null}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
         <PrivacySelect id={`${id}-privacy`} value={privacy} onChange={setPrivacy} disabled={pending} />
         <div className="flex gap-2">
-          <button type="button" className={secondaryButtonClass} onClick={onCancel} disabled={pending}>
+          <button type="button" className={quietButtonClass} onClick={onCancel} disabled={pending}>
             {cancelEditLabel}
           </button>
           <button type="submit" className={primaryButtonClass} disabled={empty || pending}>

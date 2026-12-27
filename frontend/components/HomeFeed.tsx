@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { Post } from "@/lib/api/client";
 import { homeHeading } from "@/lib/copy";
 import type { FeedResult } from "@/lib/loadFeed";
+import { cardClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { FeedList } from "./FeedList";
@@ -27,7 +28,7 @@ export function HomeFeed({ initial }: { initial: FeedResult }) {
         />
       ) : checking ? (
         // Holds the composer's place so the posts below do not jump.
-        <div aria-hidden="true" className="h-[11.125rem] rounded-lg border border-border bg-surface" />
+        <div aria-hidden="true" className={`${cardClass} h-48`} />
       ) : null}
       <FeedList initial={initial} created={created} />
     </main>

@@ -31,24 +31,23 @@ import {
   unfriendKeepLabel,
   unfriendLabel,
 } from "@/lib/copy";
+import {
+  dangerButtonClass,
+  dangerConfirmButtonClass,
+  nameLinkClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/lib/styles";
 
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
+import { Note } from "./Note";
 
 type Tab = "friends" | "incoming" | "outgoing";
 
-const primaryClass =
-  "rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-on-accent hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
-
-const secondaryClass =
-  "rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
-
-const dangerClass =
-  "rounded-md border border-danger px-3 py-1.5 text-sm font-medium text-danger hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-60";
-
 const tabClass = (active: boolean) =>
-  `rounded-md px-3 py-1.5 text-sm font-medium focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+  `rounded-md px-3 py-1.5 text-sm font-medium ${
     active
       ? "bg-surface text-foreground"
       : "text-muted hover:text-foreground"
@@ -183,9 +182,7 @@ export function FriendsPage() {
         </button>
       </div>
       {error ? (
-        <p role="alert" className="mt-4 text-sm text-danger">
-          {error}
-        </p>
+        <Note kind="error" className="mt-4">{error}</Note>
       ) : null}
       {tab === "friends" ? (
         <section role="tabpanel" className="mt-6">
@@ -196,10 +193,7 @@ export function FriendsPage() {
               {friends.map((item) => (
                 <li key={item.id} className="flex items-center gap-3 py-3">
                   <Avatar displayName={item.displayName} src={item.avatarUrl} size="md" />
-                  <Link
-                    href={`/u/${item.username}`}
-                    className="text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
+                  <Link href={`/u/${item.username}`} className={nameLinkClass}>
                     {item.displayName}
                   </Link>
                   <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
@@ -208,7 +202,7 @@ export function FriendsPage() {
                         <span className="text-sm text-muted">{unfriendConfirm}</span>
                         <button
                           type="button"
-                          className={dangerClass}
+                          className={dangerConfirmButtonClass}
                           disabled={pending}
                           onClick={() => {
                             void run(async () => {
@@ -222,7 +216,7 @@ export function FriendsPage() {
                         </button>
                         <button
                           type="button"
-                          className={secondaryClass}
+                          className={secondaryButtonClass}
                           disabled={pending}
                           onClick={() => {
                             setConfirmUnfriendId(null);
@@ -234,7 +228,7 @@ export function FriendsPage() {
                     ) : (
                       <button
                         type="button"
-                        className={secondaryClass}
+                        className={secondaryButtonClass}
                         disabled={pending}
                         onClick={() => {
                           setConfirmUnfriendId(item.id);
@@ -251,7 +245,7 @@ export function FriendsPage() {
           {friendsCursor ? (
             <button
               type="button"
-              className={`${secondaryClass} mt-4`}
+              className={`${secondaryButtonClass} mt-4`}
               disabled={pending}
               onClick={() => {
                 void run(() => loadFriends(friendsCursor));
@@ -275,16 +269,13 @@ export function FriendsPage() {
                     src={req.from.avatarUrl}
                     size="md"
                   />
-                  <Link
-                    href={`/u/${req.from.username}`}
-                    className="text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
+                  <Link href={`/u/${req.from.username}`} className={nameLinkClass}>
                     {req.from.displayName}
                   </Link>
                   <div className="ml-auto flex gap-2">
                     <button
                       type="button"
-                      className={primaryClass}
+                      className={primaryButtonClass}
                       disabled={pending}
                       onClick={() => {
                         void run(async () => {
@@ -299,7 +290,7 @@ export function FriendsPage() {
                     </button>
                     <button
                       type="button"
-                      className={dangerClass}
+                      className={dangerButtonClass}
                       disabled={pending}
                       onClick={() => {
                         void run(async () => {
@@ -318,7 +309,7 @@ export function FriendsPage() {
           {incomingCursor ? (
             <button
               type="button"
-              className={`${secondaryClass} mt-4`}
+              className={`${secondaryButtonClass} mt-4`}
               disabled={pending}
               onClick={() => {
                 void run(() => loadIncoming(incomingCursor));
@@ -342,15 +333,12 @@ export function FriendsPage() {
                     src={req.to.avatarUrl}
                     size="md"
                   />
-                  <Link
-                    href={`/u/${req.to.username}`}
-                    className="text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-                  >
+                  <Link href={`/u/${req.to.username}`} className={nameLinkClass}>
                     {req.to.displayName}
                   </Link>
                   <button
                     type="button"
-                    className={`${secondaryClass} ml-auto`}
+                    className={`${secondaryButtonClass} ml-auto`}
                     disabled={pending}
                     onClick={() => {
                       void run(async () => {
@@ -368,7 +356,7 @@ export function FriendsPage() {
           {outgoingCursor ? (
             <button
               type="button"
-              className={`${secondaryClass} mt-4`}
+              className={`${secondaryButtonClass} mt-4`}
               disabled={pending}
               onClick={() => {
                 void run(() => loadOutgoing(outgoingCursor));

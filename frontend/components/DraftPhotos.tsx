@@ -9,6 +9,7 @@ import {
   retryPhotoAriaLabel,
   retryPhotoLabel,
 } from "@/lib/copy";
+import { errorTextClass } from "@/lib/styles";
 import type { DraftPhoto } from "@/lib/usePhotoDrafts";
 
 type DraftPhotosProps = {
@@ -19,7 +20,7 @@ type DraftPhotosProps = {
 };
 
 const tileButtonClass =
-  "rounded bg-background/90 px-1.5 py-0.5 text-xs font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus disabled:opacity-60";
+  "rounded bg-background/90 px-1.5 py-0.5 text-xs font-medium text-foreground hover:bg-background disabled:opacity-60";
 
 /** Thumbnails of the photos in a draft post, with upload status. */
 export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: DraftPhotosProps) {
@@ -98,7 +99,7 @@ export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: Dra
         })}
       </ul>
       {failures.length > 0 ? (
-        <div role="alert" className="mt-2 space-y-1 text-sm text-danger">
+        <div role="alert" className={`${errorTextClass} mt-2 space-y-1`}>
           {failures.map((msg) => (
             <p key={msg}>{msg}</p>
           ))}

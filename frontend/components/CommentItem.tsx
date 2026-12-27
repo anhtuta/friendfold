@@ -18,7 +18,12 @@ import {
   saveEditLabel,
   savingLabel,
 } from "@/lib/copy";
-import { dangerButtonClass, secondaryButtonClass } from "@/lib/postStyles";
+import {
+  dangerConfirmButtonClass,
+  errorTextClass,
+  nameLinkClass,
+  secondaryButtonClass,
+} from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
@@ -89,7 +94,7 @@ export function CommentItem({
       tabIndex={-1}
       aria-label={author ? undefined : commentDeletedLabel}
       aria-labelledby={author ? `${commentElementId(comment.id)}-author` : undefined}
-      className="flex items-start gap-3 rounded-md focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+      className="flex items-start gap-3 rounded-md"
     >
       {author ? (
         <>
@@ -99,7 +104,7 @@ export function CommentItem({
               <Link
                 id={`${commentElementId(comment.id)}-author`}
                 href={`/u/${author.username}`}
-                className="text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className={nameLinkClass}
               >
                 {author.displayName}
               </Link>
@@ -136,7 +141,7 @@ export function CommentItem({
                 type="button"
                 aria-label={replyToLabel(author.displayName)}
                 onClick={onReply}
-                className="-ml-2 mt-1 rounded-md px-2 py-1 text-xs font-medium text-subtle hover:bg-background hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                className="-ml-2 mt-1 rounded-md px-2 py-1 text-xs font-medium text-subtle hover:bg-background hover:text-foreground"
               >
                 {replyLabel}
               </button>
@@ -145,14 +150,14 @@ export function CommentItem({
               <div role="alertdialog" aria-label={deleteCommentConfirm} className="mt-2">
                 <p className="text-sm text-muted">{deleteCommentConfirm}</p>
                 {error ? (
-                  <p role="alert" className="mt-1 text-sm text-danger">
+                  <p role="alert" className={`${errorTextClass} mt-1`}>
                     {error}
                   </p>
                 ) : null}
                 <div className="mt-2 flex gap-2">
                   <button
                     type="button"
-                    className={dangerButtonClass}
+                    className={dangerConfirmButtonClass}
                     disabled={pending}
                     onClick={() => {
                       void remove();

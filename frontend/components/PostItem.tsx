@@ -4,7 +4,7 @@ import { useState } from "react";
 
 import { deletePost, type Post } from "@/lib/api/client";
 import { deletePostConfirm, deletePostLabel, genericAuthError, keepPostLabel } from "@/lib/copy";
-import { dangerButtonClass, secondaryButtonClass } from "@/lib/postStyles";
+import { dangerConfirmButtonClass, errorTextClass, secondaryButtonClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { PostCard } from "./PostCard";
@@ -78,14 +78,14 @@ export function PostItem({ post: initial, commentCount, onChanged, onDeleted }: 
       <div role="alertdialog" aria-label={deletePostConfirm} className="mt-3">
         <p className="text-foreground">{deletePostConfirm}</p>
         {error ? (
-          <p role="alert" className="mt-2 text-sm text-danger">
+          <p role="alert" className={`${errorTextClass} mt-2`}>
             {error}
           </p>
         ) : null}
         <div className="mt-3 flex gap-2">
           <button
             type="button"
-            className={dangerButtonClass}
+            className={dangerConfirmButtonClass}
             disabled={pending}
             onClick={() => {
               void remove();

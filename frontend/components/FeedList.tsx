@@ -15,7 +15,7 @@ import {
   retryLabel,
 } from "@/lib/copy";
 import type { FeedResult } from "@/lib/loadFeed";
-import { secondaryButtonClass } from "@/lib/postStyles";
+import { errorTextClass, linkClass, secondaryButtonClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { PostItem } from "./PostItem";
@@ -176,16 +176,13 @@ export function FeedList({ initial, created }: FeedListProps) {
       {finished && posts.length === 0 ? (
         <p className="text-muted">
           {feedEmpty}{" "}
-          <Link
-            href="/friends"
-            className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
+          <Link href="/friends" className={linkClass}>
             {feedFindFriendsLabel}
           </Link>
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-sm text-danger">
+        <p role="alert" className={errorTextClass}>
           {error}
         </p>
       ) : null}
@@ -204,7 +201,7 @@ export function FeedList({ initial, created }: FeedListProps) {
           ref={button}
           type="button"
           aria-disabled={loading}
-          className={`${secondaryButtonClass} self-center aria-disabled:opacity-60`}
+          className={`${secondaryButtonClass} self-center`}
           onClick={() => {
             void load(cursor ?? undefined);
           }}

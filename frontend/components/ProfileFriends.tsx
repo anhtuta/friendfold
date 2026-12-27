@@ -16,12 +16,11 @@ import {
   profileFriendsSignIn,
   signInLabel,
 } from "@/lib/copy";
+import { linkClass, nameLinkClass, secondaryButtonClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { Avatar } from "./Avatar";
-
-const secondaryClass =
-  "rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
+import { Note } from "./Note";
 
 type ProfileFriendsProps = {
   username: string;
@@ -79,10 +78,7 @@ export function ProfileFriends({ username }: ProfileFriendsProps) {
       <section id="friends" className="mt-8">
         <p className="text-sm text-muted">
           {profileFriendsSignIn}{" "}
-          <Link
-            href="/login"
-            className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
+          <Link href="/login" className={linkClass}>
             {signInLabel}
           </Link>
         </p>
@@ -95,15 +91,13 @@ export function ProfileFriends({ username }: ProfileFriendsProps) {
       <h2 className="text-lg font-semibold text-foreground">
         <a
           href="#friends"
-          className="text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          className="text-foreground underline-offset-2 hover:underline"
         >
           {friendCount === null ? friendsHeading : profileFriendsHeading(friendCount)}
         </a>
       </h2>
       {error ? (
-        <p role="alert" className="mt-2 text-sm text-danger">
-          {error}
-        </p>
+        <Note kind="error" className="mt-2">{error}</Note>
       ) : null}
       {friendCount === 0 ? (
         <p className="mt-3 text-sm text-muted">{profileFriendsEmpty}</p>
@@ -112,10 +106,7 @@ export function ProfileFriends({ username }: ProfileFriendsProps) {
           {items.map((item) => (
             <li key={item.id} className="flex items-center gap-3 py-3">
               <Avatar displayName={item.displayName} src={item.avatarUrl} size="md" />
-              <Link
-                href={`/u/${item.username}`}
-                className="text-sm font-medium text-foreground underline-offset-2 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-              >
+              <Link href={`/u/${item.username}`} className={nameLinkClass}>
                 {item.displayName}
               </Link>
             </li>
@@ -125,7 +116,7 @@ export function ProfileFriends({ username }: ProfileFriendsProps) {
       {cursor ? (
         <button
           type="button"
-          className={`${secondaryClass} mt-4`}
+          className={`${secondaryButtonClass} mt-4`}
           disabled={pending}
           onClick={() => {
             setPending(true);

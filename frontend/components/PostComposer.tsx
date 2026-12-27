@@ -13,7 +13,13 @@ import {
   postSubmitLabel,
   postSubmittingLabel,
 } from "@/lib/copy";
-import { fieldClass, primaryButtonClass } from "@/lib/postStyles";
+import {
+  cardClass,
+  errorTextClass,
+  fieldClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/lib/styles";
 import { maxPostPhotos, postPhotoTypes, usePhotoDrafts } from "@/lib/usePhotoDrafts";
 
 import { DraftPhotos } from "./DraftPhotos";
@@ -22,9 +28,6 @@ import { PrivacySelect } from "./PrivacySelect";
 type PostComposerProps = {
   onCreated: (post: Post) => void;
 };
-
-const photoPickerClass =
-  "rounded-md border border-border bg-surface px-3 py-1.5 text-sm font-medium text-foreground hover:bg-background";
 
 /** Maximum post length in characters, as the API counts them (code points). */
 export const maxPostLength = 5000;
@@ -62,7 +65,7 @@ export function PostComposer({ onCreated }: PostComposerProps) {
 
   return (
     <form
-      className="rounded-lg border border-border bg-surface p-4"
+      className={cardClass}
       onSubmit={(e) => {
         e.preventDefault();
         if (!blocked) {
@@ -97,12 +100,12 @@ export function PostComposer({ onCreated }: PostComposerProps) {
         </p>
       ) : null}
       {pickError ? (
-        <p role="alert" className="mt-2 text-sm text-danger">
+        <p role="alert" className={`${errorTextClass} mt-2`}>
           {pickError}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="mt-2 text-sm text-danger">
+        <p role="alert" className={`${errorTextClass} mt-2`}>
           {error}
         </p>
       ) : null}
@@ -130,7 +133,7 @@ export function PostComposer({ onCreated }: PostComposerProps) {
           {/* The input is the real, focusable control; the label looks like a button. */}
           <label
             htmlFor={`${id}-photos`}
-            className={`${photoPickerClass} cursor-pointer peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-focus peer-disabled:cursor-not-allowed peer-disabled:opacity-60`}
+            className={`${secondaryButtonClass} peer-focus-visible:outline-3 peer-focus-visible:outline-offset-3 peer-focus-visible:outline-focus peer-disabled:cursor-not-allowed peer-disabled:border-dashed peer-disabled:border-border peer-disabled:bg-transparent peer-disabled:text-subtle`}
           >
             {addPhotosLabel}
           </label>

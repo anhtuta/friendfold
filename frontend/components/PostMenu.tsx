@@ -52,7 +52,7 @@ export function PostMenu({ label = postOptionsLabel, onEdit, onDelete }: PostMen
         onClick={() => {
           setOpen((v) => !v);
         }}
-        className="rounded-md px-2 py-1 text-subtle hover:bg-background hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        className="rounded-md px-2 py-1 text-subtle hover:bg-background hover:text-foreground"
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5 fill-current">
           <path d="M4 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm7.5 0a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0ZM19 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z" />

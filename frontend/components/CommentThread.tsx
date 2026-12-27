@@ -13,7 +13,7 @@ import {
   retryLabel,
   viewMoreRepliesLabel,
 } from "@/lib/copy";
-import { secondaryButtonClass } from "@/lib/postStyles";
+import { errorTextClass, secondaryButtonClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { CommentForm } from "./CommentForm";
@@ -99,7 +99,7 @@ export function CommentThread({
             </ul>
           ) : null}
           {error ? (
-            <p role="alert" className="text-sm text-danger">
+            <p role="alert" className={errorTextClass}>
               {error}
             </p>
           ) : null}
@@ -109,7 +109,7 @@ export function CommentThread({
               ref={more}
               type="button"
               aria-disabled={loading}
-              className={`${secondaryButtonClass} self-start aria-disabled:opacity-60`}
+              className={`${secondaryButtonClass} self-start`}
               onClick={() => {
                 void loadMore();
               }}

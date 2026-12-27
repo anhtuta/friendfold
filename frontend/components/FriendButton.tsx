@@ -31,17 +31,16 @@ import {
   unfriendKeepLabel,
   unfriendLabel,
 } from "@/lib/copy";
+import {
+  dangerButtonClass,
+  dangerConfirmButtonClass,
+  linkClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
-
-const primaryClass =
-  "rounded-md bg-accent px-4 py-2 text-sm font-medium text-on-accent hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
-
-const secondaryClass =
-  "rounded-md border border-border bg-surface px-4 py-2 text-sm font-medium text-foreground hover:bg-background focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60";
-
-const dangerClass =
-  "rounded-md border border-danger px-4 py-2 text-sm font-medium text-danger hover:bg-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger disabled:opacity-60";
+import { Note } from "./Note";
 
 type FriendButtonProps = {
   username: string;
@@ -107,10 +106,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
     return (
       <p className="mt-4 text-sm text-muted">
         {friendSignInPrompt}{" "}
-        <Link
-          href="/login"
-          className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
+        <Link href="/login" className={linkClass}>
           {signInLabel}
         </Link>
       </p>
@@ -119,23 +115,19 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
 
   if (rel === null || rel.status === "self") {
     return error ? (
-      <p role="alert" className="mt-4 text-sm text-danger">
-        {error}
-      </p>
+      <Note kind="error" className="mt-4">{error}</Note>
     ) : null;
   }
 
   return (
     <div className="mt-4 flex flex-wrap items-center gap-2">
       {error ? (
-        <p role="alert" className="w-full text-sm text-danger">
-          {error}
-        </p>
+        <Note kind="error" className="w-full">{error}</Note>
       ) : null}
       {rel.status === "none" ? (
         <button
           type="button"
-          className={primaryClass}
+          className={primaryButtonClass}
           disabled={pending}
           onClick={() => {
             void run(() => sendFriendRequest(username));
@@ -147,7 +139,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
       {rel.status === "outgoing" ? (
         <button
           type="button"
-          className={secondaryClass}
+          className={secondaryButtonClass}
           disabled={pending || rel.requestId === null}
           aria-label={cancelRequestLabel}
           onClick={() => {
@@ -165,7 +157,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
         <>
           <button
             type="button"
-            className={primaryClass}
+            className={primaryButtonClass}
             disabled={pending || rel.requestId === null}
             onClick={() => {
               const requestId = rel.requestId;
@@ -179,7 +171,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
           </button>
           <button
             type="button"
-            className={dangerClass}
+            className={dangerButtonClass}
             disabled={pending || rel.requestId === null}
             onClick={() => {
               const requestId = rel.requestId;
@@ -196,7 +188,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
       {rel.status === "friends" && !confirmUnfriend ? (
         <button
           type="button"
-          className={secondaryClass}
+          className={secondaryButtonClass}
           disabled={pending}
           onClick={() => {
             setConfirmUnfriend(true);
@@ -210,7 +202,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
           <p className="w-full text-sm text-muted">{unfriendConfirm}</p>
           <button
             type="button"
-            className={dangerClass}
+            className={dangerConfirmButtonClass}
             disabled={pending}
             onClick={() => {
               void run(() => unfriendUser(userId));
@@ -220,7 +212,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
           </button>
           <button
             type="button"
-            className={secondaryClass}
+            className={secondaryButtonClass}
             disabled={pending}
             onClick={() => {
               setConfirmUnfriend(false);
@@ -233,7 +225,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
       {!confirmUnfriend && !confirmBlock ? (
         <button
           type="button"
-          className={dangerClass}
+          className={dangerButtonClass}
           disabled={pending}
           onClick={() => {
             setConfirmBlock(true);
@@ -247,7 +239,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
           <p className="w-full text-sm text-muted">{blockConfirm}</p>
           <button
             type="button"
-            className={dangerClass}
+            className={dangerConfirmButtonClass}
             disabled={pending}
             onClick={() => {
               void run(async () => {
@@ -260,7 +252,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
           </button>
           <button
             type="button"
-            className={secondaryClass}
+            className={secondaryButtonClass}
             disabled={pending}
             onClick={() => {
               setConfirmBlock(false);

@@ -10,6 +10,7 @@ import {
   resendVerificationSent,
   unverifiedBannerMessage,
 } from "@/lib/copy";
+import { errorTextClass, linkClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 
@@ -55,7 +56,7 @@ export function UnverifiedEmailBanner() {
               void onResend();
             }}
             disabled={pending}
-            className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60"
+            className={linkClass}
           >
             {resendVerificationLabel}
           </button>
@@ -65,7 +66,7 @@ export function UnverifiedEmailBanner() {
             </p>
           ) : null}
           {error ? (
-            <p role="alert" className="text-xs text-danger">
+            <p role="alert" className={errorTextClass}>
               {error}
             </p>
           ) : null}

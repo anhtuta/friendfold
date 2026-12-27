@@ -10,6 +10,7 @@ import {
   postSubmittingLabel,
   signInToCommentLabel,
 } from "@/lib/copy";
+import { linkClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { CommentForm } from "./CommentForm";
@@ -25,10 +26,7 @@ export function CommentComposer({ postId, onCreated }: CommentComposerProps) {
   if (ready && !user) {
     return (
       <p className="text-sm">
-        <Link
-          href="/login"
-          className="text-link underline underline-offset-2 hover:text-foreground focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-        >
+        <Link href="/login" className={linkClass}>
           {signInToCommentLabel}
         </Link>
       </p>
@@ -37,7 +35,7 @@ export function CommentComposer({ postId, onCreated }: CommentComposerProps) {
   if (!profile?.username) {
     // Holds the form's place while we find out, so the comments do not jump.
     return connectionFailed || profileFailed || profile ? null : (
-      <div aria-hidden="true" className="h-[7.25rem]" />
+      <div aria-hidden="true" className="h-31" />
     );
   }
   return (

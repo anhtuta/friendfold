@@ -1,3 +1,5 @@
+import { submitButtonClass } from "@/lib/styles";
+
 import { RetryButton } from "./RetryButton";
 
 type LoadErrorProps = {
@@ -13,7 +15,7 @@ export function LoadError({ heading, message }: LoadErrorProps) {
         <h1 className="text-2xl font-semibold text-foreground">{heading}</h1>
       ) : null}
       <p className="text-muted">{message}</p>
-      <RetryButton className="rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus disabled:opacity-60" />
+      <RetryButton className={submitButtonClass} />
     </div>
   );
 }
