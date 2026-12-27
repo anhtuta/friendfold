@@ -1,6 +1,5 @@
 import { submitButtonClass } from "@/lib/styles";
 
-
 import { RetryButton } from "./RetryButton";
 
 type LoadErrorProps = {
