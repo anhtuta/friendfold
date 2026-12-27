@@ -23,6 +23,9 @@ export const submitButtonClass = `${large} ${primary}`;
 
 export const secondaryButtonClass = `${regular} border-raised bg-raised text-foreground hover:border-field`;
 
+/** A label that looks like a button. The file input inside is the real control. */
+export const fileButtonClass = `${secondaryButtonClass} has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-focus has-disabled:cursor-not-allowed has-disabled:border-dashed has-disabled:border-border has-disabled:bg-transparent has-disabled:text-subtle`;
+
 /** Backs out of something, such as Cancel. */
 export const quietButtonClass = `${regular} border-field bg-transparent text-foreground hover:border-foreground`;
 
@@ -64,6 +67,9 @@ export const selectClass =
 export const errorTextClass = "text-[15px] leading-[22px] font-semibold text-danger";
 
 export const cardClass = "rounded-3xl bg-surface p-5";
+
+/** A card with a form in it. */
+export const formCardClass = "flex flex-col gap-5 rounded-3xl bg-surface p-5 sm:p-7";
 
 /** The heading of a card or of a section on a page. */
 export const cardHeadingClass =
@@ -138,6 +144,13 @@ export const navLinkClass = `${navLink} text-foreground hover:bg-surface`;
 
 /** The link to the page the user is on. Set aria-current too. */
 export const currentNavLinkClass = `${navLink} bg-accent text-on-accent`;
+
+/** A link in the settings menu. Set aria-current on the current one too. */
+export function settingsLinkClass(current: boolean): string {
+  return `min-h-12 rounded-full px-5 py-3 text-base leading-6 font-semibold ${
+    current ? "bg-foreground text-inset" : "text-foreground hover:bg-surface"
+  }`;
+}
 
 /** The options of a post or a comment. */
 export const optionsPanelClass = "w-42 rounded-[18px] border border-field bg-inset p-1.5";

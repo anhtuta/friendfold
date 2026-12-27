@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -12,12 +11,18 @@ import {
   loadMoreLabel,
   unblockLabel,
 } from "@/lib/copy";
-import { columnWidthClass, nameLinkClass, secondaryButtonClass } from "@/lib/styles";
+import {
+  cardClass,
+  columnWidthClass,
+  loadMoreRowClass,
+  secondaryButtonClass,
+} from "@/lib/styles";
 
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
-import { Avatar } from "./Avatar";
 import { Note } from "./Note";
+import { PersonRow } from "./PersonRow";
+import { SettingsLayout } from "./SettingsLayout";
 
 export function BlocksPage() {
   const router = useRouter();
@@ -84,24 +89,17 @@ export function BlocksPage() {
   }
 
   return (
-    <main className={`${columnWidthClass} py-16`}>
-      <h1 className="text-2xl font-semibold text-foreground">{blocksHeading}</h1>
-      {error ? (
-        <Note kind="error" className="mt-4">{error}</Note>
-      ) : null}
+    <SettingsLayout current="/settings/blocks" heading={blocksHeading}>
+      {error ? <Note kind="error">{error}</Note> : null}
       {items.length === 0 ? (
-        <p className="mt-6 text-sm text-muted">{blocksEmpty}</p>
+        <p className={`${cardClass} px-6 text-muted`}>{blocksEmpty}</p>
       ) : (
-        <ul className="mt-6 divide-y divide-border">
+        <ul className={`${cardClass} divide-y divide-border px-6 py-2`}>
           {items.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 py-3">
-              <Avatar userId={item.id} displayName={item.displayName} src={item.avatarUrl} size="md" />
-              <Link href={`/u/${item.username}`} className={nameLinkClass}>
-                {item.displayName}
-              </Link>
+            <PersonRow key={item.id} person={item}>
               <button
                 type="button"
-                className={`${secondaryButtonClass} ml-auto`}
+                className={secondaryButtonClass}
                 disabled={pending}
                 onClick={() => {
                   void run(async () => {
@@ -112,22 +110,24 @@ export function BlocksPage() {
               >
                 {unblockLabel}
               </button>
-            </li>
+            </PersonRow>
           ))}
         </ul>
       )}
       {cursor ? (
-        <button
-          type="button"
-          className={`${secondaryButtonClass} mt-4`}
-          disabled={pending}
-          onClick={() => {
-            void run(() => load(cursor));
-          }}
-        >
-          {loadMoreLabel}
-        </button>
+        <div className={loadMoreRowClass(false)}>
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            disabled={pending}
+            onClick={() => {
+              void run(() => load(cursor));
+            }}
+          >
+            {loadMoreLabel}
+          </button>
+        </div>
       ) : null}
-    </main>
+    </SettingsLayout>
   );
 }

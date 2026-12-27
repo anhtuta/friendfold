@@ -18,14 +18,12 @@ import {
   removeAvatarLabel,
   removeCoverLabel,
 } from "@/lib/copy";
-import { linkClass } from "@/lib/styles";
+import { dangerButtonClass, fileButtonClass, formCardClass } from "@/lib/styles";
 
 import { Avatar } from "./Avatar";
 import { CoverPhoto } from "./CoverPhoto";
 import { Note } from "./Note";
-
-// The input inside is the real control, so its focus shows on the label.
-const fileLinkClass = `${linkClass} cursor-pointer rounded-sm text-sm has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-focus`;
+import { PhotoIcon } from "./PhotoIcon";
 
 type ProfilePhotosProps = {
   profile: MeProfile;
@@ -71,49 +69,23 @@ export function ProfilePhotos({ profile, refresh }: ProfilePhotosProps) {
   }
 
   return (
-    <section className="flex flex-col gap-4">
+    <section className={formCardClass}>
       {error ? (
         <Note kind="error">{error}</Note>
       ) : null}
       <div>
-        <p className="text-sm text-muted">{avatarLabel}</p>
-        <div className="mt-2 flex items-center gap-4">
-          <Avatar userId={profile.id} displayName={profile.displayName} src={profile.avatarUrl} size="lg" />
-          <label className={fileLinkClass}>
-            {chooseAvatarLabel}
-            <input
-              className="sr-only"
-              type="file"
-              name="avatar"
-              accept="image/jpeg,image/png,image/webp"
-              disabled={pending !== "none"}
-              onChange={(e) => {
-                void onFile("avatar", e.target.files?.[0]);
-                e.target.value = "";
-              }}
-            />
-          </label>
-          {profile.avatarUrl ? (
-            <button
-              type="button"
-              disabled={pending !== "none"}
-              onClick={() => {
-                void onRemove("avatar");
-              }}
-              className={`${linkClass} text-sm`}
-            >
-              {removeAvatarLabel}
-            </button>
-          ) : null}
+        <p className="text-[15px] leading-5 font-semibold">{coverLabel}</p>
+        <div className="mt-2">
+          <CoverPhoto
+            userId={profile.id}
+            displayName={profile.displayName}
+            src={profile.coverUrl}
+            className="h-42 rounded-[18px]"
+          />
         </div>
-      </div>
-      <div>
-        <p className="text-sm text-muted">{coverLabel}</p>
-        <div className="mt-2 overflow-hidden rounded-[14px]">
-          <CoverPhoto userId={profile.id} displayName={profile.displayName} src={profile.coverUrl} />
-        </div>
-        <div className="mt-2 flex gap-4">
-          <label className={fileLinkClass}>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <label className={fileButtonClass}>
+            <PhotoIcon />
             {chooseCoverLabel}
             <input
               className="sr-only"
@@ -134,9 +106,42 @@ export function ProfilePhotos({ profile, refresh }: ProfilePhotosProps) {
               onClick={() => {
                 void onRemove("cover");
               }}
-              className={`${linkClass} text-sm`}
+              className={dangerButtonClass}
             >
               {removeCoverLabel}
+            </button>
+          ) : null}
+        </div>
+      </div>
+      <div>
+        <p className="text-[15px] leading-5 font-semibold">{avatarLabel}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Avatar userId={profile.id} displayName={profile.displayName} src={profile.avatarUrl} size="lg" />
+          <label className={fileButtonClass}>
+            <PhotoIcon />
+            {chooseAvatarLabel}
+            <input
+              className="sr-only"
+              type="file"
+              name="avatar"
+              accept="image/jpeg,image/png,image/webp"
+              disabled={pending !== "none"}
+              onChange={(e) => {
+                void onFile("avatar", e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </label>
+          {profile.avatarUrl ? (
+            <button
+              type="button"
+              disabled={pending !== "none"}
+              onClick={() => {
+                void onRemove("avatar");
+              }}
+              className={dangerButtonClass}
+            >
+              {removeAvatarLabel}
             </button>
           ) : null}
         </div>

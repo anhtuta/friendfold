@@ -1,6 +1,6 @@
 # Feature 13: Redesign, with dark and light themes
 
-**Status:** In progress (phase 7)  
+**Status:** In progress (phase 8)  
 **Owner:** —  
 **Plan version:** 1
 
@@ -253,7 +253,7 @@ Acceptance:
 
 ### Phase 8 — Settings
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -261,7 +261,7 @@ Work:
 
 Acceptance:
 
-- [ ] Existing addresses still work, and the current page is marked in the menu.
+- [x] Existing addresses still work, and the current page is marked in the menu.
 
 ### Phase 9 — Light theme
 

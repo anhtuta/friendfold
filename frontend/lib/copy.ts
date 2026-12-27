@@ -355,8 +355,6 @@ export const blocksHeading = "Blocked people";
 
 export const blocksEmpty = "You have not blocked anyone.";
 
-export const blocksSettingsLink = "Blocked people";
-
 export const likeLabel = "Like";
 
 export const signInToLikeLabel = "Sign in to like";
