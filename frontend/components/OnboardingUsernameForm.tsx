@@ -14,6 +14,7 @@ import {
 } from "@/lib/copy";
 import { fieldClass, labelClass, submitButtonClass } from "@/lib/styles";
 
+import { AccountLayout } from "./AccountLayout";
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
 import { Note } from "./Note";
@@ -61,30 +62,29 @@ export function OnboardingUsernameForm() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-        {onboardingUsernameHeading}
-      </h1>
-      <p className="text-muted">{onboardingUsernameBody}</p>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+    <AccountLayout heading={onboardingUsernameHeading}>
+      <p className="text-lg leading-7 text-muted">{onboardingUsernameBody}</p>
+      <form onSubmit={onSubmit} className="flex flex-col gap-5" noValidate>
         {error ? (
           <Note kind="error">{error}</Note>
         ) : null}
-        <label className={labelClass}>
-          {usernameLabel}
-          <input
-            className={`${fieldClass} mt-2`}
-            name="username"
-            autoComplete="username"
-            required
-            minLength={3}
-            maxLength={20}
-            pattern="[A-Za-z0-9_]+"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-          />
-        </label>
-        <p className="text-sm text-subtle">{usernameHint}</p>
+        <div>
+          <label className={labelClass}>
+            {usernameLabel}
+            <input
+              className={`${fieldClass} mt-2`}
+              name="username"
+              autoComplete="username"
+              required
+              minLength={3}
+              maxLength={20}
+              pattern="[A-Za-z0-9_]+"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+            />
+          </label>
+          <p className="mt-2 text-sm text-subtle">{usernameHint}</p>
+        </div>
         <button
           type="submit"
           disabled={pending}
@@ -93,6 +93,6 @@ export function OnboardingUsernameForm() {
           {onboardingUsernameSubmit}
         </button>
       </form>
-    </main>
+    </AccountLayout>
   );
 }

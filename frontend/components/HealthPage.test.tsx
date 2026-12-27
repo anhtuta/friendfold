@@ -24,9 +24,7 @@ describe("HealthPage", () => {
       screen.getByRole("heading", { level: 1, name: healthHeading }),
     ).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(label);
-    expect(screen.getByRole("status")).toHaveClass("text-muted");
-    expect(screen.getByRole("link", { name: homeNavLabel })).toHaveClass(
-      "text-link",
-    );
+    expect(screen.getByRole("status")).toHaveClass(kind === "ok" ? "text-success" : "text-danger");
+    expect(screen.getByRole("link", { name: homeNavLabel })).toHaveAttribute("href", "/");
   });
 });

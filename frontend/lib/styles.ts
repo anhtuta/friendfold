@@ -79,3 +79,26 @@ export const menuPanelClass = "rounded-[20px] border border-field bg-surface p-2
 
 export const menuItemClass =
   "block w-full cursor-pointer rounded-xl px-3 py-2.5 text-left text-[15px] leading-6 font-semibold text-foreground hover:bg-raised aria-disabled:cursor-not-allowed aria-disabled:text-subtle";
+
+/** The text of a page that only says one thing, such as "not found". */
+export const statusTextClass = "max-w-130 text-[19px] leading-[30px] text-muted";
+
+/** Small print next to a form, such as "Need an account?". */
+export const promptClass = "text-base leading-[26px] text-muted";
+
+/**
+ * The yellow ground of Welcome, the account illustration and the email
+ * reminder. globals.css makes focus rings dark on it.
+ */
+export const accentGroundClass = "bg-accent text-on-accent";
+
+const onAccentPrimary = "border-on-accent bg-on-accent text-white hover:opacity-90";
+
+/** The main link on the yellow ground. */
+export const onAccentPrimaryLinkClass = `${button} ${onAccentPrimary} min-h-13 px-7 py-2.5 text-[17px] leading-6`;
+
+/** The second link on the yellow ground. */
+export const onAccentOutlineLinkClass = `${button} min-h-13 border-on-accent px-7 py-2.5 text-[17px] leading-6 text-on-accent hover:bg-on-accent hover:text-white`;
+
+/** A small button on the yellow ground. */
+export const onAccentButtonClass = `${button} ${onAccentPrimary} min-h-11 px-4.5 py-2 text-[15px] leading-6 disabled:cursor-not-allowed disabled:border-dashed disabled:bg-transparent disabled:text-on-accent`;

@@ -1,10 +1,10 @@
 import { cookies, headers } from "next/headers";
 
 import { PostPermalinkPage } from "@/components/PostPermalinkPage";
+import { StatusPage } from "@/components/StatusPage";
 import { postRateLimitedBody, postRateLimitedHeading, productName } from "@/lib/copy";
 import { loadComments } from "@/lib/loadComments";
 import { loadPost } from "@/lib/loadPost";
-import { columnWidthClass } from "@/lib/styles";
 
 type PageProps = {
   params: Promise<{ id: string }>;
@@ -23,10 +23,11 @@ export default async function Page({ params }: PageProps) {
   const [result, comments] = await Promise.all([loadPost(id, visitor), loadComments(id, visitor)]);
   if (result.kind === "rateLimited") {
     return (
-      <main className={`${columnWidthClass} py-16`}>
-        <h1 className="text-2xl font-semibold text-foreground">{postRateLimitedHeading}</h1>
-        <p className="mt-2 text-muted">{postRateLimitedBody}</p>
-      </main>
+      <StatusPage
+        kind="limited"
+        heading={postRateLimitedHeading}
+        message={postRateLimitedBody}
+      />
     );
   }
   return <PostPermalinkPage post={result.kind === "ok" ? result.post : null} comments={comments} />;

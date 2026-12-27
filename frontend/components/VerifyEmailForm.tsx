@@ -12,8 +12,11 @@ import {
   verifyEmailSuccess,
   verifyEmailWorking,
 } from "@/lib/copy";
+import { statusTextClass } from "@/lib/styles";
 
+import { AccountLayout } from "./AccountLayout";
 import { useAuth } from "./AuthProvider";
+import { Note } from "./Note";
 
 type Status = "working" | "ok" | "invalid";
 
@@ -89,18 +92,14 @@ export function VerifyEmailForm() {
   }, [token, refresh, router]);
 
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 px-6 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight text-foreground">
-        {verifyEmailHeading}
-      </h1>
-      <p
-        role={status === "invalid" ? "alert" : "status"}
-        className={
-          status === "invalid" ? "text-sm text-danger" : "text-sm text-muted"
-        }
-      >
-        {message}
-      </p>
-    </main>
+    <AccountLayout heading={verifyEmailHeading}>
+      {status === "invalid" ? (
+        <Note kind="error">{message}</Note>
+      ) : (
+        <p role="status" className={statusTextClass}>
+          {message}
+        </p>
+      )}
+    </AccountLayout>
   );
 }

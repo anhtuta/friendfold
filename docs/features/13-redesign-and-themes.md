@@ -1,6 +1,6 @@
 # Feature 13: Redesign, with dark and light themes
 
-**Status:** In progress (phase 4)  
+**Status:** In progress (phase 5)  
 **Owner:** —  
 **Plan version:** 1
 
@@ -213,7 +213,7 @@ Acceptance:
 
 ### Phase 5 — Welcome, account, error and status pages
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -221,8 +221,8 @@ Work:
 
 Acceptance:
 
-- [ ] Every form keeps its labels, errors and autofill.
-- [ ] Screen readers skip the illustrations.
+- [x] Every form keeps its labels, errors and autofill.
+- [x] Screen readers skip the illustrations.
 
 ### Phase 6 — Posts and comments
 

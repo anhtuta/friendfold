@@ -10,7 +10,7 @@ import {
   resendVerificationSent,
   unverifiedBannerMessage,
 } from "@/lib/copy";
-import { errorTextClass, linkClass, pageWidthClass } from "@/lib/styles";
+import { accentGroundClass, onAccentButtonClass, pageWidthClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 
@@ -46,30 +46,47 @@ export function UnverifiedEmailBanner() {
   }
 
   return (
-    <div className="border-b border-border bg-surface">
-      <div className={`${pageWidthClass} flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between`}>
-        <p className="text-muted">{unverifiedBannerMessage}</p>
-        <div className="flex flex-col items-start gap-1 sm:items-end">
+    <div className={accentGroundClass}>
+      <div
+        className={`${pageWidthClass} flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3`}
+      >
+        <p className="flex items-center gap-2.5 leading-6 font-semibold">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.75"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            className="h-5.5 w-5.5 flex-none"
+          >
+            <rect x="2.5" y="4" width="15" height="12" rx="2.2" />
+            <path d="m3.2 5.6 6.8 5.2 6.8-5.2" />
+          </svg>
+          {unverifiedBannerMessage}
+        </p>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {message ? (
+            <p role="status" className="text-sm font-medium">
+              {message}
+            </p>
+          ) : null}
+          {error ? (
+            <p role="alert" className="text-sm font-semibold">
+              {error}
+            </p>
+          ) : null}
           <button
             type="button"
             onClick={() => {
               void onResend();
             }}
             disabled={pending}
-            className={linkClass}
+            className={onAccentButtonClass}
           >
             {resendVerificationLabel}
           </button>
-          {message ? (
-            <p role="status" className="text-xs text-subtle">
-              {message}
-            </p>
-          ) : null}
-          {error ? (
-            <p role="alert" className={errorTextClass}>
-              {error}
-            </p>
-          ) : null}
         </div>
       </div>
     </div>

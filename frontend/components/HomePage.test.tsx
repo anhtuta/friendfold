@@ -7,7 +7,6 @@ import {
   feedEmpty,
   feedLoadError,
   postSubmitLabel,
-  productName,
   signInLabel,
   signUpLabel,
   tagline,
@@ -63,8 +62,7 @@ afterEach(() => {
 describe("HomePage signed out", () => {
   it("shows the welcome page and no feed", () => {
     render(home(signedOutAuth, { kind: "signedOut" }));
-    expect(screen.getByRole("heading", { level: 1, name: productName })).toBeInTheDocument();
-    expect(screen.getByText(tagline)).toHaveClass("text-muted");
+    expect(screen.getByRole("heading", { level: 1, name: tagline })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: signInLabel })).toHaveAttribute("href", "/login");
     expect(screen.getByRole("link", { name: signUpLabel })).toHaveAttribute("href", "/signup");
     expect(screen.queryByLabelText(composerLabel)).not.toBeInTheDocument();

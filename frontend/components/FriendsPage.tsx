@@ -131,7 +131,7 @@ export function FriendsPage() {
 
   if (!ready || !user) {
     return (
-      <main className={`${columnWidthClass} py-16`}>
+      <main className={`${columnWidthClass} flex grow flex-col justify-center py-16`}>
         <AuthPending />
       </main>
     );

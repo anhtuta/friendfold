@@ -11,6 +11,7 @@ import { CoverPhoto } from "./CoverPhoto";
 import { FriendButton } from "./FriendButton";
 import { ProfileFriends } from "./ProfileFriends";
 import { ProfilePosts } from "./ProfilePosts";
+import { StatusPage } from "./StatusPage";
 
 type ProfilePageProps = {
   profile: PublicProfile | null;
@@ -19,12 +20,11 @@ type ProfilePageProps = {
 export function ProfilePage({ profile }: ProfilePageProps) {
   if (profile === null) {
     return (
-      <main className={`${columnWidthClass} py-16`}>
-        <h1 className="text-2xl font-semibold text-foreground">
-          {profileNotFoundHeading}
-        </h1>
-        <p className="mt-2 text-muted">{profileNotFoundBody}</p>
-      </main>
+      <StatusPage
+        kind="missing"
+        heading={profileNotFoundHeading}
+        message={profileNotFoundBody}
+      />
     );
   }
 
