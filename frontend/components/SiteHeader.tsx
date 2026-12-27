@@ -61,10 +61,10 @@ export function SiteHeader() {
           {productName}
         </Link>
         {connectionFailed ? (
-          <nav aria-label={accountMenuLabel} className="flex items-center gap-4">
+          <div className="flex items-center gap-4">
             <span className="text-[15px] text-muted">{headerNotConnected}</span>
             <RetryButton className={quietButtonClass} />
-          </nav>
+          </div>
         ) : !ready ? (
           <span className="text-[15px] text-muted">{authLoadingLabel}</span>
         ) : !user ? (
@@ -77,7 +77,7 @@ export function SiteHeader() {
             </Link>
           </nav>
         ) : needsUsername ? (
-          <nav aria-label={accountMenuLabel} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="text-[15px] wrap-anywhere text-muted">
               {signedInPrefix} {user.displayName}
             </span>
@@ -91,7 +91,7 @@ export function SiteHeader() {
             >
               {signOutLabel}
             </button>
-          </nav>
+          </div>
         ) : (
           <>
             <MainNav username={profile?.username ?? null} />

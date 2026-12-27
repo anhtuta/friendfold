@@ -66,6 +66,7 @@ describe("SiteHeader", () => {
     const refresh = vi.fn(async () => {});
     renderHeader({ ...signedOutAuth, ready: false, connectionFailed: true, refresh });
     expect(screen.getByText(headerNotConnected)).toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: retryLabel }));
     expect(refresh).toHaveBeenCalledTimes(1);
   });
@@ -103,7 +104,7 @@ describe("SiteHeader", () => {
     const logout = vi.fn(async () => {});
     const profile = minhAuth.profile && { ...minhAuth.profile, username: null };
     renderHeader({ ...minhAuth, profile, logout });
-    expect(screen.queryByRole("navigation", { name: mainNavLabel })).not.toBeInTheDocument();
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.getByText(/Minh/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: signOutLabel }));
     expect(logout).toHaveBeenCalledTimes(1);
