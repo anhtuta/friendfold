@@ -8,6 +8,7 @@ import {
   type FriendListItem,
 } from "@/lib/api/client";
 import {
+  friendSignInPrompt,
   friendsHeading,
   genericAuthError,
   loadMoreLabel,
@@ -16,11 +17,18 @@ import {
   profileFriendsSignIn,
   signInLabel,
 } from "@/lib/copy";
-import { linkClass, nameLinkClass, secondaryButtonClass } from "@/lib/styles";
+import {
+  cardClass,
+  cardHeadingClass,
+  headingLinkClass,
+  linkClass,
+  loadMoreRowClass,
+  secondaryButtonClass,
+} from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
-import { Avatar } from "./Avatar";
-import { Note } from "./Note";
+import { ErrorLine } from "./ErrorLine";
+import { PersonRow } from "./PersonRow";
 
 type ProfileFriendsProps = {
   username: string;
@@ -75,63 +83,61 @@ export function ProfileFriends({ username }: ProfileFriendsProps) {
 
   if (!user) {
     return (
-      <section id="friends" className="mt-8">
-        <p className="text-sm text-muted">
-          {profileFriendsSignIn}{" "}
-          <Link href="/login" className={linkClass}>
-            {signInLabel}
-          </Link>
-        </p>
+      <section id="friends" className={`${cardClass} divide-y divide-border text-muted`}>
+        {[friendSignInPrompt, profileFriendsSignIn].map((prompt) => (
+          <p key={prompt} className="py-3 first:pt-0 last:pb-0">
+            {prompt}{" "}
+            <Link href="/login" className={linkClass}>
+              {signInLabel}
+            </Link>
+          </p>
+        ))}
       </section>
     );
   }
 
   return (
-    <section id="friends" className="mt-8">
-      <h2 className="text-lg font-semibold text-foreground">
-        <a
-          href="#friends"
-          className="text-foreground underline-offset-2 hover:underline"
-        >
+    <section id="friends" className={cardClass}>
+      <h2 className={cardHeadingClass}>
+        <a href="#friends" className={headingLinkClass}>
           {friendCount === null ? friendsHeading : profileFriendsHeading(friendCount)}
         </a>
       </h2>
-      {error ? (
-        <Note kind="error" className="mt-2">{error}</Note>
-      ) : null}
       {friendCount === 0 ? (
-        <p className="mt-3 text-sm text-muted">{profileFriendsEmpty}</p>
-      ) : (
-        <ul className="mt-3 divide-y divide-border">
+        <p className="mt-2 text-muted">{profileFriendsEmpty}</p>
+      ) : items.length > 0 ? (
+        <ul className="mt-2 -mb-3 divide-y divide-border">
           {items.map((item) => (
-            <li key={item.id} className="flex items-center gap-3 py-3">
-              <Avatar userId={item.id} displayName={item.displayName} src={item.avatarUrl} size="md" />
-              <Link href={`/u/${item.username}`} className={nameLinkClass}>
-                {item.displayName}
-              </Link>
-            </li>
+            <PersonRow key={item.id} person={item} />
           ))}
         </ul>
-      )}
+      ) : null}
+      {error ? (
+        <div className="mt-5">
+          <ErrorLine message={error} />
+        </div>
+      ) : null}
       {cursor ? (
-        <button
-          type="button"
-          className={`${secondaryButtonClass} mt-4`}
-          disabled={pending}
-          onClick={() => {
-            setPending(true);
-            setError(null);
-            void load(cursor)
-              .catch((err: unknown) => {
-                setError(err instanceof Error ? err.message : genericAuthError);
-              })
-              .finally(() => {
-                setPending(false);
-              });
-          }}
-        >
-          {loadMoreLabel}
-        </button>
+        <div className={`${loadMoreRowClass(false)} mt-5`}>
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            disabled={pending}
+            onClick={() => {
+              setPending(true);
+              setError(null);
+              void load(cursor)
+                .catch((err: unknown) => {
+                  setError(err instanceof Error ? err.message : genericAuthError);
+                })
+                .finally(() => {
+                  setPending(false);
+                });
+            }}
+          >
+            {loadMoreLabel}
+          </button>
+        </div>
       ) : null}
     </section>
   );

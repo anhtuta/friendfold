@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
@@ -22,11 +21,9 @@ import {
   blockLabel,
   cancelRequestLabel,
   declineFriendLabel,
-  friendSignInPrompt,
   friendsStatusLabel,
   genericAuthError,
   requestedLabel,
-  signInLabel,
   unfriendConfirm,
   unfriendKeepLabel,
   unfriendLabel,
@@ -34,7 +31,6 @@ import {
 import {
   dangerButtonClass,
   dangerConfirmButtonClass,
-  linkClass,
   primaryButtonClass,
   secondaryButtonClass,
 } from "@/lib/styles";
@@ -98,33 +94,23 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
     }
   }
 
-  if (!ready) {
+  // Signed out, ProfileFriends asks to sign in.
+  if (!ready || !user) {
     return null;
-  }
-
-  if (!user) {
-    return (
-      <p className="mt-4 text-sm text-muted">
-        {friendSignInPrompt}{" "}
-        <Link href="/login" className={linkClass}>
-          {signInLabel}
-        </Link>
-      </p>
-    );
   }
 
   if (rel === null || rel.status === "self") {
     return error ? (
-      <Note kind="error" className="mt-4">{error}</Note>
+      <Note kind="error">{error}</Note>
     ) : null;
   }
 
   return (
-    <div className="mt-4 flex flex-wrap items-center gap-2">
+    <div className="flex max-w-md flex-wrap items-center gap-2">
       {error ? (
         <Note kind="error" className="w-full">{error}</Note>
       ) : null}
-      {rel.status === "none" ? (
+      {rel.status === "none" && !confirmBlock ? (
         <button
           type="button"
           className={primaryButtonClass}
@@ -136,7 +122,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
           {addFriendLabel}
         </button>
       ) : null}
-      {rel.status === "outgoing" ? (
+      {rel.status === "outgoing" && !confirmBlock ? (
         <button
           type="button"
           className={secondaryButtonClass}
@@ -153,7 +139,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
           {requestedLabel}
         </button>
       ) : null}
-      {rel.status === "incoming" ? (
+      {rel.status === "incoming" && !confirmBlock ? (
         <>
           <button
             type="button"
@@ -185,7 +171,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
           </button>
         </>
       ) : null}
-      {rel.status === "friends" && !confirmUnfriend ? (
+      {rel.status === "friends" && !confirmUnfriend && !confirmBlock ? (
         <button
           type="button"
           className={secondaryButtonClass}
@@ -199,7 +185,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
       ) : null}
       {rel.status === "friends" && confirmUnfriend ? (
         <>
-          <p className="w-full text-sm text-muted">{unfriendConfirm}</p>
+          <p className="w-full">{unfriendConfirm}</p>
           <button
             type="button"
             className={dangerConfirmButtonClass}
@@ -236,7 +222,7 @@ export function FriendButton({ username, userId }: FriendButtonProps) {
       ) : null}
       {confirmBlock ? (
         <>
-          <p className="w-full text-sm text-muted">{blockConfirm}</p>
+          <p className="w-full">{blockConfirm}</p>
           <button
             type="button"
             className={dangerConfirmButtonClass}

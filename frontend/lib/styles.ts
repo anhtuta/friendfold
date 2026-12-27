@@ -100,6 +100,28 @@ export const photoButtonClass =
 export const photoRetryButtonClass =
   "h-8 cursor-pointer rounded-full bg-accent px-2.5 text-sm font-semibold text-on-accent hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60";
 
+/** A heading that is also a link. */
+export const headingLinkClass = "text-foreground underline-offset-3 hover:underline";
+
+/** The name of the page or person. Add the size. */
+export const pageHeadingClass = "font-extrabold tracking-[-0.02em] text-balance wrap-anywhere";
+
+const tab =
+  "min-h-11 flex-auto cursor-pointer rounded-full px-4.5 py-2 text-[15px] leading-6 font-semibold";
+
+export const tabListClass = "flex flex-wrap gap-1 rounded-[28px] bg-surface p-1.5";
+
+export function tabClass(selected: boolean): string {
+  return `${tab} ${selected ? "bg-accent text-on-accent" : "text-foreground hover:bg-raised"}`;
+}
+
+const twoColumns = "grid items-start gap-6";
+
+/** Under pageWidthClass: a wide column and a side column, when both fit. */
+export const sideRightClass = `${twoColumns} min-[940px]:grid-cols-[minmax(0,1fr)_304px]`;
+
+export const sideLeftClass = `${twoColumns} min-[940px]:grid-cols-[304px_minmax(0,1fr)]`;
+
 /** The page and the header: up to 1072px of content, with side margins. */
 export const pageWidthClass = "mx-auto w-full max-w-[1120px] px-6";
 

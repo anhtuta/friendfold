@@ -15,9 +15,16 @@ import {
   retryLabel,
 } from "@/lib/copy";
 import type { FeedResult } from "@/lib/loadFeed";
-import { errorTextClass, linkClass, secondaryButtonClass } from "@/lib/styles";
+import {
+  cardClass,
+  loadMoreRowClass,
+  primaryButtonClass,
+  secondaryButtonClass,
+} from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
+import { ErrorLine } from "./ErrorLine";
+import { PaperDolls } from "./PaperDolls";
 import { PostItem } from "./PostItem";
 
 /** Start loading this far before the end, so scrolling rarely has to wait. */
@@ -158,9 +165,9 @@ export function FeedList({ initial, created }: FeedListProps) {
   const loading = status === "loading" || status === "retrying";
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {posts.length > 0 ? (
-        <ul className="flex flex-col gap-4">
+        <ul className="flex flex-col gap-5">
           {posts.map((post) => (
             <li key={post.id}>
               <PostItem
@@ -174,20 +181,18 @@ export function FeedList({ initial, created }: FeedListProps) {
         </ul>
       ) : null}
       {finished && posts.length === 0 ? (
-        <p className="text-muted">
-          {feedEmpty}{" "}
-          <Link href="/friends" className={linkClass}>
+        <div className={`${cardClass} flex flex-col items-center gap-5 py-10 text-center`}>
+          <div className="w-75 max-w-full">
+            <PaperDolls dolls={["blue", "missing", "missing"]} />
+          </div>
+          <p className="text-lg leading-7">{feedEmpty}</p>
+          <Link href="/friends" className={primaryButtonClass}>
             {feedFindFriendsLabel}
           </Link>
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className={errorTextClass}>
-          {error}
-        </p>
+        </div>
       ) : null}
       {/* Always present, so screen readers announce what appears in it. */}
-      <div role="status" className="text-center text-sm text-subtle">
+      <div role="status" className="text-center font-semibold text-subtle empty:-mb-5">
         {loading ? <p>{feedLoadingLabel}</p> : null}
         {finished && posts.length > 0 ? (
           <p ref={end} tabIndex={-1} className="focus:outline-none">
@@ -196,18 +201,21 @@ export function FeedList({ initial, created }: FeedListProps) {
         ) : null}
       </div>
       {cursor || retry ? (
-        // aria-disabled, because a disabled button would lose keyboard focus.
-        <button
-          ref={button}
-          type="button"
-          aria-disabled={loading}
-          className={`${secondaryButtonClass} self-center`}
-          onClick={() => {
-            void load(cursor ?? undefined);
-          }}
-        >
-          {retry ? retryLabel : loadMoreLabel}
-        </button>
+        <div className={retry ? `${cardClass} ${loadMoreRowClass(true)}` : loadMoreRowClass(false)}>
+          {error ? <ErrorLine message={error} /> : null}
+          {/* aria-disabled, because a disabled button would lose keyboard focus. */}
+          <button
+            ref={button}
+            type="button"
+            aria-disabled={loading}
+            className={retry ? `${primaryButtonClass} ml-auto` : secondaryButtonClass}
+            onClick={() => {
+              void load(cursor ?? undefined);
+            }}
+          >
+            {retry ? retryLabel : loadMoreLabel}
+          </button>
+        </div>
       ) : null}
     </div>
   );

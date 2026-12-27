@@ -4,7 +4,7 @@ import {
   profileNotFoundBody,
   profileNotFoundHeading,
 } from "@/lib/copy";
-import { columnWidthClass } from "@/lib/styles";
+import { pageHeadingClass, pageWidthClass, sideLeftClass } from "@/lib/styles";
 
 import { Avatar } from "./Avatar";
 import { CoverPhoto } from "./CoverPhoto";
@@ -29,24 +29,33 @@ export function ProfilePage({ profile }: ProfilePageProps) {
   }
 
   return (
-    <main className="w-full">
-      <CoverPhoto userId={profile.id} displayName={profile.displayName} src={profile.coverUrl} />
-      <div className={`relative ${columnWidthClass} pb-16`}>
-        <div className="-mt-18">
+    <main className={`${pageWidthClass} pt-8 pb-16`}>
+      <CoverPhoto
+        userId={profile.id}
+        displayName={profile.displayName}
+        src={profile.coverUrl}
+        className="h-60 rounded-[28px]"
+      />
+      <div className="flex flex-wrap items-end gap-x-6 gap-y-4 px-6">
+        <div className="relative -mt-18">
           <Avatar userId={profile.id} displayName={profile.displayName} src={profile.avatarUrl} size="xl" />
         </div>
-        <h1 className="mt-4 text-2xl font-semibold text-foreground">
-          {profile.displayName}
-        </h1>
-        <p className="text-sm text-subtle">
-          {profileHandlePrefix}
-          {profile.username}
-        </p>
-        {profile.bio !== "" ? (
-          <p className="mt-4 text-muted">{profile.bio}</p>
-        ) : null}
+        <div className="min-w-0 grow basis-65 pt-4">
+          <h1 className={`${pageHeadingClass} text-5xl leading-[1.08]`}>{profile.displayName}</h1>
+          <p className="mt-1 text-[17px] leading-6 wrap-anywhere text-subtle">
+            {profileHandlePrefix}
+            {profile.username}
+          </p>
+        </div>
         <FriendButton username={profile.username} userId={profile.id} />
-        <ProfileFriends username={profile.username} />
+      </div>
+      {profile.bio !== "" ? (
+        <p className="mx-6 mt-5 max-w-160 text-[19px] leading-[30px] wrap-anywhere">{profile.bio}</p>
+      ) : null}
+      <div className={`${sideLeftClass} mt-8`}>
+        <div className="min-w-0">
+          <ProfileFriends username={profile.username} />
+        </div>
         <ProfilePosts username={profile.username} />
       </div>
     </main>
