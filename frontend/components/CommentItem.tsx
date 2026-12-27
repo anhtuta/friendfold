@@ -19,9 +19,11 @@ import {
   savingLabel,
 } from "@/lib/copy";
 import {
+  bubbleClass,
+  commentAuthorClass,
   dangerConfirmButtonClass,
   errorTextClass,
-  nameLinkClass,
+  replyButtonClass,
   secondaryButtonClass,
 } from "@/lib/styles";
 
@@ -40,6 +42,8 @@ type CommentItemProps = {
   onDeleted: (comment: Comment) => void;
   /** Opens the reply box. Leave out where replying is not possible. */
   onReply?: () => void;
+  /** A reply has a smaller picture. */
+  isReply?: boolean;
 };
 
 type Mode = "view" | "edit" | "confirmDelete";
@@ -56,6 +60,7 @@ export function CommentItem({
   onChanged,
   onDeleted,
   onReply,
+  isReply = false,
 }: CommentItemProps) {
   const { user } = useAuth();
   const [mode, setMode] = useState<Mode>("view");
@@ -94,67 +99,93 @@ export function CommentItem({
       tabIndex={-1}
       aria-label={author ? undefined : commentDeletedLabel}
       aria-labelledby={author ? `${commentElementId(comment.id)}-author` : undefined}
-      className="flex items-start gap-3 rounded-md"
+      className="flex items-start gap-2.5 rounded-[20px]"
     >
       {author ? (
         <>
-          <Avatar userId={author.id} displayName={author.displayName} src={author.avatarUrl} size="sm" />
+          <Avatar
+            userId={author.id}
+            displayName={author.displayName}
+            src={author.avatarUrl}
+            size={isReply ? "2xs" : "sm"}
+          />
           <div className="min-w-0 flex-1">
-            <p className="flex flex-wrap items-baseline gap-x-1.5 text-xs text-subtle">
-              <Link
-                id={`${commentElementId(comment.id)}-author`}
-                href={`/u/${author.username}`}
-                className={nameLinkClass}
-              >
-                {author.displayName}
-              </Link>
-              <PostTime iso={comment.createdAt} />
-              {comment.editedAt ? (
-                <>
-                  <span aria-hidden="true">·</span>
-                  <span>{postEditedLabel}</span>
-                </>
-              ) : null}
-            </p>
-            {mode === "edit" ? (
-              <div className="mt-2">
-                <CommentForm
-                  label={editCommentLabel}
-                  initialBody={comment.body ?? ""}
-                  submitLabel={saveEditLabel}
-                  pendingLabel={savingLabel}
-                  autoFocus
-                  onCancel={backToView}
-                  onSubmit={async (body) => {
-                    onChanged(await updateComment(comment.id, { body }));
-                    backToView();
+            <div className="flex items-start gap-1">
+              <div className={`${bubbleClass} ${mode === "edit" ? "flex-1" : ""}`}>
+                <p className="flex flex-wrap items-baseline gap-x-2 text-sm text-muted">
+                  <Link
+                    id={`${commentElementId(comment.id)}-author`}
+                    href={`/u/${author.username}`}
+                    className={commentAuthorClass}
+                  >
+                    {author.displayName}
+                  </Link>
+                  <PostTime iso={comment.createdAt} />
+                  {comment.editedAt ? (
+                    <span>
+                      <span aria-hidden="true">· </span>
+                      {postEditedLabel}
+                    </span>
+                  ) : null}
+                </p>
+                {mode === "edit" ? (
+                  <div className="mt-2.5">
+                    <CommentForm
+                      label={editCommentLabel}
+                      initialBody={comment.body ?? ""}
+                      submitLabel={saveEditLabel}
+                      pendingLabel={savingLabel}
+                      autoFocus
+                      inBubble
+                      onCancel={backToView}
+                      onSubmit={async (body) => {
+                        onChanged(await updateComment(comment.id, { body }));
+                        backToView();
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <p className="mt-0.5 leading-[25px] wrap-break-word whitespace-pre-wrap text-foreground">
+                    {comment.body}
+                  </p>
+                )}
+              </div>
+              {canDelete && mode === "view" ? (
+                <PostMenu
+                  label={commentOptionsLabel(author.displayName)}
+                  size="sm"
+                  onEdit={
+                    mine
+                      ? () => {
+                          setMode("edit");
+                        }
+                      : undefined
+                  }
+                  onDelete={() => {
+                    setMode("confirmDelete");
                   }}
                 />
-              </div>
-            ) : (
-              <p className="mt-0.5 whitespace-pre-wrap break-words text-foreground">
-                {comment.body}
-              </p>
-            )}
+              ) : null}
+            </div>
             {onReply && mode === "view" ? (
               <button
                 type="button"
                 aria-label={replyToLabel(author.displayName)}
                 onClick={onReply}
-                className="-ml-2 mt-1 rounded-md px-2 py-1 text-xs font-medium text-subtle hover:bg-background hover:text-foreground"
+                className={`${replyButtonClass} ml-1`}
               >
                 {replyLabel}
               </button>
             ) : null}
             {mode === "confirmDelete" ? (
-              <div role="alertdialog" aria-label={deleteCommentConfirm} className="mt-2">
-                <p className="text-sm text-muted">{deleteCommentConfirm}</p>
+              <div role="alertdialog" aria-label={deleteCommentConfirm} className="mt-3">
+                <p className="font-semibold text-foreground">{deleteCommentConfirm}</p>
                 {error ? (
-                  <p role="alert" className={`${errorTextClass} mt-1`}>
+                  <p role="alert" className={`${errorTextClass} mt-2`}>
                     {error}
                   </p>
                 ) : null}
-                <div className="mt-2 flex gap-2">
+                <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
                     className={dangerConfirmButtonClass}
@@ -178,24 +209,9 @@ export function CommentItem({
               </div>
             ) : null}
           </div>
-          {canDelete && mode === "view" ? (
-            <PostMenu
-              label={commentOptionsLabel(author.displayName)}
-              onEdit={
-                mine
-                  ? () => {
-                      setMode("edit");
-                    }
-                  : undefined
-              }
-              onDelete={() => {
-                setMode("confirmDelete");
-              }}
-            />
-          ) : null}
         </>
       ) : (
-        <p className="text-sm italic text-subtle">{commentDeletedLabel}</p>
+        <p className="w-full rounded-[20px] border-2 border-dashed border-border px-4 py-2.5 text-[15px] text-subtle italic">{commentDeletedLabel}</p>
       )}
     </article>
   );

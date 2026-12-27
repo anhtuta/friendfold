@@ -22,6 +22,7 @@ BUG-01 to BUG-13 came from a code review in December 2026. Each file says whethe
 | [BUG-14](14-browser-api-url-ignored.md) | The browser ignores NEXT_PUBLIC_API_BASE_URL | High | web | — | Fixed |
 | [BUG-15](15-password-change-overwrites-reset.md) | A password change can overwrite a reset that just finished | Medium | auth | — | Fixed |
 | [BUG-16](16-profile-block-skipped-redis-down.md) | Blocked users can see a profile while Redis is down | Medium | profile | Decided | Fixed |
+| [BUG-17](17-like-blocked-by-cors.md) | Posts cannot be liked in a browser | High | platform | — | Open |
 
 ## Rules
 

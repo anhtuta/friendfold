@@ -75,14 +75,14 @@ export function PostItem({ post: initial, commentCount, onChanged, onDeleted }: 
     );
   } else if (mode === "confirmDelete") {
     body = (
-      <div role="alertdialog" aria-label={deletePostConfirm} className="mt-3">
-        <p className="text-foreground">{deletePostConfirm}</p>
+      <div role="alertdialog" aria-label={deletePostConfirm} className="mt-4">
+        <p className="font-semibold text-foreground">{deletePostConfirm}</p>
         {error ? (
           <p role="alert" className={`${errorTextClass} mt-2`}>
             {error}
           </p>
         ) : null}
-        <div className="mt-3 flex gap-2">
+        <div className="mt-3 flex flex-wrap gap-2">
           <button
             type="button"
             className={dangerConfirmButtonClass}

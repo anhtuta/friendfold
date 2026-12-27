@@ -5,7 +5,7 @@ import { useRef, useState } from "react";
 
 import { ApiError, setPostLiked, type LikeState, type Post } from "@/lib/api/client";
 import { likeButtonName, likeError, likeLabel, likesCount, signInToLikeLabel } from "@/lib/copy";
-import { errorTextClass, linkClass } from "@/lib/styles";
+import { errorTextClass, likedActionClass, linkClass, postActionClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 
@@ -53,7 +53,7 @@ export function LikeButton({ post }: LikeButtonProps) {
 
   if (ready && !user) {
     return (
-      <p className="flex flex-wrap items-center gap-x-2 py-1 text-sm text-subtle">
+      <p className="mr-2 flex min-h-11 flex-wrap items-center gap-x-2.5 text-[15px] font-semibold text-foreground">
         {count > 0 ? <span>{likesCount(count)}</span> : null}
         <Link href="/login" className={linkClass}>
           {signInToLikeLabel}
@@ -76,12 +76,12 @@ export function LikeButton({ post }: LikeButtonProps) {
             void save(saved);
           }
         }}
-        className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium hover:bg-background ${liked ? "text-like" : "text-subtle"}`}
+        className={liked ? likedActionClass : postActionClass}
       >
         <svg
           aria-hidden="true"
           viewBox="0 0 20 20"
-          className={`h-5 w-5 stroke-current stroke-[1.5] ${liked ? "fill-current" : "fill-none"}`}
+          className={`h-5 w-5 flex-none stroke-current stroke-[1.75] ${liked ? "fill-current" : "fill-none"}`}
         >
           <path d="M10 17S2.5 12.6 2.5 7.4A3.9 3.9 0 0 1 10 5.8a3.9 3.9 0 0 1 7.5 1.6C17.5 12.6 10 17 10 17Z" />
         </svg>
@@ -89,7 +89,8 @@ export function LikeButton({ post }: LikeButtonProps) {
         {count > 0 ? <span>{count}</span> : null}
       </button>
       {error ? (
-        <p role="alert" className={errorTextClass}>
+        // Below the buttons, which stay where they are.
+        <p role="alert" className={`${errorTextClass} order-last w-full`}>
           {error}
         </p>
       ) : null}

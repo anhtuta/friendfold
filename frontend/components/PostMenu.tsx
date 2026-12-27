@@ -3,20 +3,31 @@
 import { useEffect, useId, useRef, useState } from "react";
 
 import { deletePostLabel, editPostLabel, postOptionsLabel } from "@/lib/copy";
+import {
+  dangerOptionClass,
+  iconButtonClass,
+  optionClass,
+  optionsPanelClass,
+  smallIconButtonClass,
+} from "@/lib/styles";
 
 type PostMenuProps = {
   /** The button's name for screen readers. */
   label?: string;
+  /** "sm" is for a comment. */
+  size?: "sm" | "md";
   /** Leave out when the user may only delete. */
   onEdit?: () => void;
   onDelete: () => void;
 };
 
-const itemClass =
-  "block w-full px-4 py-2 text-left text-sm hover:bg-background focus-visible:bg-background focus-visible:outline-none";
-
 /** Actions on a post or a comment. Escape closes it and returns focus. */
-export function PostMenu({ label = postOptionsLabel, onEdit, onDelete }: PostMenuProps) {
+export function PostMenu({
+  label = postOptionsLabel,
+  size = "md",
+  onEdit,
+  onDelete,
+}: PostMenuProps) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
@@ -35,7 +46,7 @@ export function PostMenu({ label = postOptionsLabel, onEdit, onDelete }: PostMen
 
   return (
     <div
-      className="relative"
+      className="relative flex-none"
       onKeyDown={(e) => {
         if (e.key === "Escape" && open) {
           e.stopPropagation();
@@ -52,22 +63,24 @@ export function PostMenu({ label = postOptionsLabel, onEdit, onDelete }: PostMen
         onClick={() => {
           setOpen((v) => !v);
         }}
-        className="rounded-md px-2 py-1 text-subtle hover:bg-background hover:text-foreground"
+        className={size === "sm" ? smallIconButtonClass : iconButtonClass}
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-5 w-5 fill-current">
-          <path d="M4 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Zm7.5 0a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0ZM19 10a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0Z" />
+          <circle cx="3.5" cy="10" r="1.7" />
+          <circle cx="10" cy="10" r="1.7" />
+          <circle cx="16.5" cy="10" r="1.7" />
         </svg>
       </button>
       {open ? (
         <div
           id={`${id}-menu`}
-          className="absolute right-0 z-10 mt-1 w-36 overflow-hidden rounded-md border border-border bg-surface py-1 shadow-lg"
+          className={`${optionsPanelClass} absolute right-0 z-10 mt-1`}
         >
           {onEdit ? (
             <button
               ref={first}
               type="button"
-              className={`${itemClass} text-foreground`}
+              className={optionClass}
               onClick={() => {
                 setOpen(false);
                 onEdit();
@@ -79,7 +92,7 @@ export function PostMenu({ label = postOptionsLabel, onEdit, onDelete }: PostMen
           <button
             ref={onEdit ? undefined : first}
             type="button"
-            className={`${itemClass} text-danger`}
+            className={dangerOptionClass}
             onClick={() => {
               setOpen(false);
               onDelete();

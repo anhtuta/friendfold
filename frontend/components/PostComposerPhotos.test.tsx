@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +12,9 @@ import {
   removePhotoLabel,
   retryPhotoAriaLabel,
 } from "@/lib/copy";
+import { minhAuth } from "@/lib/testAuth";
 import { makePhoto, makePost } from "@/lib/testPosts";
+import { renderAs } from "@/lib/testRender";
 
 import { PostComposer } from "./PostComposer";
 
@@ -76,7 +78,7 @@ describe("PostComposer photos", () => {
     const b = makePhoto("102");
     const api = stubApi(["hold", jsonResponse(b, 201)]);
     const onCreated = vi.fn();
-    render(<PostComposer onCreated={onCreated} />);
+    renderAs(<PostComposer onCreated={onCreated} />, minhAuth);
 
     await userEvent.upload(screen.getByLabelText(addPhotosLabel), [jpeg("a.jpg"), jpeg("b.jpg")]);
     await waitFor(() => {
@@ -119,7 +121,7 @@ describe("PostComposer photos", () => {
       ],
       makePost({ photos: [a, b] }),
     );
-    render(<PostComposer onCreated={vi.fn()} />);
+    renderAs(<PostComposer onCreated={vi.fn()} />, minhAuth);
     await userEvent.type(screen.getByLabelText(composerLabel), "trip");
     await userEvent.upload(screen.getByLabelText(addPhotosLabel), [jpeg("a.jpg"), jpeg("b.jpg")]);
 
@@ -140,7 +142,7 @@ describe("PostComposer photos", () => {
 
   it("offers no retry for an invalid image, and removing it allows posting", async () => {
     stubApi([errorResponse(400, "invalid_image", "Image must be JPEG, PNG, or WebP")]);
-    render(<PostComposer onCreated={vi.fn()} />);
+    renderAs(<PostComposer onCreated={vi.fn()} />, minhAuth);
     await userEvent.type(screen.getByLabelText(composerLabel), "hi");
     await userEvent.upload(screen.getByLabelText(addPhotosLabel), [jpeg("broken.jpg")]);
     expect(await screen.findByRole("alert")).toHaveTextContent("Photo 1: Image must be");
@@ -153,7 +155,7 @@ describe("PostComposer photos", () => {
 
   it("removes an uploaded photo from the server too", async () => {
     const api = stubApi([jsonResponse(makePhoto("101"), 201)]);
-    render(<PostComposer onCreated={vi.fn()} />);
+    renderAs(<PostComposer onCreated={vi.fn()} />, minhAuth);
     await userEvent.upload(screen.getByLabelText(addPhotosLabel), [jpeg("a.jpg")]);
     const remove = await screen.findByRole("button", { name: removePhotoLabel(1) });
     await waitFor(() => {
@@ -170,7 +172,7 @@ describe("PostComposer photos", () => {
       jsonResponse(makePhoto(String(200 + i)) satisfies PostPhoto, 201),
     );
     const api = stubApi(photos);
-    render(<PostComposer onCreated={vi.fn()} />);
+    renderAs(<PostComposer onCreated={vi.fn()} />, minhAuth);
     const input = screen.getByLabelText(addPhotosLabel);
 
     await user.upload(input, [new File(["<svg/>"], "x.svg", { type: "image/svg+xml" })]);

@@ -23,11 +23,12 @@ import {
   retryLabel,
 } from "@/lib/copy";
 import type { CommentsResult } from "@/lib/loadComments";
-import { cardClass, errorTextClass, secondaryButtonClass } from "@/lib/styles";
+import { cardClass, cardHeadingClass, loadMoreRowClass, secondaryButtonClass } from "@/lib/styles";
 
 import { CommentComposer } from "./CommentComposer";
 import { commentElementId } from "./CommentItem";
 import { CommentThread } from "./CommentThread";
+import { ErrorLine } from "./ErrorLine";
 
 type CommentListProps = {
   post: Pick<Post, "id" | "author">;
@@ -101,13 +102,13 @@ export function CommentList({ post, initial, onCountChange }: CommentListProps) 
     <section
       id="comments"
       aria-labelledby="comments-heading"
-      className={`${cardClass} flex flex-col gap-4`}
+      className={`${cardClass} flex flex-col`}
     >
       <h2
         ref={heading}
         id="comments-heading"
         tabIndex={-1}
-        className="font-semibold text-foreground focus:outline-none"
+        className={`${cardHeadingClass} mb-4 focus:outline-none`}
       >
         {commentsHeading}
       </h2>
@@ -120,7 +121,7 @@ export function CommentList({ post, initial, onCountChange }: CommentListProps) 
         }}
       />
       {items.length > 0 ? (
-        <ul className="flex flex-col gap-5">
+        <ul className="mt-6 flex flex-col gap-5">
           {items.map((comment) => (
             <li key={comment.id}>
               <CommentThread
@@ -148,30 +149,28 @@ export function CommentList({ post, initial, onCountChange }: CommentListProps) 
         </ul>
       ) : null}
       {cursor === null && items.length === 0 ? (
-        <p className="text-sm text-muted">{commentsEmpty}</p>
-      ) : null}
-      {error ? (
-        <p role="alert" className={errorTextClass}>
-          {error}
-        </p>
+        <p className="mt-5 text-muted">{commentsEmpty}</p>
       ) : null}
       {/* Always present, so screen readers announce what appears in it. */}
       <p role="status" className="sr-only">
         {status}
       </p>
       {cursor !== null ? (
-        // aria-disabled, because a disabled button would lose keyboard focus.
-        <button
-          ref={more}
-          type="button"
-          aria-disabled={loading}
-          className={`${secondaryButtonClass} self-center`}
-          onClick={() => {
-            void load();
-          }}
-        >
-          {error ? retryLabel : loadMoreLabel}
-        </button>
+        <div className={`${loadMoreRowClass(error !== null)} mt-5`}>
+          {error ? <ErrorLine message={error} /> : null}
+          {/* aria-disabled, because a disabled button would lose keyboard focus. */}
+          <button
+            ref={more}
+            type="button"
+            aria-disabled={loading}
+            className={secondaryButtonClass}
+            onClick={() => {
+              void load();
+            }}
+          >
+            {error ? retryLabel : loadMoreLabel}
+          </button>
+        </div>
       ) : null}
     </section>
   );

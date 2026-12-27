@@ -13,11 +13,12 @@ import {
   retryLabel,
   viewMoreRepliesLabel,
 } from "@/lib/copy";
-import { errorTextClass, secondaryButtonClass } from "@/lib/styles";
+import { loadMoreRowClass, secondaryButtonClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 import { CommentForm } from "./CommentForm";
 import { CommentItem, commentElementId } from "./CommentItem";
+import { ErrorLine } from "./ErrorLine";
 
 type CommentThreadProps = {
   /** A top-level comment, or its placeholder. */
@@ -83,13 +84,14 @@ export function CommentThread({
         }
       />
       {replies.length > 0 || cursor !== null || showForm ? (
-        <div className="ml-4 mt-4 flex flex-col gap-4 border-l border-border pl-4">
+        <div className="mt-3 ml-5 flex flex-col gap-3 border-l-2 border-border pl-5 max-[379px]:ml-2 max-[379px]:pl-3">
           {replies.length > 0 ? (
-            <ul aria-label={repliesLabel} className="flex flex-col gap-4">
+            <ul aria-label={repliesLabel} className="flex flex-col gap-3">
               {replies.map((reply) => (
                 <li key={reply.id}>
                   <CommentItem
                     comment={reply}
+                    isReply
                     postAuthorId={postAuthorId}
                     onChanged={onChanged}
                     onDeleted={onDeleted}
@@ -98,24 +100,22 @@ export function CommentThread({
               ))}
             </ul>
           ) : null}
-          {error ? (
-            <p role="alert" className={errorTextClass}>
-              {error}
-            </p>
-          ) : null}
           {cursor !== null ? (
-            // aria-disabled, because a disabled button would lose keyboard focus.
-            <button
-              ref={more}
-              type="button"
-              aria-disabled={loading}
-              className={`${secondaryButtonClass} self-start`}
-              onClick={() => {
-                void loadMore();
-              }}
-            >
-              {error ? retryLabel : viewMoreRepliesLabel}
-            </button>
+            <div className={error ? loadMoreRowClass(true) : "flex"}>
+              {error ? <ErrorLine message={error} /> : null}
+              {/* aria-disabled, because a disabled button would lose keyboard focus. */}
+              <button
+                ref={more}
+                type="button"
+                aria-disabled={loading}
+                className={secondaryButtonClass}
+                onClick={() => {
+                  void loadMore();
+                }}
+              >
+                {error ? retryLabel : viewMoreRepliesLabel}
+              </button>
+            </div>
           ) : null}
           {showForm ? (
             <CommentForm

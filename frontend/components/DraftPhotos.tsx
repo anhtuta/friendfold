@@ -9,7 +9,7 @@ import {
   retryPhotoAriaLabel,
   retryPhotoLabel,
 } from "@/lib/copy";
-import { errorTextClass } from "@/lib/styles";
+import { errorTextClass, photoButtonClass, photoRetryButtonClass } from "@/lib/styles";
 import type { DraftPhoto } from "@/lib/usePhotoDrafts";
 
 type DraftPhotosProps = {
@@ -19,8 +19,9 @@ type DraftPhotosProps = {
   disabled?: boolean;
 };
 
-const tileButtonClass =
-  "rounded bg-background/90 px-1.5 py-0.5 text-xs font-medium text-foreground hover:bg-background disabled:opacity-60";
+/** Darkens the photo and says what is happening to it. */
+const shadeClass =
+  "absolute inset-0 bg-background/74 pt-2.5 text-center text-sm font-semibold";
 
 /** Thumbnails of the photos in a draft post, with upload status. */
 export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: DraftPhotosProps) {
@@ -31,7 +32,7 @@ export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: Dra
     d.status === "failed" && d.error ? [photoFailedMessage(i + 1, d.error)] : [],
   );
   return (
-    <div className="mt-3">
+    <div className="mt-4">
       <ul className="flex flex-wrap gap-2">
         {drafts.map((d, i) => {
           const n = i + 1;
@@ -40,7 +41,7 @@ export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: Dra
           return (
             <li
               key={d.key}
-              className="relative h-24 w-24 overflow-hidden rounded-md border border-border bg-background"
+              className="relative h-26 w-26 overflow-hidden rounded-[14px] bg-background"
             >
               {src ? (
                 // Local preview or a server-transcoded photo; next/image remote allowlist is later.
@@ -48,23 +49,23 @@ export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: Dra
                 <img
                   src={src}
                   alt={draftPhotoAlt(n)}
-                  className={`h-full w-full object-cover ${uploading || d.status === "failed" ? "opacity-50" : ""}`}
+                  className="h-full w-full object-cover"
                 />
               ) : null}
               {uploading ? (
                 <span
                   role="status"
-                  className="absolute inset-x-0 bottom-0 bg-background/80 px-1 py-0.5 text-center text-xs text-foreground"
+                  className={`${shadeClass} text-foreground`}
                 >
                   {photoUploadingLabel}
                 </span>
               ) : null}
               {d.status === "failed" ? (
-                <span className="absolute inset-x-0 top-0 bg-background/80 px-1 py-0.5 text-center text-xs font-medium text-danger">
+                <span className={`${shadeClass} text-danger`}>
                   {photoFailedLabel}
                 </span>
               ) : null}
-              <div className="absolute inset-x-1 bottom-1 flex justify-between gap-1">
+              <div className="absolute inset-x-1.5 bottom-1.5 flex justify-end gap-1">
                 {d.status === "failed" && d.retryable ? (
                   <button
                     type="button"
@@ -73,13 +74,11 @@ export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: Dra
                     onClick={() => {
                       onRetry(d);
                     }}
-                    className={tileButtonClass}
+                    className={photoRetryButtonClass}
                   >
                     {retryPhotoLabel}
                   </button>
-                ) : (
-                  <span />
-                )}
+                ) : null}
                 {uploading ? null : (
                   <button
                     type="button"
@@ -88,9 +87,16 @@ export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: Dra
                     onClick={() => {
                       onRemove(d);
                     }}
-                    className={tileButtonClass}
+                    className={photoButtonClass}
                   >
-                    <span aria-hidden="true">×</span>
+                    <svg
+                      aria-hidden="true"
+                      viewBox="0 0 20 20"
+                      className="h-4 w-4 fill-none stroke-current stroke-[1.75]"
+                      strokeLinecap="round"
+                    >
+                      <path d="m5 5 10 10M15 5 5 15" />
+                    </svg>
                   </button>
                 )}
               </div>
@@ -99,7 +105,7 @@ export function DraftPhotos({ drafts, onRemove, onRetry, disabled = false }: Dra
         })}
       </ul>
       {failures.length > 0 ? (
-        <div role="alert" className={`${errorTextClass} mt-2 space-y-1`}>
+        <div role="alert" className={`${errorTextClass} mt-3 space-y-1`}>
           {failures.map((msg) => (
             <p key={msg}>{msg}</p>
           ))}

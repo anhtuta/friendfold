@@ -16,8 +16,9 @@ type PostPhotosProps = {
 /** Photos shown in the grid; the rest are behind "+N" on the last one. */
 const gridMax = 4;
 
+// The photos reach the edges of the card. A focused one is above its neighbors.
 const tileClass =
-  "relative block overflow-hidden rounded-md bg-background";
+  "relative block cursor-pointer overflow-hidden bg-background focus-visible:z-1";
 
 /** A post's photo grid. Each photo opens a larger view. */
 export function PostPhotos({ photos, alt }: PostPhotosProps) {
@@ -29,6 +30,7 @@ export function PostPhotos({ photos, alt }: PostPhotosProps) {
   const shown = photos.slice(0, gridMax);
   const hidden = photos.length - shown.length;
   const single = photos.length === 1;
+  const three = photos.length === 3;
 
   function close() {
     const from = open ?? 0;
@@ -39,9 +41,10 @@ export function PostPhotos({ photos, alt }: PostPhotosProps) {
 
   return (
     <>
-      <div className={`mt-3 grid gap-1 ${single ? "grid-cols-1" : "grid-cols-2"}`}>
+      <div className={`-mx-5 mt-4 grid gap-1 ${single ? "grid-cols-1" : "grid-cols-2"}`}>
         {shown.map((photo, i) => {
-          const wide = photos.length === 3 && i === 0;
+          const shape =
+            three && i === 0 ? "col-span-2 aspect-2/1" : three || single ? "aspect-3/2" : "aspect-square";
           const more = hidden > 0 && i === shown.length - 1;
           return (
             <button
@@ -54,7 +57,7 @@ export function PostPhotos({ photos, alt }: PostPhotosProps) {
               onClick={() => {
                 setOpen(i);
               }}
-              className={`${tileClass} ${wide ? "col-span-2 aspect-[2/1]" : single ? "" : "aspect-square"}`}
+              className={`${tileClass} ${shape}`}
             >
               {/* Server-transcoded photo; next/image remote allowlist is later. */}
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -64,14 +67,12 @@ export function PostPhotos({ photos, alt }: PostPhotosProps) {
                 width={photo.feed.width}
                 height={photo.feed.height}
                 loading="lazy"
-                className={
-                  single ? "max-h-[32rem] w-full object-cover" : "h-full w-full object-cover"
-                }
+                className="h-full w-full object-cover"
               />
               {more ? (
                 <span
                   aria-hidden="true"
-                  className="absolute inset-0 flex items-center justify-center bg-black/60 text-2xl font-semibold text-white"
+                  className="absolute inset-0 flex items-center justify-center bg-background/72 font-heading text-[32px] font-extrabold text-foreground"
                 >
                   {morePhotosLabel(hidden)}
                 </span>

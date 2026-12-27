@@ -54,7 +54,7 @@ export function PostEditor({ post, onSaved, onCancel }: PostEditorProps) {
 
   return (
     <form
-      className="mt-3"
+      className="mt-4"
       onSubmit={(e) => {
         e.preventDefault();
         if (!empty && !pending) {
@@ -81,7 +81,7 @@ export function PostEditor({ post, onSaved, onCancel }: PostEditorProps) {
           {error}
         </p>
       ) : null}
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
         <PrivacySelect id={`${id}-privacy`} value={privacy} onChange={setPrivacy} disabled={pending} />
         <div className="flex gap-2">
           <button type="button" className={quietButtonClass} onClick={onCancel} disabled={pending}>

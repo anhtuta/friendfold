@@ -28,7 +28,7 @@ export function HomeFeed({ initial }: { initial: FeedResult }) {
         />
       ) : checking ? (
         // Holds the composer's place so the posts below do not jump.
-        <div aria-hidden="true" className={`${cardClass} h-48`} />
+        <div aria-hidden="true" className={`${cardClass} h-49`} />
       ) : null}
       <FeedList initial={initial} created={created} />
     </main>

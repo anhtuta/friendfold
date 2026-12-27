@@ -19,7 +19,7 @@ export function PostPermalinkPage({ post, comments }: PostPermalinkPageProps) {
     );
   }
   return (
-    <main className={`${columnWidthClass} py-10`}>
+    <main className={`${columnWidthClass} pt-8 pb-16`}>
       <h1 className="sr-only">{`Post by ${post.author.displayName}`}</h1>
       <PermalinkPost post={post} comments={comments} />
     </main>

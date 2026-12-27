@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import type { Post } from "@/lib/api/client";
 import { commentLinkName, commentSubmitLabel, photoByAlt, postEditedLabel } from "@/lib/copy";
-import { cardClass, nameLinkClass } from "@/lib/styles";
+import { cardClass, postActionClass, postAuthorClass } from "@/lib/styles";
 
 import { Avatar } from "./Avatar";
 import { LikeButton } from "./LikeButton";
@@ -23,17 +23,17 @@ export function PostCard({ post, menu, children }: PostCardProps) {
   const { author } = post;
   return (
     <article aria-labelledby={`post-${post.id}-author`} className={cardClass}>
-      <header className="flex items-start gap-3">
+      <header className="flex items-center gap-3">
         <Avatar userId={author.id} displayName={author.displayName} src={author.avatarUrl} size="md" />
         <div className="min-w-0 flex-1">
           <Link
             id={`post-${post.id}-author`}
             href={`/u/${author.username}`}
-            className={nameLinkClass}
+            className={postAuthorClass}
           >
             {author.displayName}
           </Link>
-          <p className="flex flex-wrap items-center gap-x-1.5 text-xs text-subtle">
+          <p className="flex flex-wrap items-center gap-x-[7px] text-sm text-subtle">
             <Link href={`/p/${post.id}`} className="underline-offset-3 hover:underline">
               <PostTime iso={post.createdAt} />
             </Link>
@@ -50,7 +50,11 @@ export function PostCard({ post, menu, children }: PostCardProps) {
         {menu}
       </header>
       {children ?? (post.body !== "" ? (
-        <p className="mt-3 whitespace-pre-wrap break-words text-foreground">
+        <p
+          className={`mt-4 wrap-break-word whitespace-pre-wrap text-foreground ${
+            post.photos.length > 0 ? "text-[17px] leading-[26px]" : "text-xl leading-[29px] font-medium"
+          }`}
+        >
           {post.body}
         </p>
       ) : null)}
@@ -58,17 +62,17 @@ export function PostCard({ post, menu, children }: PostCardProps) {
         photos={post.photos}
         alt={post.body.trim() !== "" ? post.body : photoByAlt(author.displayName)}
       />
-      <footer className="-mx-2 -mb-2 mt-3 flex flex-wrap items-center gap-x-4 px-2 [&>button]:-ml-2">
+      <footer className="mt-4 flex flex-wrap items-center gap-2">
         <LikeButton post={post} />
         <Link
           href={`/p/${post.id}#comments`}
           aria-label={commentLinkName(post.commentCount)}
-          className="flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium text-subtle hover:bg-background"
+          className={postActionClass}
         >
           <svg
             aria-hidden="true"
             viewBox="0 0 20 20"
-            className="h-5 w-5 fill-none stroke-current stroke-[1.5]"
+            className="h-5 w-5 flex-none fill-none stroke-current stroke-[1.75]"
           >
             <path
               strokeLinejoin="round"

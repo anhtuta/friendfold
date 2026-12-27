@@ -30,6 +30,8 @@ type CommentFormProps = {
   onSubmit: (body: string) => Promise<void>;
   onCancel?: () => void;
   autoFocus?: boolean;
+  /** Set inside a comment's bubble, where error text needs a darker ground. */
+  inBubble?: boolean;
 };
 
 /** The text box for writing or editing a comment. It empties after saving. */
@@ -42,6 +44,7 @@ export function CommentForm({
   onSubmit,
   onCancel,
   autoFocus,
+  inBubble = false,
 }: CommentFormProps) {
   const id = useId();
   const { refresh } = useAuth();
@@ -50,6 +53,7 @@ export function CommentForm({
   const [error, setError] = useState<string | null>(null);
   const field = useRef<HTMLTextAreaElement>(null);
   const length = [...body.trim()].length;
+  const errorGround = inBubble ? "w-fit rounded-lg bg-inset px-2.5 py-1" : "";
   const blocked = pending || length === 0 || length > maxCommentLength;
 
   async function submit() {
@@ -99,17 +103,19 @@ export function CommentForm({
       {length > counterFrom ? (
         <p
           id={`${id}-length`}
-          className={`mt-1 text-xs ${length > maxCommentLength ? "text-danger" : "text-subtle"}`}
+          className={`mt-1.5 text-sm ${
+            length > maxCommentLength ? `text-danger ${errorGround}` : "text-muted"
+          }`}
         >
           {commentLengthLabel(length, maxCommentLength)}
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className={`${errorTextClass} mt-1`}>
+        <p role="alert" className={`${errorTextClass} ${errorGround} mt-2.5`}>
           {error}
         </p>
       ) : null}
-      <div className="mt-2 flex justify-end gap-2">
+      <div className="mt-3 flex flex-wrap justify-end gap-2">
         {onCancel ? (
           <button
             type="button"
