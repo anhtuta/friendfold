@@ -57,3 +57,25 @@ export const selectClass =
 export const errorTextClass = "text-[15px] leading-[22px] font-semibold text-danger";
 
 export const cardClass = "rounded-3xl bg-surface p-5";
+
+/** The page and the header: up to 1072px of content, with side margins. */
+export const pageWidthClass = "mx-auto w-full max-w-[1120px] px-6";
+
+/** Pages with one 720px column, such as Friends and a single post. */
+export const columnWidthClass = "mx-auto w-full max-w-3xl px-6";
+
+/** Makes a button narrower. Only for the header, where space is short. */
+export const compactClass = "px-3.5!";
+
+const navLink =
+  "flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-[15px] leading-6 font-semibold";
+
+export const navLinkClass = `${navLink} text-foreground hover:bg-surface`;
+
+/** The link to the page the user is on. Set aria-current too. */
+export const currentNavLinkClass = `${navLink} bg-accent text-on-accent`;
+
+export const menuPanelClass = "rounded-[20px] border border-field bg-surface p-2";
+
+export const menuItemClass =
+  "block w-full cursor-pointer rounded-xl px-3 py-2.5 text-left text-[15px] leading-6 font-semibold text-foreground hover:bg-raised aria-disabled:cursor-not-allowed aria-disabled:text-subtle";

@@ -4,22 +4,28 @@ import Link from "next/link";
 import { useState } from "react";
 
 import {
+  accountMenuLabel,
   authLoadingLabel,
-  changePasswordLink,
   headerNotConnected,
   productName,
-  profileNavLabel,
-  settingsNavLabel,
+  signedInPrefix,
   signInLabel,
   signOutFailed,
   signOutLabel,
   signUpLabel,
-  friendsNavLabel,
-  signedInPrefix,
 } from "@/lib/copy";
-import { errorTextClass, linkClass } from "@/lib/styles";
+import {
+  compactClass,
+  errorTextClass,
+  pageWidthClass,
+  primaryButtonClass,
+  quietButtonClass,
+} from "@/lib/styles";
 
+import { AccountMenu } from "./AccountMenu";
 import { useAuth } from "./AuthProvider";
+import { Logo } from "./Logo";
+import { MainNav } from "./MainNav";
 import { RetryButton } from "./RetryButton";
 
 export function SiteHeader() {
@@ -39,69 +45,67 @@ export function SiteHeader() {
     }
   }
 
+  // Every other page sends them back to choosing a username.
+  const needsUsername = profile !== null && profile.username === null;
+
   return (
-    <header className="border-b border-border">
-      <div className="mx-auto flex max-w-xl items-center justify-between gap-4 px-6 py-4">
+    <header className="relative z-10 border-b border-border bg-inset">
+      <div
+        className={`${pageWidthClass} flex min-h-19 flex-wrap items-center justify-between gap-2 py-3`}
+      >
         <Link
           href="/"
-          className="text-sm font-semibold text-foreground"
+          className="flex items-center gap-1.5 font-heading text-[22px] leading-8 font-extrabold md:gap-2.5 md:text-2xl tracking-[-0.02em] text-foreground"
         >
+          <Logo />
           {productName}
         </Link>
-        <nav aria-label="Account" className="flex items-center gap-4 text-sm">
-          {connectionFailed ? (
-            <>
-              <span className="text-subtle">{headerNotConnected}</span>
-              <RetryButton className={linkClass} />
-            </>
-          ) : !ready ? (
-            <span className="text-subtle">{authLoadingLabel}</span>
-          ) : user ? (
-            <>
-              <span className="text-muted">
-                {signedInPrefix} {user.displayName}
-              </span>
-              {profile?.username ? (
-                <>
-                  <Link href={`/u/${profile.username}`} className={linkClass}>
-                    {profileNavLabel}
-                  </Link>
-                  <Link href="/friends" className={linkClass}>
-                    {friendsNavLabel}
-                  </Link>
-                  <Link href="/settings/profile" className={linkClass}>
-                    {settingsNavLabel}
-                  </Link>
-                </>
-              ) : null}
-              <Link href="/change-password" className={linkClass}>
-                {changePasswordLink}
-              </Link>
-              <button
-                type="button"
-                disabled={signingOut}
-                onClick={() => {
-                  void onSignOut();
-                }}
-                className={linkClass}
-              >
-                {signOutLabel}
-              </button>
-            </>
-          ) : (
-            <>
-              <Link href="/login" className={linkClass}>
-                {signInLabel}
-              </Link>
-              <Link href="/signup" className={linkClass}>
-                {signUpLabel}
-              </Link>
-            </>
-          )}
-        </nav>
+        {connectionFailed ? (
+          <div className="flex items-center gap-4">
+            <span className="text-[15px] text-muted">{headerNotConnected}</span>
+            <RetryButton className={quietButtonClass} />
+          </div>
+        ) : !ready ? (
+          <span className="text-[15px] text-muted">{authLoadingLabel}</span>
+        ) : !user ? (
+          <nav aria-label={accountMenuLabel} className="flex items-center gap-2">
+            <Link href="/login" className={`${quietButtonClass} ${compactClass}`}>
+              {signInLabel}
+            </Link>
+            <Link href="/signup" className={`${primaryButtonClass} ${compactClass}`}>
+              {signUpLabel}
+            </Link>
+          </nav>
+        ) : needsUsername ? (
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <span className="text-[15px] wrap-anywhere text-muted">
+              {signedInPrefix} {user.displayName}
+            </span>
+            <button
+              type="button"
+              disabled={signingOut}
+              onClick={() => {
+                void onSignOut();
+              }}
+              className={quietButtonClass}
+            >
+              {signOutLabel}
+            </button>
+          </div>
+        ) : (
+          <>
+            <MainNav username={profile?.username ?? null} />
+            <AccountMenu
+              user={user}
+              avatarUrl={profile?.avatarUrl ?? null}
+              signingOut={signingOut}
+              onSignOut={onSignOut}
+            />
+          </>
+        )}
       </div>
       {user && signOutError ? (
-        <p role="alert" className={`${errorTextClass} mx-auto max-w-xl px-6 pb-4`}>
+        <p role="alert" className={`${errorTextClass} ${pageWidthClass} pb-4`}>
           {signOutFailed}
         </p>
       ) : null}

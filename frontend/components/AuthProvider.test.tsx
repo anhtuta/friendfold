@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const replace = vi.fn();
 vi.mock("next/navigation", () => ({
+  usePathname: () => "/settings/blocks",
   useRouter: () => ({ replace, push: vi.fn(), refresh: vi.fn() }),
 }));
 
 import {
+  accountMenuLabel,
   bioLabel,
   blocksEmpty,
   connectionErrorBody,
@@ -85,6 +87,11 @@ function renderApp(page: React.ReactNode = <BlocksPage />) {
   );
 }
 
+async function openAccountMenu() {
+  await userEvent.click(await screen.findByRole("button", { name: accountMenuLabel }));
+  return screen.getByRole("button", { name: signOutLabel });
+}
+
 describe("AuthProvider", () => {
   it.each<[string, Reply]>([
     ["a network error", "network"],
@@ -126,7 +133,7 @@ describe("AuthProvider", () => {
     replies["/v1/me/profile"] = { status: 500 };
     await userEvent.click(screen.getByRole("button", { name: "refresh now" }));
     expect(screen.getByLabelText(bioLabel)).toHaveValue("Hello");
-    expect(screen.getByText(/Signed in as Minh/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: accountMenuLabel })).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
   });
 
@@ -144,15 +151,15 @@ describe("AuthProvider", () => {
     ["a server error", { status: 500 }],
   ])("stays signed in when signing out hits %s", async (_, reply) => {
     renderApp();
-    const signOut = await screen.findByRole("button", { name: signOutLabel });
+    const signOut = await openAccountMenu();
     replies["/v1/auth/logout"] = reply;
     await userEvent.click(signOut);
     expect(await screen.findByRole("alert")).toHaveTextContent(signOutFailed);
-    expect(screen.getByText(/Signed in as Minh/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: accountMenuLabel })).toBeInTheDocument();
     expect(replace).not.toHaveBeenCalled();
 
     replies["/v1/auth/logout"] = { status: 204 };
-    await userEvent.click(signOut);
+    await userEvent.click(await openAccountMenu());
     expect(
       await screen.findByRole("link", { name: signInLabel }),
     ).toBeInTheDocument();
@@ -161,7 +168,7 @@ describe("AuthProvider", () => {
 
   it("signs out when the server says there is no session", async () => {
     renderApp();
-    const signOut = await screen.findByRole("button", { name: signOutLabel });
+    const signOut = await openAccountMenu();
     replies["/v1/auth/logout"] = { status: 401 };
     await userEvent.click(signOut);
     expect(

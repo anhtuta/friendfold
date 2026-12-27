@@ -31,13 +31,7 @@ import {
   unfriendKeepLabel,
   unfriendLabel,
 } from "@/lib/copy";
-import {
-  dangerButtonClass,
-  dangerConfirmButtonClass,
-  nameLinkClass,
-  primaryButtonClass,
-  secondaryButtonClass,
-} from "@/lib/styles";
+import { columnWidthClass, dangerButtonClass, dangerConfirmButtonClass, nameLinkClass, primaryButtonClass, secondaryButtonClass } from "@/lib/styles";
 
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
@@ -137,14 +131,14 @@ export function FriendsPage() {
 
   if (!ready || !user) {
     return (
-      <main className="mx-auto max-w-xl px-6 py-16">
+      <main className={`${columnWidthClass} py-16`}>
         <AuthPending />
       </main>
     );
   }
 
   return (
-    <main className="mx-auto max-w-xl px-6 py-16">
+    <main className={`${columnWidthClass} py-16`}>
       <h1 className="text-2xl font-semibold text-foreground">{friendsHeading}</h1>
       <div role="tablist" aria-label={friendsHeading} className="mt-6 flex gap-2">
         <button

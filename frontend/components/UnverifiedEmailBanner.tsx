@@ -10,7 +10,7 @@ import {
   resendVerificationSent,
   unverifiedBannerMessage,
 } from "@/lib/copy";
-import { errorTextClass, linkClass } from "@/lib/styles";
+import { errorTextClass, linkClass, pageWidthClass } from "@/lib/styles";
 
 import { useAuth } from "./AuthProvider";
 
@@ -47,7 +47,7 @@ export function UnverifiedEmailBanner() {
 
   return (
     <div className="border-b border-border bg-surface">
-      <div className="mx-auto flex max-w-xl flex-col gap-2 px-6 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+      <div className={`${pageWidthClass} flex flex-col gap-2 py-3 text-sm sm:flex-row sm:items-center sm:justify-between`}>
         <p className="text-muted">{unverifiedBannerMessage}</p>
         <div className="flex flex-col items-start gap-1 sm:items-end">
           <button

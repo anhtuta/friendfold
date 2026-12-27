@@ -4,6 +4,7 @@ import {
   profileNotFoundBody,
   profileNotFoundHeading,
 } from "@/lib/copy";
+import { columnWidthClass } from "@/lib/styles";
 
 import { Avatar } from "./Avatar";
 import { CoverPhoto } from "./CoverPhoto";
@@ -18,7 +19,7 @@ type ProfilePageProps = {
 export function ProfilePage({ profile }: ProfilePageProps) {
   if (profile === null) {
     return (
-      <main className="mx-auto max-w-xl px-6 py-16">
+      <main className={`${columnWidthClass} py-16`}>
         <h1 className="text-2xl font-semibold text-foreground">
           {profileNotFoundHeading}
         </h1>
@@ -28,9 +29,9 @@ export function ProfilePage({ profile }: ProfilePageProps) {
   }
 
   return (
-    <main>
+    <main className="w-full">
       <CoverPhoto userId={profile.id} displayName={profile.displayName} src={profile.coverUrl} />
-      <div className="relative mx-auto max-w-xl px-6 pb-16">
+      <div className={`relative ${columnWidthClass} pb-16`}>
         <div className="-mt-18">
           <Avatar userId={profile.id} displayName={profile.displayName} src={profile.avatarUrl} size="xl" />
         </div>

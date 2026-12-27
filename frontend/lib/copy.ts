@@ -63,6 +63,10 @@ export const healthUnreachable = "API unreachable";
 
 export const homeNavLabel = "Home";
 
+export const mainNavLabel = "Main";
+
+export const accountMenuLabel = "Account";
+
 export const verifyEmailHeading = "Verify your email";
 
 export const verifyEmailWorking = "Verifying your email…";

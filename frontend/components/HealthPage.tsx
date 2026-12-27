@@ -18,7 +18,7 @@ const statusLabel: Record<ReadyStatus["kind"], string> = {
 
 export function HealthPage({ status }: { status: ReadyStatus }) {
   return (
-    <main className="mx-auto flex min-h-screen max-w-xl flex-col justify-center gap-4 px-6 py-16">
+    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 px-6 py-16">
       <h1 className="text-4xl font-semibold tracking-tight text-foreground">
         {healthHeading}
       </h1>

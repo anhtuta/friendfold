@@ -26,6 +26,7 @@ const bricolageGrotesque = Bricolage_Grotesque({
 export const metadata: Metadata = {
   title: "Friendfold",
   description: "Into the fold of friends.",
+  icons: { icon: "/icon.svg" },
 };
 
 // Next.js App Router requires a default export from app/layout.tsx.
@@ -35,7 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${beVietnamPro.variable} ${bricolageGrotesque.variable} bg-background text-foreground`}
     >
-      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
+      <body className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
         <AuthProvider>
           <UsernameGate>
             <SiteHeader />
