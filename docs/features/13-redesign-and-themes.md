@@ -1,6 +1,6 @@
 # Feature 13: Redesign, with dark and light themes
 
-**Status:** In progress (phase 2)  
+**Status:** In progress (phase 3)  
 **Owner:** —  
 **Plan version:** 1
 
@@ -186,7 +186,7 @@ Acceptance:
 
 ### Phase 3 — Avatars and covers
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -194,8 +194,8 @@ Work:
 
 Acceptance:
 
-- [ ] The same person has the same color in posts, comments, lists and on their profile.
-- [ ] Photos look as before. Deleted comments still show nobody.
+- [x] The same person has the same color in posts, comments, lists and on their profile.
+- [x] Photos look as before. Deleted comments still show nobody.
 
 ### Phase 4 — Header and account menu
 

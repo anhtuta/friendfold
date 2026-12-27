@@ -54,3 +54,56 @@
     font-family: var(--font-heading);
   }
 }
+
+/* Papers: two tones per person, the same in both themes. lib/personPaper.ts
+   picks one, and data-paper applies it to an element and what is inside it. */
+@layer base {
+  [data-paper="blue"] {
+    --paper-light: #7cc0ff;
+    --paper-dark: #4d9ff2;
+  }
+
+  [data-paper="coral"] {
+    --paper-light: #ff9b85;
+    --paper-dark: #f2775e;
+  }
+
+  [data-paper="green"] {
+    --paper-light: #7be39a;
+    --paper-dark: #48c171;
+  }
+
+  [data-paper="violet"] {
+    --paper-light: #c3abff;
+    --paper-dark: #a083f5;
+  }
+
+  [data-paper="orange"] {
+    --paper-light: #ffbc66;
+    --paper-dark: #f29a33;
+  }
+
+  [data-paper="teal"] {
+    --paper-light: #6be0d6;
+    --paper-dark: #38c0b5;
+  }
+
+  [data-paper="pink"] {
+    --paper-light: #ffa9cf;
+    --paper-dark: #f07fb4;
+  }
+}
+
+/* One fold down the middle, for avatars. */
+@utility paper-folded {
+  background: linear-gradient(115deg, var(--paper-light) 50%, var(--paper-dark) 50.4%);
+}
+
+/* Many folds, for covers. */
+@utility paper-pleated {
+  background: repeating-linear-gradient(
+    105deg,
+    var(--paper-light) 0 72px,
+    var(--paper-dark) 72.5px 144px
+  );
+}

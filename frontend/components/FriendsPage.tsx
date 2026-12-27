@@ -192,7 +192,7 @@ export function FriendsPage() {
             <ul className="divide-y divide-border">
               {friends.map((item) => (
                 <li key={item.id} className="flex items-center gap-3 py-3">
-                  <Avatar displayName={item.displayName} src={item.avatarUrl} size="md" />
+                  <Avatar userId={item.id} displayName={item.displayName} src={item.avatarUrl} size="md" />
                   <Link href={`/u/${item.username}`} className={nameLinkClass}>
                     {item.displayName}
                   </Link>
@@ -265,6 +265,7 @@ export function FriendsPage() {
               {incoming.map((req) => (
                 <li key={req.id} className="flex items-center gap-3 py-3">
                   <Avatar
+                    userId={req.from.id}
                     displayName={req.from.displayName}
                     src={req.from.avatarUrl}
                     size="md"
@@ -329,6 +330,7 @@ export function FriendsPage() {
               {outgoing.map((req) => (
                 <li key={req.id} className="flex items-center gap-3 py-3">
                   <Avatar
+                    userId={req.to.id}
                     displayName={req.to.displayName}
                     src={req.to.avatarUrl}
                     size="md"
