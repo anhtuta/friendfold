@@ -167,7 +167,7 @@ MVP (local and first production):
                     ┌───────────────┼───────────────┬───────────────┐
                     ▼               ▼               ▼               ▼
                PostgreSQL         Redis          Mailpit (dev)   RustFS (dev)
-               (primary;          sessions,      SMTP catcher    S3 API :9000
+               (primary;          sessions,      SMTP catcher    S3 API :9200
                 replicas later)   cache,         (prod: SES or   (prod: S3/R2)
                                   counters,      equivalent)
                                   rate limits

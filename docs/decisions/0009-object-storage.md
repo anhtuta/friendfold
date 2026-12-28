@@ -36,7 +36,7 @@ Drivers:
 
 Image **validation and transcode** stay in the product module that accepts the upload (`internal/profile` for avatars/covers). The store persists already-trusted bytes. Do not trust client `Content-Type` or filename. DecodeConfig + magic bytes, size cap, pixel cap, re-encode (strips EXIF), then `Put`.
 
-RustFS is added to local Compose (`rustfs/rustfs:1.0.3`, S3 API **9000**, console **9001**) so the `s3` driver is exercisable without AWS. `make api` uses it (see the 2026-12-28 amendment); the default in code is **`fs`**. `GET /v1/ready` does **not** ping object storage (cache-shaped dependency; miss/failure is an upload error, not process unreadiness). The API creates `MEDIA_S3_BUCKET` on `s3` driver start if it is missing.
+RustFS is added to local Compose (`rustfs/rustfs:1.0.3`, S3 API **9200**, console **9201**) so the `s3` driver is exercisable without AWS. `make api` uses it (see the 2026-12-28 amendment); the default in code is **`fs`**. `GET /v1/ready` does **not** ping object storage (cache-shaped dependency; miss/failure is an upload error, not process unreadiness). The API creates `MEDIA_S3_BUCKET` on `s3` driver start if it is missing.
 
 ## Amendment (2026-11-19): local S3 is RustFS, not MinIO
 

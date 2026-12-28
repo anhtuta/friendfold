@@ -83,7 +83,7 @@ clear_limits
 start_api
 for n in 200 5000; do
 	curl -sS --fail-with-body -o /dev/null -c "$TMP/jar_$n" "$API/v1/auth/register" \
-		-H 'Origin: http://localhost:3000' -H 'Content-Type: application/json' \
+		-H 'Origin: http://localhost:3010' -H 'Content-Type: application/json' \
 		-d "{\"email\":\"perf-$n@example.com\",\"password\":\"example-password-123\",\"displayName\":\"Perf $n\",\"dateOfBirth\":\"2000-01-01\",\"termsAccepted\":true}"
 	# Only the direction that the feed reads.
 	sql <<SQL

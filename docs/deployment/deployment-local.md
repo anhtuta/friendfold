@@ -32,17 +32,17 @@ make dev
 make up
 make migrate
 make api        # terminal 1 — http://localhost:8080
-make frontend   # terminal 2 — http://localhost:3000
+make frontend   # terminal 2 — http://localhost:3010
 ```
 
 | Check | Expected |
 | --- | --- |
 | http://localhost:8080/v1/health | `{"status":"ok"}` |
 | http://localhost:8080/v1/ready | `{"status":"ok"}` when Compose is up |
-| http://localhost:3000 | Friendfold / Into the fold of friends. |
-| http://localhost:3000/health | `OK` when the API ready check succeeds |
+| http://localhost:3010 | Friendfold / Into the fold of friends. |
+| http://localhost:3010/health | `OK` when the API ready check succeeds |
 | http://localhost:8025 | Mailpit UI |
-| http://localhost:9001 | RustFS console (local user `friendfold`) |
+| http://localhost:9201 | RustFS console (local user `friendfold`) |
 
 Stop Compose with `make down` (volumes stay). Ctrl-C stops `make api` / `make frontend` / `make dev`.
 
@@ -54,14 +54,14 @@ Stop Compose with `make down` (volumes stay). Ctrl-C stops `make api` / `make fr
 | Redis | **6377** | 6379 | Host 6379 is often a local Redis |
 | Mailpit SMTP | 1025 | 1025 | API default `SMTP_HOST` / `SMTP_PORT` |
 | Mailpit UI | 8025 | 8025 | Browser: http://localhost:8025 |
-| RustFS S3 API | 9000 | 9000 | `MEDIA_S3_ENDPOINT` when `MEDIA_DRIVER=s3` |
-| RustFS console | 9001 | 9001 | Browser: http://localhost:9001 |
+| RustFS S3 API | **9200** | 9000 | `MEDIA_S3_ENDPOINT` when `MEDIA_DRIVER=s3` |
+| RustFS console | **9201** | 9001 | Browser: http://localhost:9201 |
 | Go API | 8080 | — (host process) | `API_ADDR` default `:8080` |
-| Next.js | 3000 | — (host process) | `PORT` default `3000` |
+| Next.js | 3010 | — (host process) | `PORT` default `3010` |
 
-Container-internal ports are unchanged. Host processes must use **5435** and **6377**, not 5432/6379.
+Container-internal ports are unchanged. Host processes must use **5435**, **6377** and **9200**, not 5432/6379/9000.
 
-If an old `.env` still has `127.0.0.1:5432` or `:6379`, the API will miss Compose. Delete those lines or update them to 5435/6377.
+If an old `.env` still has `127.0.0.1:5432`, `:6379` or `:9000`, the API will miss Compose. Delete those lines or update them to 5435/6377/9200. Likewise, an old `WEB_ORIGIN` with port 3000 must become 3010.
 
 ## Docker Compose
 
@@ -152,7 +152,7 @@ These defaults apply only when `APP_ENV=development`. Otherwise the API does not
 | `DATABASE_READ_URL` | same as `DATABASE_URL` | API read pool; no query uses it yet, so ready does not check it |
 | `REDIS_URL` | `redis://127.0.0.1:6377/0` | API |
 | `API_ADDR` | `:8080` | API listen |
-| `WEB_ORIGIN` | `http://localhost:3000` | API CORS allowlist; email links |
+| `WEB_ORIGIN` | `http://localhost:3010` | API CORS allowlist; email links |
 | `TRUSTED_PROXIES` | empty (trust nobody) | API; see [Client IP behind a proxy](#client-ip-behind-a-proxy) |
 | `API_BASE_URL` | `http://localhost:8080` | Next.js server → API |
 | `NEXT_PUBLIC_API_BASE_URL` | `http://localhost:8080` | Browser → API. Fixed when the web app is built, so set it for `pnpm build`, not only `pnpm start` |
@@ -168,13 +168,13 @@ These defaults apply only when `APP_ENV=development`. Otherwise the API does not
 | `MEDIA_DRIVER` | `fs` (`make api` and `make dev` set `s3`) | `fs` or `s3` ([ADR 0009](../decisions/0009-object-storage.md)) |
 | `MEDIA_DIR` | `data/media` | `fs` driver directory (gitignored), relative to where the API runs: `backend/data/media` with `make api` |
 | `MEDIA_PUBLIC_BASE_URL` | `http://localhost:8080/v1/media` | Prefix for `avatarUrl` / `coverUrl` |
-| `MEDIA_S3_ENDPOINT` | `http://127.0.0.1:9000` | RustFS host port |
+| `MEDIA_S3_ENDPOINT` | `http://127.0.0.1:9200` | RustFS host port |
 | `MEDIA_S3_REGION` | `us-east-1` | SDK region; unused by local RustFS |
 | `MEDIA_S3_BUCKET` | `friendfold-media` | Created on first `s3` driver start if missing |
 | `MEDIA_S3_ACCESS_KEY` / `MEDIA_S3_SECRET_KEY` | `friendfold` | Local RustFS access/secret. Not for production. |
 | `MEDIA_S3_USE_SSL` | `false` | |
 | `MEDIA_S3_PATH_STYLE` | `true` | Required for local RustFS |
-| `PORT` | `3000` | Next.js |
+| `PORT` | `3010` | Next.js |
 
 ### Client IP behind a proxy
 
@@ -212,7 +212,7 @@ CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typechec
 
 **Mailpit UI is empty.** API `SMTP_HOST`/`SMTP_PORT` must be `127.0.0.1:1025`. Sign-up still succeeds if SMTP fails (mail is best-effort).
 
-**CORS / browser fetch fails.** `WEB_ORIGIN` must be exactly the Next.js origin (`http://localhost:3000` by default).
+**CORS / browser fetch fails.** `WEB_ORIGIN` must be exactly the Next.js origin (`http://localhost:3010` by default).
 
 **`sqlc-diff` fails.** Regenerated code is stale. `make sqlc` and commit `backend/internal/**/sqlc`.
 
@@ -220,13 +220,13 @@ CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typechec
 
 **`npm install` in `frontend/` fails / “must be installed with pnpm”.** Use Corepack pnpm 12.18.0 (`pnpm install`). Do not commit `package-lock.json`.
 
-**RustFS console login fails / the API stops with `blob: make bucket` / uploads fail.** Host port **9000**. Access/secret are the local-only Compose values `friendfold` / `friendfold`. `make api` needs RustFS running (`make up`); `make api MEDIA_DRIVER=fs` does not. The container user is `10001`; a named volume needs no extra `chown`. Health is `GET http://127.0.0.1:9000/health`.
+**RustFS console login fails / the API stops with `blob: make bucket` / uploads fail.** Host port **9200**. Access/secret are the local-only Compose values `friendfold` / `friendfold`. `make api` needs RustFS running (`make up`); `make api MEDIA_DRIVER=fs` does not. The container user is `10001`; a named volume needs no extra `chown`. Health is `GET http://127.0.0.1:9200/health`.
 
 **Older photos do not load after switching `MEDIA_DRIVER`.** Files are not copied between drivers. To copy `backend/data/media` into RustFS, start the API once with `make api` so the bucket exists, then run (needs the AWS CLI):
 
 ```bash
 AWS_ACCESS_KEY_ID=friendfold AWS_SECRET_ACCESS_KEY=friendfold AWS_DEFAULT_REGION=us-east-1 \
-  aws --endpoint-url http://127.0.0.1:9000 s3 sync backend/data/media s3://friendfold-media \
+  aws --endpoint-url http://127.0.0.1:9200 s3 sync backend/data/media s3://friendfold-media \
   --exclude '*' --include '*.jpg' --content-type image/jpeg
 ```
 

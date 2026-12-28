@@ -11,9 +11,9 @@
   },
   "scripts": {
     "preinstall": "node scripts/only-pnpm.cjs",
-    "dev": "next dev",
+    "dev": "next dev -p ${PORT:-3010}",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p ${PORT:-3010}",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",

@@ -1,7 +1,7 @@
 # Local development. `make help` is the default.
 # Pins match docs/features/01-project-foundation.md and CI.
 #
-# Host ports (docker-compose.yml): Postgres 5435→5432, Redis 6377→6379, RustFS 9000/9001.
+# Host ports (docker-compose.yml): Postgres 5435→5432, Redis 6377→6379, RustFS 9200→9000, 9201→9001.
 
 GOOSE_VERSION     := v3.24.3
 SQLC_VERSION      := v1.29.0
@@ -46,7 +46,7 @@ help: ## List targets
 		'Apps' \
 		'  api, backend    go run ./cmd/api (host :8080), media in RustFS' \
 		'                  (MEDIA_DRIVER=fs for a local folder)' \
-		'  frontend        pnpm install && pnpm dev (host :3000)' \
+		'  frontend        pnpm install && pnpm dev (host :3010)' \
 		'  dev             up + migrate, then api and frontend together' \
 		'' \
 		'Checks' \

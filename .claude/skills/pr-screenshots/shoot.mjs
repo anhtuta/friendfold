@@ -8,7 +8,7 @@
 //   SHOT_JARS  folder of curl cookie jars, one file per user name used in the
 //              spec ("user"). Reusing a session avoids the login rate limit.
 //   CHROME     Chrome executable. Default: macOS Google Chrome.
-//   BASE_URL   web app origin. Default: http://localhost:3000
+//   BASE_URL   web app origin. Default: http://localhost:3010
 //
 // spec: array of
 //   { name, user?, path, height?, full?, theme?: "dark" | "light",
@@ -32,7 +32,7 @@ if (!deps) {
   process.exit(2);
 }
 const { chromium } = createRequire(path.join(path.resolve(deps), "x.js"))("playwright-core");
-const baseUrl = process.env.BASE_URL ?? "http://localhost:3000";
+const baseUrl = process.env.BASE_URL ?? "http://localhost:3010";
 const chrome =
   process.env.CHROME ?? "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 

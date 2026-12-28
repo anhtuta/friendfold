@@ -206,7 +206,7 @@ Env (names in `.env.example`, values not committed):
 | `MEDIA_DRIVER` | `fs`; `make api` sets `s3` | `fs` or `s3` |
 | `MEDIA_DIR` | `data/media` | `fs` only; relative to process cwd |
 | `MEDIA_PUBLIC_BASE_URL` | `http://localhost:8080/v1/media` | No trailing slash; CDN in prod |
-| `MEDIA_S3_ENDPOINT` | `http://127.0.0.1:9000` | RustFS host port |
+| `MEDIA_S3_ENDPOINT` | `http://127.0.0.1:9200` | RustFS host port |
 | `MEDIA_S3_REGION` | `us-east-1` | Required by the SDK; unused by local RustFS |
 | `MEDIA_S3_BUCKET` | `friendfold-media` | |
 | `MEDIA_S3_ACCESS_KEY` | empty → local `friendfold` | Local-only default, same idea as Compose Postgres |
@@ -216,7 +216,7 @@ Env (names in `.env.example`, values not committed):
 
 Startup: if `MEDIA_DRIVER=fs` and `WEB_ORIGIN` is https, log a warning (not fatal) that production must use `s3`.
 
-RustFS in Compose (phase 3, image `rustfs/rustfs:1.0.3`): API **9000**, console **9001**, access/secret **local-only** `friendfold`/`friendfold`. `make up` starts it. `make api` uses it, and `make api MEDIA_DRIVER=fs` uses a local folder. The default in code is `fs`. The API creates the bucket on s3-driver start; there is no init sidecar.
+RustFS in Compose (phase 3, image `rustfs/rustfs:1.0.3`): API **9200**, console **9201**, access/secret **local-only** `friendfold`/`friendfold`. `make up` starts it. `make api` uses it, and `make api MEDIA_DRIVER=fs` uses a local folder. The default in code is `fs`. The API creates the bucket on s3-driver start; there is no init sidecar.
 
 `GET /v1/ready` does not ping RustFS or the disk.
 
@@ -349,7 +349,7 @@ Work:
 - Config + `.env.example` names for `MEDIA_*`.
 - RustFS service in `docker-compose.yml`; gitignore `data/media/`.
 - Makefile help text if new targets are needed (`make up` already starts Compose).
-- Update [deployment-local.md](../deployment/deployment-local.md) (ports 9000/9001, env table, troubleshooting).
+- Update [deployment-local.md](../deployment/deployment-local.md) (ports 9200/9201, env table, troubleshooting).
 - No profile HTTP yet.
 
 Acceptance:

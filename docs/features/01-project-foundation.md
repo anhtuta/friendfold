@@ -46,7 +46,7 @@ Stand up the skeleton every later feature depends on: a compilable Go API, a run
 | F-01-03 | `GET /v1/health` returns `200 {"status":"ok"}` without touching Postgres. |
 | F-01-04 | `GET /v1/ready` returns `200` when Postgres and Redis ping succeed, `503` otherwise. |
 | F-01-05 | goose can apply migrations against Compose Postgres; a `platform` ping is enough (no product tables yet). |
-| F-01-06 | Next.js starts on a configurable port (default `3000`), TypeScript `strict` true. |
+| F-01-06 | Next.js starts on a configurable port (default `3010`), TypeScript `strict` true. |
 | F-01-07 | Compose publishes Postgres host `5435` (container `5432`), Redis host `6377` (container `6379`), Mailpit SMTP `1025` and UI `8025`. Host ports avoid colliding with a local Postgres/Redis. |
 | F-01-08 | OpenAPI 3.1 spec validates and includes health, ready, and the error schema. |
 | F-01-09 | CI runs on PRs and on `main`. |
@@ -123,7 +123,7 @@ APP_ENV=development API_ADDR=:8080 go run ./cmd/api
 # GET http://localhost:8080/v1/health  →  {"status":"ok"}
 ```
 
-Env vars used now: `API_ADDR` (default `:8080`), `LOG_LEVEL` (`debug`/`info`/`warn`/`error`, default `info`), `SNOWFLAKE_WORKER_ID` (0–1023, default `1`), `WEB_ORIGIN` (default `http://localhost:3000`). Database and Redis URLs wait for phase 2.
+Env vars used now: `API_ADDR` (default `:8080`), `LOG_LEVEL` (`debug`/`info`/`warn`/`error`, default `info`), `SNOWFLAKE_WORKER_ID` (0–1023, default `1`), `WEB_ORIGIN` (default `http://localhost:3010`). Database and Redis URLs wait for phase 2.
 
 Decisions made while implementing (plan was slightly underspecified):
 
@@ -205,11 +205,11 @@ APP_ENV=development API_ADDR=:8080 go run ./cmd/api
 cd frontend
 pnpm install
 pnpm dev
-# http://localhost:3000       → Friendfold / Into the fold of friends.
-# http://localhost:3000/health → OK when the API ready check succeeds
+# http://localhost:3010       → Friendfold / Into the fold of friends.
+# http://localhost:3010/health → OK when the API ready check succeeds
 ```
 
-`WEB_ORIGIN` (API CORS allowlist) defaults to `http://localhost:3000`. `API_BASE_URL` (Next.js server → Go API) defaults to `http://localhost:8080`. Set either in `.env` / `frontend/.env.local` only to override. `PORT` is Next.js's usual process env (default `3000`).
+`WEB_ORIGIN` (API CORS allowlist) defaults to `http://localhost:3010`. `API_BASE_URL` (Next.js server → Go API) defaults to `http://localhost:8080`. Set either in `.env` / `frontend/.env.local` only to override. `PORT` is Next.js's usual process env (default `3010`).
 
 Decisions / deviations:
 

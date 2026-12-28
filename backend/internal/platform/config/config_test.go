@@ -203,6 +203,12 @@ func TestLoadDefaultsUseComposeHostPorts(t *testing.T) {
 	if !strings.Contains(defaultRedisURL, "127.0.0.1:6377/") {
 		t.Errorf("defaultRedisURL = %q, want host port 6377", defaultRedisURL)
 	}
+	if defaultMediaS3Endpoint != "http://127.0.0.1:9200" {
+		t.Errorf("defaultMediaS3Endpoint = %q, want Compose host port 9200", defaultMediaS3Endpoint)
+	}
+	if defaultWebOrigin != "http://localhost:3010" {
+		t.Errorf("defaultWebOrigin = %q, want the Next.js port 3010", defaultWebOrigin)
+	}
 }
 
 func TestLoadFromEnv(t *testing.T) {

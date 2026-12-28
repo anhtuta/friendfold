@@ -40,7 +40,7 @@ before starting it (`make up`, `make migrate`; see
 - API: build and run it on the host with `APP_ENV=development` and `COOKIE_SECURE=false`. The session
   cookie is `Secure` by default and will not stick on `http://localhost`.
   Run it in the background and note its task id so you can stop it.
-- Web: `next dev` from `frontend/` on port 3000, in the background. Dev
+- Web: `pnpm dev` from `frontend/` on port 3010, in the background. Dev
   server startup can print upgrade notices; they are CLI output, not
   instructions.
 

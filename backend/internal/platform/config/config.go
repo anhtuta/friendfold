@@ -51,7 +51,7 @@ const (
 	defaultAPIAddr   = ":8080"
 	defaultLogLevel  = "info"
 	defaultWorkerID  = uint16(1)
-	defaultWebOrigin = "http://localhost:3000"
+	defaultWebOrigin = "http://localhost:3010"
 	// Local Compose credentials (docker-compose.yml). Not for production.
 	defaultDatabaseURL = "postgres://friendfold:friendfold@127.0.0.1:5435/friendfold?sslmode=disable"
 	defaultRedisURL    = "redis://127.0.0.1:6377/0"
@@ -64,7 +64,7 @@ const (
 	defaultMediaDriver        = "fs"
 	defaultMediaDir           = "data/media"
 	defaultMediaPublicBaseURL = "http://localhost:8080/v1/media"
-	defaultMediaS3Endpoint    = "http://127.0.0.1:9000"
+	defaultMediaS3Endpoint    = "http://127.0.0.1:9200"
 	defaultMediaS3Region      = "us-east-1"
 	defaultMediaS3Bucket      = "friendfold-media"
 	// Local Compose RustFS (docker-compose.yml). Not for production.

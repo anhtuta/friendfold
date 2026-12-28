@@ -1,6 +1,6 @@
 # Local development only. The default Postgres password is not for production.
-# Host ports: Postgres 5435, Redis 6377 (containers stay 5432 / 6379).
-# RustFS S3 API 9000, console 9001 (local-only credentials).
+# Host ports: Postgres 5435, Redis 6377, RustFS S3 API 9200 and console 9201
+# (containers stay 5432, 6379, 9000 and 9001). RustFS credentials are local-only.
 name: friendfold
 
 services:
@@ -44,8 +44,8 @@ services:
     image: rustfs/rustfs:1.0.3
     user: "10001:10001"
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "9200:9000"
+      - "9201:9001"
     environment:
       RUSTFS_ACCESS_KEY: friendfold
       RUSTFS_SECRET_KEY: friendfold
