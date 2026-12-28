@@ -96,7 +96,7 @@ PNGs go through Git LFS (`.gitattributes` tracks `*.png`) into
 ```bash
 cp "$SCRATCH/out/"*.png docs/web/screenshots/
 git add docs/web/screenshots/<each file you made>
-git commit -m "docs(web): add screenshots of <what>"   # plus the attribution line
+git commit -m "docs(web) f-NN: add screenshots of <what>"   # plus the attribution line
 git push
 git lfs ls-files | grep <name>   # confirm they are LFS objects
 ```

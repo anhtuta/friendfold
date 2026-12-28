@@ -17,7 +17,7 @@ frontend/coverage/
 pnpm-debug.log*
 
 # Local object storage (MEDIA_DRIVER=fs)
-data/media/
+**/data/media/
 
 # OS
 .DS_Store

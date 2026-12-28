@@ -1,18 +1,20 @@
 # Commits and style
 
-## Conventional Commits
+## Commit messages
 
 ```
-type(scope): imperative summary
+type(scope) id: imperative summary
 ```
+
+This is Conventional Commits with an ID added. The ID says what the commit is for: `f-NN` for a feature plan, `bug-NN` for a bug, or `td-NN` for tech debt, in lowercase and with the number from its doc. Leave it out only when none applies, such as a change to these rules: `docs: summary`.
 
 Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`.
 
 Scopes: `auth`, `profile`, `friend`, `post`, `feed`, `reaction`, `comment`, `notification`, `safety`, `platform`, `web`, `docs`, `ci`.
 
-Examples: `feat(auth): verify email with one-time token`, `docs(feed): mark phase 2 shipped`.
+Examples: `feat(auth) f-02: verify email with one-time token`, `fix(friend) bug-02: stop a block and an accept from racing`, `fix(platform) td-02: load friends in one query`.
 
-Do not put multiple unrelated types in one commit. PR titles match the primary commit type.
+Do not put multiple unrelated types in one commit. PR titles use the same format, with the type and ID of the main commit.
 
 **Git LFS:** binary files (images, video, fonts, and other non-text assets) must go through Git LFS (see `.gitattributes`). Do not commit them as regular git blobs.
 

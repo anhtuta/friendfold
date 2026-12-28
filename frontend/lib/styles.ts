@@ -49,7 +49,7 @@ export const postAuthorClass = `${nameLink} text-[17px] leading-6 font-bold`;
 /** The author of a comment. */
 export const commentAuthorClass = `${nameLink} text-[15px] leading-[22px] font-bold`;
 
-/** A label around its field. The field needs a top margin. */
+/** A label around its field, or a title above a photo. What follows needs a top margin. */
 export const labelClass = "block text-[15px] leading-5 font-semibold text-foreground";
 
 const field =
@@ -111,6 +111,9 @@ export const headingLinkClass = "text-foreground underline-offset-3 hover:underl
 
 /** The name of the page or person. Add the size. */
 export const pageHeadingClass = "font-extrabold tracking-[-0.02em] text-balance wrap-anywhere";
+
+/** The heading of Friends and of the settings pages. */
+export const largePageHeadingClass = `${pageHeadingClass} text-[44px] leading-[1.08]`;
 
 const tab =
   "min-h-11 flex-auto cursor-pointer rounded-full px-4.5 py-2 text-[15px] leading-6 font-semibold";

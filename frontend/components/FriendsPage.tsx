@@ -36,7 +36,7 @@ import {
   dangerButtonClass,
   dangerConfirmButtonClass,
   loadMoreRowClass,
-  pageHeadingClass,
+  largePageHeadingClass,
   primaryButtonClass,
   secondaryButtonClass,
   tabClass,
@@ -145,7 +145,7 @@ export function FriendsPage() {
 
   return (
     <main className={`${columnWidthClass} pt-12 pb-16`}>
-      <h1 className={`${pageHeadingClass} text-[44px] leading-[1.08]`}>{friendsHeading}</h1>
+      <h1 className={largePageHeadingClass}>{friendsHeading}</h1>
       <div role="tablist" aria-label={friendsHeading} className={`${tabListClass} mt-6`}>
         <button
           type="button"

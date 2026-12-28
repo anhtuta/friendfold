@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -87,6 +87,22 @@ describe("ProfileFriends", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: profileFriendsHeading(0) }),
     ).toBeInTheDocument();
+  });
+
+  it("shows the heading as plain text, not a link to itself", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(
+        jsonResponse({ items: [], nextCursor: null, friendCount: 0 }),
+      ),
+    );
+    renderFriends(viewer);
+    const heading = await screen.findByRole("heading", {
+      level: 2,
+      name: profileFriendsHeading(0),
+    });
+    expect(within(heading).queryByRole("link")).not.toBeInTheDocument();
+    expect(heading.closest("a")).toBeNull();
   });
 
   it("lists friends of the profile owner", async () => {
