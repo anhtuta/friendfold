@@ -18,7 +18,7 @@ import {
   removeAvatarLabel,
   removeCoverLabel,
 } from "@/lib/copy";
-import { dangerButtonClass, fileButtonClass, formCardClass } from "@/lib/styles";
+import { dangerButtonClass, fileButtonClass, formCardClass, labelClass } from "@/lib/styles";
 
 import { Avatar } from "./Avatar";
 import { CoverPhoto } from "./CoverPhoto";
@@ -74,7 +74,7 @@ export function ProfilePhotos({ profile, refresh }: ProfilePhotosProps) {
         <Note kind="error">{error}</Note>
       ) : null}
       <div>
-        <p className="text-[15px] leading-5 font-semibold">{coverLabel}</p>
+        <p className={labelClass}>{coverLabel}</p>
         <div className="mt-2">
           <CoverPhoto
             userId={profile.id}
@@ -114,7 +114,7 @@ export function ProfilePhotos({ profile, refresh }: ProfilePhotosProps) {
         </div>
       </div>
       <div>
-        <p className="text-[15px] leading-5 font-semibold">{avatarLabel}</p>
+        <p className={labelClass}>{avatarLabel}</p>
         <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2">
           <Avatar userId={profile.id} displayName={profile.displayName} src={profile.avatarUrl} size="lg" />
           <label className={fileButtonClass}>

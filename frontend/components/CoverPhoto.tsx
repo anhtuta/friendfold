@@ -5,7 +5,7 @@ type CoverPhotoProps = {
   userId: string;
   displayName: string;
   src: string | null;
-  /** Its height, and corners if they are round. */
+  /** Sets the height, and rounds the corners where needed. */
   className?: string;
 };
 

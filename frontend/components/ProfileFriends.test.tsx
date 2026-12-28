@@ -87,6 +87,7 @@ describe("ProfileFriends", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: profileFriendsHeading(0) }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("lists friends of the profile owner", async () => {

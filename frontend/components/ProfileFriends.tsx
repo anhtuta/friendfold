@@ -20,7 +20,6 @@ import {
 import {
   cardClass,
   cardHeadingClass,
-  headingLinkClass,
   linkClass,
   loadMoreRowClass,
   secondaryButtonClass,
@@ -99,9 +98,7 @@ export function ProfileFriends({ username }: ProfileFriendsProps) {
   return (
     <section id="friends" className={cardClass}>
       <h2 className={cardHeadingClass}>
-        <a href="#friends" className={headingLinkClass}>
-          {friendCount === null ? friendsHeading : profileFriendsHeading(friendCount)}
-        </a>
+        {friendCount === null ? friendsHeading : profileFriendsHeading(friendCount)}
       </h2>
       {friendCount === 0 ? (
         <p className="mt-2 text-muted">{profileFriendsEmpty}</p>

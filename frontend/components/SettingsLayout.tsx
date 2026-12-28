@@ -8,7 +8,7 @@ import {
   settingsNavLabel,
   settingsProfileHeading,
 } from "@/lib/copy";
-import { pageHeadingClass, pageWidthClass, settingsLinkClass } from "@/lib/styles";
+import { largePageHeadingClass, pageWidthClass, settingsLinkClass } from "@/lib/styles";
 
 const pages = [
   { href: "/settings/profile", label: settingsProfileHeading },
@@ -43,7 +43,7 @@ export function SettingsLayout({ current, heading, children }: SettingsLayoutPro
         ))}
       </nav>
       <div className="flex min-w-0 flex-col gap-6">
-        <h1 className={`${pageHeadingClass} text-[44px] leading-[1.08]`}>{heading}</h1>
+        <h1 className={largePageHeadingClass}>{heading}</h1>
         {children}
       </div>
     </main>
