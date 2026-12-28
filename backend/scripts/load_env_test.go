@@ -30,6 +30,15 @@ func TestLoadEnv(t *testing.T) {
 		{name: "environment wins", file: "URL=file\n", env: []string{"URL=shell"}, want: "shell"},
 		{name: "empty environment does not win", file: "URL=file\n", env: []string{"URL="}, want: "file"},
 		{name: "value is not run", file: "URL=$(echo ran)`echo ran`\n", want: "$(echo ran)`echo ran`"},
+		{name: "only blank lines", file: "\n  \n\n", want: "default"},
+		{name: "export prefix", file: "export URL=yes\n", want: "yes"},
+		{name: "comment after a value", file: "URL=yes # no\n", want: "yes"},
+		{name: "comment after an empty value", file: "URL= # no\n", want: "default"},
+		{name: "comment after quotes", file: "URL=\"a # b\" # no\n", want: "a # b"},
+		{name: "hash inside a value", file: "URL=http://h/#a\n", want: "http://h/#a"},
+		{name: "last duplicate wins", file: "URL=first\nURL=second\n", want: "second"},
+		{name: "empty last duplicate keeps the default", file: "URL=first\nURL=\n", want: "default"},
+		{name: "environment wins over duplicates", file: "URL=first\nURL=second\n", env: []string{"URL=shell"}, want: "shell"},
 		{name: "invalid names are skipped", file: "a b=1\nX;echo=1\n1A=1\n=1\nURL=yes\n", want: "yes"},
 	}
 	for _, tt := range tests {
