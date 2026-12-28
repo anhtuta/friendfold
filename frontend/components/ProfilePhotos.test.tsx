@@ -112,8 +112,8 @@ describe("ProfilePhotos", () => {
     await user.click(screen.getByRole("button", { name: removeCoverLabel }));
     await waitFor(() => expect(refresh).toHaveBeenCalledTimes(2));
     expect(fetchMock.mock.calls.map(([input, init]) => [init?.method, String(input)])).toEqual([
-      ["POST", expect.stringMatching(/\/cover$/)],
-      ["DELETE", expect.stringMatching(/\/cover$/)],
+      ["POST", expect.stringMatching(/\/v1\/me\/profile\/cover$/)],
+      ["DELETE", expect.stringMatching(/\/v1\/me\/profile\/cover$/)],
     ]);
   });
 });
