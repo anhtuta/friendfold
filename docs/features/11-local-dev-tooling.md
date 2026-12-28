@@ -1,6 +1,6 @@
 # Feature 11: Local dev Makefile and deployment docs
 
-**Status:** In progress (phase 3)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 2
 
@@ -67,7 +67,7 @@ No schema change. `make seed` fills existing tables:
 | `friend_requests` | 500,000 accepted, plus some pending, declined, and cancelled | One accepted request per friendship. No pending request between friends |
 | `blocks` | A few hundred | Never between friends |
 | `posts` | 100,000 | Mostly `public` and `friends`, a few `only_me`. The newest 3,000 are `public`, because a `friends` post cannot get more likes than its author has friends |
-| `reactions`, `comments` | About 5,000,000 each | Each post has 1 to 1,000 likes and 1 to 1,000 comments: the newest 3,000 posts have about 500 to 1,000 of each, falling with age, and older posts mostly have a few dozen or fewer. Some comments are replies |
+| `reactions`, `comments` | About 4,400,000 likes and 4,700,000 comments | Each post has 1 to 1,000 likes and 1 to 1,000 comments: the newest 3,000 posts have about 450 to 1,000 of each, falling with age, and older posts mostly have a few dozen or fewer. Some comments are replies |
 | `reaction_counts`, `comment_counts`, `comments.reply_count` | One per post or comment | Always equal to the real rows |
 | `notifications` | Recent activity only | Some unread |
 | `auth_tokens`, `outbox_events` | 0 | The API would process seeded outbox events |
@@ -76,7 +76,7 @@ No schema change. `make seed` fills existing tables:
 - **Who interacts:** only people who can see a post like it or comment on it, and never across a block. An `only_me` post has just its author's own like and comments.
 - **Dates:** from January 2010 to the time of the run, never in the future. Nothing happens before its cause: a user joins before making friends or posting, and a post exists before its likes and comments.
 - **IDs:** Snowflake time starts in 2026 ([ADR 0006](../decisions/0006-snowflake-ids.md)), so it cannot hold earlier dates. Seeded rows use small sequential IDs in date order, which are far below any ID the API creates.
-- **Size:** about 2 GB with indexes (estimate; measure it in phase 3). An even spread of 1 to 1,000 would be about 100 million rows and 15 to 20 GB.
+- **Size:** 1.8 GB with indexes, measured. A run took under 3 minutes on the owner's Mac. An even spread of 1 to 1,000 would be about 100 million rows and 15 to 20 GB.
 
 ## API endpoints
 
@@ -138,13 +138,13 @@ Work:
 
 Acceptance:
 
-- [ ] With those two lines the API uses `friendfold_test`. With them empty, or without `.env`, it uses `friendfold`.
+- [x] With those two lines the API uses `friendfold_test`. With them empty, or without `.env`, it uses `friendfold`.
 - [x] `make api DATABASE_URL=…` wins over `.env`.
 - [x] `make test` and `make test-db` still pass and do not touch either database.
 
 ### Phase 3 — `make seed`
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -154,10 +154,10 @@ Work:
 
 Acceptance:
 
-- [ ] `make seed` finishes on a clean machine after `make up`, and works again when run twice.
-- [ ] The row counts and rules in the data model hold, including totals equal to real rows.
-- [ ] Logging in as `user1@example.com` with `password123` shows a feed whose first page has posts with hundreds of likes and comments.
-- [ ] `friendfold` is unchanged.
+- [x] `make seed` finishes on a clean machine after `make up`, and works again when run twice.
+- [x] The row counts and rules in the data model hold, including totals equal to real rows.
+- [x] Logging in as `user1@example.com` with `password123` shows a feed whose first page has posts with hundreds of likes and comments.
+- [x] `friendfold` is unchanged.
 
 ## Testing plan
 
@@ -165,6 +165,8 @@ Acceptance:
 - Go: existing config default tests; URL fixtures that used host `5432`/`6379`.
 - Frontend: existing unit tests (API origin is still `:8080`).
 - Docs: relative links exist on disk.
+- Phase 2: `backend/scripts/load_env_test.go` runs the `.env` loader in CI.
+- Phase 3: `make seed` ends with `backend/db/seed/verify.sql`, which fails if a rule in the data model does not hold. CI does not run it.
 - No UI screenshots (no user-visible UI).
 
 ## Open questions
