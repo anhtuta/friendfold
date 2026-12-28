@@ -10,7 +10,10 @@ REDOCLY_VERSION   := 1.34.5
 GOVULNCHECK_VERSION := v1.11.0
 
 POSTGRES_HOST_PORT ?= 5435
-DATABASE_URL       ?= postgres://friendfold:friendfold@127.0.0.1:$(POSTGRES_HOST_PORT)/friendfold?sslmode=disable
+LOCAL_DATABASE_URL := postgres://friendfold:friendfold@127.0.0.1:$(POSTGRES_HOST_PORT)/friendfold?sslmode=disable
+
+# Loads the root .env into a recipe. Variables that are already set win.
+LOAD_ENV := . backend/scripts/load-env.sh
 
 COMPOSE   ?= docker compose
 GOTOOLCHAIN ?= auto
@@ -40,12 +43,13 @@ help: ## List targets
 		'  logs            Follow Compose logs' \
 		'' \
 		'Migrations' \
-		'  migrate         goose $(GOOSE_VERSION) up (DSN host port $(POSTGRES_HOST_PORT))' \
+		'  migrate         goose $(GOOSE_VERSION) up (DATABASE_URL, default host port $(POSTGRES_HOST_PORT))' \
 		'  migrate-down    goose down (local/dev only)' \
 		'' \
 		'Apps' \
 		'  api, backend    go run ./cmd/api (host :8080), media in RustFS' \
 		'                  (MEDIA_DRIVER=fs for a local folder)' \
+		'                  api and migrate read .env' \
 		'  frontend        pnpm install && pnpm dev (host :3010)' \
 		'  dev             up + migrate, then api and frontend together' \
 		'' \
@@ -73,15 +77,16 @@ down: ## Stop Compose services
 logs: ## Follow Compose logs
 	$(COMPOSE) logs -f
 
-migrate: ## Apply goose migrations to Compose Postgres
-	cd backend && GOTOOLCHAIN=$(GOTOOLCHAIN) $(GOOSE) -dir db/migrations postgres "$(DATABASE_URL)" up
+# DATABASE_URL, from .env or the caller, picks the database. The default is Compose Postgres.
+migrate: ## Apply goose migrations
+	@$(LOAD_ENV) && cd backend && GOTOOLCHAIN=$(GOTOOLCHAIN) $(GOOSE) -dir db/migrations postgres "$${DATABASE_URL:-$(LOCAL_DATABASE_URL)}" up
 
 migrate-down: ## Roll back the last goose migration
-	cd backend && GOTOOLCHAIN=$(GOTOOLCHAIN) $(GOOSE) -dir db/migrations postgres "$(DATABASE_URL)" down
+	@$(LOAD_ENV) && cd backend && GOTOOLCHAIN=$(GOTOOLCHAIN) $(GOOSE) -dir db/migrations postgres "$${DATABASE_URL:-$(LOCAL_DATABASE_URL)}" down
 
 # Media goes to Compose RustFS. MEDIA_DRIVER=fs uses backend/data/media instead.
 api: ## Run the Go API on the host
-	cd backend && APP_ENV=$(or $(APP_ENV),development) MEDIA_DRIVER=$(or $(MEDIA_DRIVER),s3) CGO_ENABLED=0 go run ./cmd/api
+	@$(LOAD_ENV) && cd backend && APP_ENV="$${APP_ENV:-development}" MEDIA_DRIVER="$${MEDIA_DRIVER:-s3}" CGO_ENABLED=0 go run ./cmd/api
 
 backend: api ## Alias for api
 
@@ -99,7 +104,7 @@ test-backend: ## Go tests
 	cd backend && CGO_ENABLED=0 go test ./...
 
 test-db: ## Go tests, including store tests on throwaway databases in Compose Postgres
-	cd backend && CGO_ENABLED=0 TEST_DATABASE_URL="$(DATABASE_URL)" go test ./...
+	cd backend && CGO_ENABLED=0 TEST_DATABASE_URL="$(or $(DATABASE_URL),$(LOCAL_DATABASE_URL))" go test ./...
 
 test-frontend: ## Frontend unit tests
 	cd frontend && pnpm install && pnpm test

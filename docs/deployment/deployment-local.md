@@ -16,7 +16,7 @@ From the repo root, `make help` lists targets. This page uses those targets.
 | Node.js **22** + pnpm **12.18.0** | CI Node 22; Corepack pin in `frontend/package.json` | `frontend/pnpm-lock.yaml`. `corepack enable` then `corepack prepare pnpm@12.18.0 --activate`. Do not use npm/yarn in `frontend/`. |
 | GNU make | macOS 3.81 or Linux 4.x | `make help` is the default target |
 
-Optional: copy `.env.example` to `.env` only when you need to override defaults. The Compose Postgres password is **local-only**.
+Optional: copy `.env.example` to `.env` only when you need to override defaults. `make api`, `make dev`, and `make migrate` read it (see [Switching databases](#switching-databases)). The Compose Postgres password is **local-only**.
 
 ## Quick start
 
@@ -113,6 +113,22 @@ make sqlc-diff      # sqlc diff (same check as CI)
 Store tests need a real Postgres server, named by `TEST_DATABASE_URL`. Each test creates its own database, applies every migration, and drops it afterwards, so your development data is untouched. Without the variable these tests **skip** locally and **fail** in CI.
 
 `DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the Compose host ports so `make api` works without a filled `.env`. If you start the API without make, set `APP_ENV=development` yourself. `DATABASE_READ_URL` falls back to `DATABASE_URL`.
+
+### Switching databases
+
+`make api`, `make dev`, `make migrate`, and `make migrate-down` read the root `.env`. To use another local database, set both lines and restart the API:
+
+```bash
+DATABASE_URL=postgres://friendfold:friendfold@127.0.0.1:5435/friendfold_test?sslmode=disable
+REDIS_URL=redis://127.0.0.1:6377/1
+```
+
+The second line uses another Redis database, so sessions and cached data do not mix. Leave both empty to go back to `friendfold`.
+
+- Empty values keep the defaults below.
+- A variable set in the shell or on the command line wins: `make api DATABASE_URL=…`.
+- `make migrate` changes whatever database `.env` names. Never put a production URL there.
+- `make test-db` ignores `.env`. `go run ./cmd/api` without make does too.
 
 ## Frontend (Next.js)
 
