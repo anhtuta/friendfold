@@ -4,6 +4,7 @@
 #
 # Local only. The database name is fixed, and everything goes through the
 # Compose Postgres container, so no other database or server can be changed.
+# It ignores DATABASE_URL, in .env or the shell, on purpose: it drops its target.
 set -euo pipefail
 cd "$(dirname "$0")/../../.."
 
@@ -22,6 +23,7 @@ fi
 echo "Recreating $DB"
 pg dropdb --if-exists --force -U friendfold "$DB"
 pg createdb -U friendfold "$DB"
+# make migrate reads .env too, but a value given here wins.
 make -s migrate DATABASE_URL="$URL"
 
 sql <backend/db/seed/seed.sql

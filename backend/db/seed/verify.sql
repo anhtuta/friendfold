@@ -97,8 +97,11 @@ SELECT * FROM (VALUES
                FROM notifications WHERE recipient_id <= 100 GROUP BY recipient_id) AS n)),
     ('notifications point to real rows',
         NOT EXISTS (SELECT 1 FROM notifications AS n
+            LEFT JOIN users AS r ON r.id = n.recipient_id LEFT JOIN users AS a ON a.id = n.actor_id
             LEFT JOIN posts AS p ON p.id = n.post_id LEFT JOIN comments AS c ON c.id = n.comment_id
-            WHERE (n.post_id IS NOT NULL AND p.id IS NULL)
+            WHERE r.id IS NULL
+              OR (n.actor_id IS NOT NULL AND a.id IS NULL)
+              OR (n.post_id IS NOT NULL AND p.id IS NULL)
               OR (n.comment_id IS NOT NULL AND (c.id IS NULL OR c.author_id <> n.actor_id OR c.post_id <> n.post_id)))),
     ('dates are from 2010 to now',
         (SELECT min(created_at) >= '2010-01-01' AND max(created_at) <= now() FROM users)
