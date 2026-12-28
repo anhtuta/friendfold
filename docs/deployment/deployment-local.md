@@ -114,6 +114,22 @@ Store tests need a real Postgres server, named by `TEST_DATABASE_URL`. Each test
 
 `DATABASE_URL`, `DATABASE_READ_URL`, and `REDIS_URL` default to the Compose host ports so `make api` works without a filled `.env`. If you start the API without make, set `APP_ENV=development` yourself. `DATABASE_READ_URL` falls back to `DATABASE_URL`.
 
+### Test data
+
+```bash
+make seed   # needs make up; takes about 3 minutes and 2 GB of disk
+```
+
+This drops and recreates the `friendfold_test` database, loads generated data, and checks it. It never touches `friendfold`. Run it again to reset the data, for example after tests changed it. To use the database, see [Switching databases](#switching-databases).
+
+- 10,000 users, 100,000 posts, and about 4.4 million likes and 4.7 million comments, dated from 2010 to the moment you ran it.
+- Log in as `user1@example.com` to `user10000@example.com`. Every password is `password123`.
+- `user1` to `user100` have the most friends, posts, and notifications.
+- The newest 3,000 posts have hundreds of likes and comments each. They are at the top of the feed.
+- There are no photos.
+
+The rules behind the data are in [feature 11](../features/11-local-dev-tooling.md#data-model).
+
 ### Switching databases
 
 `make api`, `make dev`, `make migrate`, and `make migrate-down` read the root `.env`. To use another local database, set both lines and restart the API:

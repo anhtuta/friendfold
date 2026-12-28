@@ -24,7 +24,7 @@ GOLANGCI_LINT := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@$
 
 .DEFAULT_GOAL := help
 
-.PHONY: help up down logs migrate migrate-down \
+.PHONY: help up down logs migrate migrate-down seed \
   api backend frontend dev \
   test test-backend test-db test-frontend \
   lint lint-backend lint-frontend openapi openapi-types \
@@ -45,6 +45,7 @@ help: ## List targets
 		'Migrations' \
 		'  migrate         goose $(GOOSE_VERSION) up (DATABASE_URL, default host port $(POSTGRES_HOST_PORT))' \
 		'  migrate-down    goose down (local/dev only)' \
+		'  seed            recreate friendfold_test with generated data (needs make up)' \
 		'' \
 		'Apps' \
 		'  api, backend    go run ./cmd/api (host :8080), media in RustFS' \
@@ -83,6 +84,9 @@ migrate: ## Apply goose migrations
 
 migrate-down: ## Roll back the last goose migration
 	@$(LOAD_ENV) && cd backend && GOTOOLCHAIN=$(GOTOOLCHAIN) $(GOOSE) -dir db/migrations postgres "$${DATABASE_URL:-$(LOCAL_DATABASE_URL)}" down
+
+seed: ## Recreate friendfold_test with generated data
+	backend/db/seed/seed.sh
 
 # Media goes to Compose RustFS. MEDIA_DRIVER=fs uses backend/data/media instead.
 api: ## Run the Go API on the host
