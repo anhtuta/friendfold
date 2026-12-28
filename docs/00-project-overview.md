@@ -148,7 +148,7 @@ New pages target **WCAG 2.2 Level AA**: labeled inputs, keyboard operation, visi
 - Plan doc per feature; one phase per PR; ADRs for lasting choices; OpenAPI before code; migrations for every schema change.
 - golangci-lint + `tsc --noEmit` + tests in CI.
 - Module boundaries as in [ADR 0004](decisions/0004-modular-monolith.md). No shared "utils" dumping ground; put helpers in `internal/platform`.
-- Conventional Commits.
+- Commit messages name their feature, bug or tech debt ID ([AGENTS.md](../AGENTS.md), section h).
 
 ## High-level architecture
 

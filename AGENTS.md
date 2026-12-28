@@ -140,7 +140,9 @@ Next number is `0016`. Status is `Proposed`, `Accepted`, `Superseded by NNNN`, o
 
 ## (h) Commits and style
 
-**Conventional Commits:** `type(scope): summary`
+**Commit messages:** `type(scope) id: summary`, for example `feat(web) f-13: add the account menu` or `fix(platform) td-02: load friends in one query`. This is Conventional Commits with an ID added.
+
+The ID says what the commit is for: `f-NN` for a feature plan, `bug-NN` for a bug, or `td-NN` for tech debt, in lowercase and with the number from its doc. Leave it out only when none applies, such as a change to these rules: `docs: summary`. PR titles use the same format.
 
 Types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`. Scopes match modules (`auth`, `profile`, `friend`, `post`, `feed`, `reaction`, `comment`, `notification`, `safety`, `platform`) or `docs`, `web`.
 

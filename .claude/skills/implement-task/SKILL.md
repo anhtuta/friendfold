@@ -142,7 +142,7 @@ Run the checks that match what you changed. Docs-only changes still go through e
 
 ## 5. Git and PRs (local session)
 
-- Conventional Commits: `type(scope): summary`. Scopes: `auth`, `profile`, `friend`, `post`, `feed`, `reaction`, `comment`, `notification`, `safety`, `platform`, `web`, `docs`, `ci`.
+- Commit messages and PR titles: `type(scope) id: summary`, where the ID is `f-NN`, `bug-NN` or `td-NN` (AGENTS.md section h). Scopes: `auth`, `profile`, `friend`, `post`, `feed`, `reaction`, `comment`, `notification`, `safety`, `platform`, `web`, `docs`, `ci`.
 - Create or reuse a focused branch. Push when the slice is ready for review (`git push -u origin <branch>`).
 - Open a PR with the tools **this local session actually has** (normally `gh`). Include merge order if stacked.
 - If you cannot authenticate or have no PR tool: **leave the branch (and patch)**, and in the handoff name the exact blocker (e.g. `gh` not logged in, missing `pull_requests: write`). Do not invent a PR URL or claim the work was merged.
