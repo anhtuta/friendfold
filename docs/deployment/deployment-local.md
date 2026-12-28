@@ -2,7 +2,7 @@
 
 How to run Friendfold on a laptop. Production deploy is later (`docs/deployment/deployment-prod.md` is not written yet).
 
-Compose runs **Postgres, Redis, Mailpit, and RustFS**. The Go API and Next.js app run **on the host**. Never point this workflow at a production database. The API default object store is a **local directory** (`MEDIA_DRIVER=fs`); RustFS is there so `MEDIA_DRIVER=s3` can be exercised without AWS.
+Compose runs **Postgres, Redis, Mailpit, and RustFS**. The Go API and Next.js app run **on the host**. Never point this workflow at a production database. `make api` stores media in **RustFS** (`MEDIA_DRIVER=s3`), the same driver production uses. `make api MEDIA_DRIVER=fs` uses a **local directory** instead.
 
 From the repo root, `make help` lists targets. This page uses those targets.
 
@@ -72,7 +72,7 @@ If an old `.env` still has `127.0.0.1:5432` or `:6379`, the API will miss Compos
 | `postgres` | `postgres:16` | System of record. User `friendfold`, password `friendfold`, db `friendfold`. Volume `postgres_data`. Healthcheck `pg_isready`. |
 | `redis` | `redis:7` | Sessions, cache, rate limits (ready check is `PING`). Healthcheck `redis-cli ping`. |
 | `mailpit` | `axllent/mailpit` | Dev SMTP catcher. No auth. Not for production. |
-| `rustfs` | `rustfs/rustfs:1.0.3` | S3-compatible object storage. Access/secret `friendfold`/`friendfold` (local-only). Volume `rustfs_data`. Runs as uid `10001`. Default API driver is still `fs`. The API creates the bucket on `MEDIA_DRIVER=s3` start. |
+| `rustfs` | `rustfs/rustfs:1.0.3` | S3-compatible object storage. Access/secret `friendfold`/`friendfold` (local-only). Volume `rustfs_data`. Runs as uid `10001`. `make api` stores media here. The API creates the bucket on `MEDIA_DRIVER=s3` start. |
 
 ```bash
 make up      # docker compose up -d
@@ -102,7 +102,7 @@ Never edit a migration that already landed on `main`; add a new file.
 Module `github.com/anhtuta/friendfold/backend`. Process: `backend/cmd/api`. Health: `GET /v1/health` (no DB). Ready: `GET /v1/ready` (write Postgres + Redis ping).
 
 ```bash
-make api            # APP_ENV=development CGO_ENABLED=0 go run ./cmd/api  (alias: make backend)
+make api            # APP_ENV=development MEDIA_DRIVER=s3 CGO_ENABLED=0 go run ./cmd/api  (alias: make backend)
 make test-backend   # CGO_ENABLED=0 go test ./...
 make test-db        # same, plus store tests on Compose Postgres (needs make up)
 make lint-backend   # golangci-lint v2.16.0
@@ -165,8 +165,8 @@ These defaults apply only when `APP_ENV=development`. Otherwise the API does not
 | `SMTP_USERNAME` / `SMTP_PASSWORD` | empty | Mailpit has no auth |
 | `SMTP_FROM` | `Friendfold <friendfold@localhost>` | API |
 | `SMTP_STARTTLS` | `false` | API |
-| `MEDIA_DRIVER` | `fs` | `fs` or `s3` ([ADR 0009](../decisions/0009-object-storage.md)) |
-| `MEDIA_DIR` | `data/media` | `fs` driver directory (gitignored) |
+| `MEDIA_DRIVER` | `fs` (`make api` and `make dev` set `s3`) | `fs` or `s3` ([ADR 0009](../decisions/0009-object-storage.md)) |
+| `MEDIA_DIR` | `data/media` | `fs` driver directory (gitignored), relative to where the API runs: `backend/data/media` with `make api` |
 | `MEDIA_PUBLIC_BASE_URL` | `http://localhost:8080/v1/media` | Prefix for `avatarUrl` / `coverUrl` |
 | `MEDIA_S3_ENDPOINT` | `http://127.0.0.1:9000` | RustFS host port |
 | `MEDIA_S3_REGION` | `us-east-1` | SDK region; unused by local RustFS |
@@ -220,6 +220,14 @@ CI (GitHub Actions) runs the same backend test/lint/sqlc-diff, frontend typechec
 
 **`npm install` in `frontend/` fails / “must be installed with pnpm”.** Use Corepack pnpm 12.18.0 (`pnpm install`). Do not commit `package-lock.json`.
 
-**RustFS console login fails / `MEDIA_DRIVER=s3` Put errors.** Host port **9000**. Access/secret are the local-only Compose values `friendfold` / `friendfold`. Default `MEDIA_DRIVER=fs` does not need RustFS; `make api` still works if RustFS is down. The container user is `10001`; a named volume needs no extra `chown`. Health is `GET http://127.0.0.1:9000/health`.
+**RustFS console login fails / the API stops with `blob: make bucket` / uploads fail.** Host port **9000**. Access/secret are the local-only Compose values `friendfold` / `friendfold`. `make api` needs RustFS running (`make up`); `make api MEDIA_DRIVER=fs` does not. The container user is `10001`; a named volume needs no extra `chown`. Health is `GET http://127.0.0.1:9000/health`.
+
+**Older photos do not load after switching `MEDIA_DRIVER`.** Files are not copied between drivers. To copy `backend/data/media` into RustFS, start the API once with `make api` so the bucket exists, then run (needs the AWS CLI):
+
+```bash
+AWS_ACCESS_KEY_ID=friendfold AWS_SECRET_ACCESS_KEY=friendfold AWS_DEFAULT_REGION=us-east-1 \
+  aws --endpoint-url http://127.0.0.1:9000 s3 sync backend/data/media s3://friendfold-media \
+  --exclude '*' --include '*.jpg' --content-type image/jpeg
+```
 
 **`make lint-backend` downloads a lot on first run.** It uses `go run` golangci-lint **v2.16.0** (same pin as CI). Later runs are cached in the module cache.

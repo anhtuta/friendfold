@@ -196,14 +196,14 @@ profile/{userId}/{kind}/{snowflake}.jpg
 
 | `MEDIA_DRIVER` | Default | Behavior |
 | --- | --- | --- |
-| `fs` | **yes (local)** | Files under `MEDIA_DIR` (default `data/media`, gitignored). `Get` reads the file. |
-| `s3` | production; optional local | S3-compatible (RustFS / R2 / AWS). Path-style. Create bucket on startup if missing. |
+| `fs` | in code | Files under `MEDIA_DIR` (default `data/media`, gitignored). `Get` reads the file. |
+| `s3` | `make api`; production | S3-compatible (RustFS / R2 / AWS). Path-style. Create bucket on startup if missing. |
 
 Env (names in `.env.example`, values not committed):
 
 | Variable | Default (local) | Notes |
 | --- | --- | --- |
-| `MEDIA_DRIVER` | `fs` | `fs` or `s3` |
+| `MEDIA_DRIVER` | `fs`; `make api` sets `s3` | `fs` or `s3` |
 | `MEDIA_DIR` | `data/media` | `fs` only; relative to process cwd |
 | `MEDIA_PUBLIC_BASE_URL` | `http://localhost:8080/v1/media` | No trailing slash; CDN in prod |
 | `MEDIA_S3_ENDPOINT` | `http://127.0.0.1:9000` | RustFS host port |
@@ -216,7 +216,7 @@ Env (names in `.env.example`, values not committed):
 
 Startup: if `MEDIA_DRIVER=fs` and `WEB_ORIGIN` is https, log a warning (not fatal) that production must use `s3`.
 
-RustFS in Compose (phase 3, image `rustfs/rustfs:1.0.3`): API **9000**, console **9001**, access/secret **local-only** `friendfold`/`friendfold`. `make up` starts it. Default driver stays `fs` so a down RustFS does not break `make api`. Document `MEDIA_DRIVER=s3` for the production-shaped path. The API creates the bucket on s3-driver start; there is no init sidecar.
+RustFS in Compose (phase 3, image `rustfs/rustfs:1.0.3`): API **9000**, console **9001**, access/secret **local-only** `friendfold`/`friendfold`. `make up` starts it. `make api` uses it, and `make api MEDIA_DRIVER=fs` uses a local folder. The default in code is `fs`. The API creates the bucket on s3-driver start; there is no init sidecar.
 
 `GET /v1/ready` does not ping RustFS or the disk.
 
@@ -458,7 +458,7 @@ When **all eight implementation phases are Done**, set this feature **Status** t
 - Handler: lazy me, public GET hides email, 404 unknown, 401/403, 409 taken and cooldown, 429 shape, multipart happy path and GIF reject, media GET 200/404, path traversal 404.
 - Authz: blocked viewer 404 once a fake `BlockChecker` returns true; `only_me` N/A here.
 - Frontend: profile found/404, onboarding blocks `/`, settings save, upload control.
-- Manual: `make up && make migrate && make api` + `make frontend`; Mailpit unused. Optional `MEDIA_DRIVER=s3` against Compose RustFS.
+- Manual: `make up && make migrate && make api` + `make frontend`; Mailpit unused. Media goes to Compose RustFS; optional `MEDIA_DRIVER=fs`.
 
 ## Open questions
 
@@ -467,7 +467,7 @@ Resolved in this version (v2):
 - **Profile visibility:** **Public.** Posts still honor post privacy in 05.
 - **Username immutability:** **Changeable, 14-day cooldown** after each successful set.
 - **Username vs handle:** **One identifier**, called username, URL `/u/{username}`, UI `@username`.
-- **Where files live in dev:** **`ObjectStore` with `fs` default**; RustFS in Compose for the `s3` driver ([ADR 0009](../decisions/0009-object-storage.md)).
+- **Where files live in dev:** **`ObjectStore`**; `make api` uses the `s3` driver with RustFS in Compose, and `fs` is optional ([ADR 0009](../decisions/0009-object-storage.md)).
 - **Thumbnails:** **One transcoded JPEG per upload** (max long edge). CDN derivatives later.
 - **Columns on `users` vs `profiles`:** **`profiles` table**; display name remains on `users`.
 - **Cooldown HTTP status:** **409 `username_cooldown`**. Rate limits stay 429.

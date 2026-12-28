@@ -2,7 +2,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-11-17
-- **Amended:** 2026-11-19
+- **Amended:** 2026-11-19, 2026-12-28
 - **Tags:** media, storage, s3, cdn, platform
 
 ## Context
@@ -29,14 +29,14 @@ Drivers:
 
 | Driver | When | Notes |
 | --- | --- | --- |
-| `fs` | Default local | Directory `MEDIA_DIR` (gitignored). `GET /v1/media/*` streams bytes. |
+| `fs` | Optional locally | Directory `MEDIA_DIR` (gitignored). `GET /v1/media/*` streams bytes. |
 | `s3` | RustFS locally; S3/R2 in production | Any S3-compatible API. AWS SDK v2 with path-style addressing when `MEDIA_S3_PATH_STYLE=true`. |
 
 `MEDIA_DRIVER` selects the driver. Production **must** use `s3` (or a later driver); the API must not be the durable disk for user bytes.
 
 Image **validation and transcode** stay in the product module that accepts the upload (`internal/profile` for avatars/covers). The store persists already-trusted bytes. Do not trust client `Content-Type` or filename. DecodeConfig + magic bytes, size cap, pixel cap, re-encode (strips EXIF), then `Put`.
 
-RustFS is added to local Compose (`rustfs/rustfs:1.0.3`, S3 API **9000**, console **9001**) so the `s3` driver is exercisable without AWS. Default driver remains **`fs`** so `make api` still works if RustFS is down. `GET /v1/ready` does **not** ping object storage (cache-shaped dependency; miss/failure is an upload error, not process unreadiness). The API creates `MEDIA_S3_BUCKET` on `s3` driver start if it is missing.
+RustFS is added to local Compose (`rustfs/rustfs:1.0.3`, S3 API **9000**, console **9001**) so the `s3` driver is exercisable without AWS. `make api` uses it (see the 2026-12-28 amendment); the default in code is **`fs`**. `GET /v1/ready` does **not** ping object storage (cache-shaped dependency; miss/failure is an upload error, not process unreadiness). The API creates `MEDIA_S3_BUCKET` on `s3` driver start if it is missing.
 
 ## Amendment (2026-11-19): local S3 is RustFS, not MinIO
 
@@ -45,6 +45,16 @@ RustFS is added to local Compose (`rustfs/rustfs:1.0.3`, S3 API **9000**, consol
 **Change:** local S3-compatible storage is **RustFS** (Apache-2.0). Production is still managed Amazon S3 or Cloudflare R2.
 
 **Why:** MinIO community edition was archived in April 2026. The `minio/minio` and `minio/mc` images were removed from Docker Hub in September 2026, so Compose could not pull them. RustFS 1.0 GA (September 2026) is a drop-in S3-compatible replacement on the same host ports. The Go driver talks AWS SDK v2 to any S3 endpoint (path-style when needed), not a vendor SDK.
+
+## Amendment (2026-12-28): `make api` uses RustFS
+
+**History:** local development used the `fs` driver, so `make api` worked without RustFS.
+
+**Change:** `make api` and `make dev` set `MEDIA_DRIVER=s3` and store media in Compose RustFS. `make api MEDIA_DRIVER=fs` still uses a local folder. The default in code stays `fs`, so tests and a plain `go run` do not need RustFS.
+
+**Why:** the `s3` driver is the one production uses, and almost nothing exercised it. `make api` already needs Compose for Postgres and Redis, so one more service costs little.
+
+**Cost:** the API does not start if RustFS is down. Media is not copied between drivers, so photos stored with one do not load with the other.
 
 ## Consequences
 

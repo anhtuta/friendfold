@@ -44,7 +44,8 @@ help: ## List targets
 		'  migrate-down    goose down (local/dev only)' \
 		'' \
 		'Apps' \
-		'  api, backend    go run ./cmd/api (host :8080)' \
+		'  api, backend    go run ./cmd/api (host :8080), media in RustFS' \
+		'                  (MEDIA_DRIVER=fs for a local folder)' \
 		'  frontend        pnpm install && pnpm dev (host :3000)' \
 		'  dev             up + migrate, then api and frontend together' \
 		'' \
@@ -78,8 +79,9 @@ migrate: ## Apply goose migrations to Compose Postgres
 migrate-down: ## Roll back the last goose migration
 	cd backend && GOTOOLCHAIN=$(GOTOOLCHAIN) $(GOOSE) -dir db/migrations postgres "$(DATABASE_URL)" down
 
+# Media goes to Compose RustFS. MEDIA_DRIVER=fs uses backend/data/media instead.
 api: ## Run the Go API on the host
-	cd backend && APP_ENV=$(or $(APP_ENV),development) CGO_ENABLED=0 go run ./cmd/api
+	cd backend && APP_ENV=$(or $(APP_ENV),development) MEDIA_DRIVER=$(or $(MEDIA_DRIVER),s3) CGO_ENABLED=0 go run ./cmd/api
 
 backend: api ## Alias for api
 

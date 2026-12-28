@@ -173,7 +173,7 @@ MVP (local and first production):
                                   rate limits
 ```
 
-Media (from posts/profiles): object storage behind `ObjectStore` ([ADR 0009](decisions/0009-object-storage.md); filesystem default locally, RustFS for the S3 driver; S3 or Cloudflare R2 in prod) + CDN. The API never serves raw user files from its own disk in production.
+Media (from posts/profiles): object storage behind `ObjectStore` ([ADR 0009](decisions/0009-object-storage.md); RustFS locally with `make api`, or a local folder with the `fs` driver; S3 or Cloudflare R2 in prod) + CDN. The API never serves raw user files from its own disk in production.
 
 Later topology (not MVP, do not build now):
 
