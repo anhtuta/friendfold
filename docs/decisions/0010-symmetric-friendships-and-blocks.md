@@ -60,7 +60,7 @@ Requests are **not** sharded copies. They are keyed from both ends with partial 
 ## Consequences
 
 - List-my-friends and `AreFriends` stay single-shard, primary-key or prefix scans after we split by `user_id`.
-- Disk: two rows per friendship, each 24 bytes of data (IDs + timestamptz) and ~50 B with Postgres row overhead. 100M users × 200 friends = 20 billion rows (both directions counted) × ~50 B ≈ 1 TB, or roughly 2–3 TB with the two indexes. Acceptable for the graph once it is sharded by `user_id`; feed is still the larger problem.
+- Disk: two rows per friendship. Each row is ~50 B in total: 24 B of data (IDs + timestamptz) plus Postgres row overhead. 100M users × 200 friends = 20 billion rows (both directions counted) × ~50 B ≈ 1 TB, or roughly 2–3 TB with the two indexes. Acceptable for the graph once it is sharded by `user_id`; feed is still the larger problem.
 - Accept/unfriend p95 must include two index writes; still inside the 200 ms write budget in [00](../00-project-overview.md).
 - A bug that writes only one direction is a **correctness** defect; tests must assert both rows or neither.
 - Profile, post, and feed modules must not `SELECT` these tables. They call small interfaces (`Blocked`, `AreFriends`) owned by the caller, implemented by `friend`, wired in `cmd/api`.
@@ -85,7 +85,7 @@ Graph databases are best at deep or variable-length traversals. Our queries are 
 | Friend IDs for the feed | 1 | Primary key prefix, at most 5 000 rows |
 | Mutual friends (not planned) | 2 | Intersect two lists of at most 5 000 rows |
 
-- **Size does not change this.** 100M users × ~200 friends is about 20 billion rows, already counting both directions. They split by `user_id`, and listing one user's friends still reads one shard. A graph database has to be sharded too, and multi-hop queries then cross shards.
+- **Size does not change this.** 100M users × ~200 friends is about 20 billion rows, already counting both directions. The rows split by `user_id`, and listing one user's friends still reads one shard. A graph database has to be sharded too, and multi-hop queries then cross shards.
 - **We would lose transactions.** Accepting a request writes `friend_requests`, `friendships`, and the outbox event ([ADR 0014](0014-transactional-outbox.md)) in one transaction. Friendships in another database would turn that into a sync problem.
 - **More to operate.** It would be a second primary database to back up, monitor, secure, and scale.
 
