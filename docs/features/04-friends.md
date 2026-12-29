@@ -227,7 +227,7 @@ Dark theme tokens only (`background`, `foreground`, `muted`, `subtle`, `accent`,
 - `user_id` / `from_user_id` / `blocker_id` are the shard keys. Do not introduce a global sequence or a single undirected edge ([ADR 0010](../decisions/0010-symmetric-friendships-and-blocks.md)).
 - Average degree is small; cap 5 000 bounds feed fan-out for 06. Do **not** use recursive CTEs for feed; 06 reads this table (or a later Redis SET) as a `friend_id` list.
 - Hydration of `FriendUser` is `People.ByIDs` (one batched profile lookup per page, ≤ 50). Do not N+1.
-- 100M users × ~200 friends × 2 rows is hundreds of GiB — fine next to media and feed. Indexes listed above must exist before this feature is marked shipped.
+- 100M users × ~200 friends is about 20 billion rows (both directions counted): ~1 TB, or roughly 2–3 TB with indexes. Fine next to media and feed once sharded by `user_id`. Indexes listed above must exist before this feature is marked shipped.
 
 ## Cross-module interfaces
 
