@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
 import {
@@ -46,9 +46,20 @@ import {
 import { AuthPending } from "./AuthPending";
 import { useAuth } from "./AuthProvider";
 import { Note } from "./Note";
+import { useNotifications } from "./NotificationsProvider";
 import { PersonRow } from "./PersonRow";
 
 type Tab = "friends" | "incoming" | "outgoing";
+
+/** The tab in `/friends?tab=`. Friends when it is missing or unknown. */
+function tabFrom(param: string | null): Tab {
+  return param === "incoming" || param === "outgoing" ? param : "friends";
+}
+
+/** Changes the URL, and useSearchParams with it, without loading the page again. */
+function setTab(tab: Tab) {
+  window.history.replaceState(null, "", tab === "friends" ? "/friends" : `/friends?tab=${tab}`);
+}
 
 const listClass = `${cardClass} divide-y divide-border px-6 py-2`;
 const emptyClass = `${cardClass} px-6 text-muted`;
@@ -56,7 +67,9 @@ const emptyClass = `${cardClass} px-6 text-muted`;
 export function FriendsPage() {
   const router = useRouter();
   const { user, ready } = useAuth();
-  const [tab, setTab] = useState<Tab>("friends");
+  // Opening a notification while on this page must show the new request.
+  const { openedCount } = useNotifications();
+  const tab = tabFrom(useSearchParams().get("tab"));
   const [friends, setFriends] = useState<FriendListItem[]>([]);
   const [incoming, setIncoming] = useState<FriendRequest[]>([]);
   const [outgoing, setOutgoing] = useState<FriendRequest[]>([]);
@@ -121,7 +134,7 @@ export function FriendsPage() {
     return () => {
       cancelled = true;
     };
-  }, [ready, user]);
+  }, [ready, user, openedCount]);
 
   async function run(action: () => Promise<unknown>) {
     setError(null);

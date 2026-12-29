@@ -1,6 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { useSyncExternalStore } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   acceptFriendLabel,
@@ -20,12 +21,42 @@ import {
 
 import { AuthContext, type AuthState } from "./AuthProvider";
 import { FriendsPage } from "./FriendsPage";
+import { NotificationsProvider } from "./NotificationsProvider";
 
+// Next.js updates useSearchParams when the history changes. So does this.
+const urlChanged = "test:url-changed";
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn(), push: vi.fn() }),
+  useSearchParams: () => {
+    const search = useSyncExternalStore(
+      (onChange) => {
+        window.addEventListener(urlChanged, onChange);
+        return () => {
+          window.removeEventListener(urlChanged, onChange);
+        };
+      },
+      () => window.location.search,
+    );
+    return new URLSearchParams(search);
+  },
 }));
 
+const replaceState = window.history.replaceState.bind(window.history);
+
+function visit(url: string) {
+  replaceState(null, "", url);
+  window.dispatchEvent(new Event(urlChanged));
+}
+
+beforeEach(() => {
+  visit("/friends");
+  vi.spyOn(window.history, "replaceState").mockImplementation((_data, _unused, url) => {
+    visit(String(url));
+  });
+});
+
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -118,7 +149,9 @@ function stubLists(opts?: {
 function renderPage(state: AuthState = signedIn) {
   return render(
     <AuthContext.Provider value={state}>
-      <FriendsPage />
+      <NotificationsProvider>
+        <FriendsPage />
+      </NotificationsProvider>
     </AuthContext.Provider>,
   );
 }
@@ -322,6 +355,34 @@ describe("FriendsPage", () => {
     await user.click(screen.getByRole("button", { name: unfriendKeepLabel }));
     expect(screen.queryByText(unfriendConfirm)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Lan" })).toBeInTheDocument();
+  });
+
+  it("opens the tab in the URL, and keeps the URL in step", async () => {
+    visit("/friends?tab=incoming");
+    stubLists();
+    renderPage();
+    const incoming = await screen.findByRole("tab", { name: incomingTabLabel });
+    expect(incoming).toHaveAttribute("aria-selected", "true");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("tab", { name: outgoingTabLabel }));
+    expect(window.location.search).toBe("?tab=outgoing");
+    await user.click(screen.getByRole("tab", { name: friendsTabLabel }));
+    expect(window.location.search).toBe("");
+    // As when a friend request notification is opened on this page.
+    act(() => {
+      visit("/friends?tab=incoming");
+    });
+    expect(incoming).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("shows Friends for an unknown tab", async () => {
+    visit("/friends?tab=nope");
+    stubLists();
+    renderPage();
+    expect(await screen.findByRole("tab", { name: friendsTabLabel })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
   });
 
   it("renders the friends heading", async () => {

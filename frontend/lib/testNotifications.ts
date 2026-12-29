@@ -1,0 +1,76 @@
+import { vi } from "vitest";
+
+import type { Notification } from "@/lib/api/client";
+import { jsonResponse } from "@/lib/testRender";
+
+export const lanActor = { id: "2", username: "lan", displayName: "Lan", avatarUrl: null };
+
+/** An unread friend request from Lan, with changes. */
+export function makeNotification(over: Partial<Notification> = {}): Notification {
+  return {
+    id: "1",
+    type: "friend_request",
+    actor: lanActor,
+    actorCount: 1,
+    postId: null,
+    commentId: null,
+    readAt: null,
+    updatedAt: "2026-12-19T09:24:00Z",
+    ...over,
+  };
+}
+
+type Reply = Response | Promise<Response>;
+
+/**
+ * A notifications API for a stubbed fetch. Tests change `items`, `nextCursor`
+ * and `unread`, or replace a function to answer in another way.
+ */
+export function stubNotificationsApi(items: Notification[] = []) {
+  const api = {
+    items,
+    nextCursor: null as string | null,
+    unread: items.filter((n) => n.readAt === null).length,
+    list: (): Reply =>
+      jsonResponse({ items: api.items, nextCursor: api.nextCursor }),
+    count: (): Reply => jsonResponse({ unreadCount: api.unread }),
+    read: (): Reply => jsonResponse({ unreadCount: api.unread - 1 }),
+    readAll: (): Reply => jsonResponse({ unreadCount: 0 }),
+    /** Every request, such as "GET /v1/notifications". */
+    calls: [] as string[],
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      api.calls.push(`${init?.method ?? "GET"} ${url.pathname}${url.search}`);
+      if (url.pathname === "/v1/notifications") {
+        return api.list();
+      }
+      if (url.pathname === "/v1/notifications/unread-count") {
+        return api.count();
+      }
+      if (url.pathname === "/v1/notifications/read-all") {
+        return api.readAll();
+      }
+      if (/^\/v1\/notifications\/\d+\/read$/.test(url.pathname)) {
+        return api.read();
+      }
+      return jsonResponse({ error: { code: "not_found", message: "not found" } }, 404);
+    }),
+  );
+  return api;
+}
+
+export function serverError(): Response {
+  return jsonResponse({ error: { code: "internal_error", message: "Internal error" } }, 500);
+}
+
+/** Makes the tab hidden or visible, as the browser does. */
+export function setTabVisible(visible: boolean) {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    value: visible ? "visible" : "hidden",
+  });
+  document.dispatchEvent(new Event("visibilitychange"));
+}

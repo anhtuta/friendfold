@@ -38,6 +38,10 @@ export const dangerConfirmButtonClass = `${regular} border-danger bg-danger text
 export const linkClass =
   "font-semibold text-link underline underline-offset-3 hover:text-foreground disabled:opacity-60";
 
+/** A button without a border, such as "Mark all as read". */
+export const textButtonClass =
+  "min-h-11 cursor-pointer rounded-full px-3 py-2 text-[15px] leading-6 font-semibold whitespace-nowrap text-link hover:text-foreground aria-disabled:cursor-not-allowed aria-disabled:text-subtle";
+
 /** A person's name that links to their profile. */
 const nameLink = "min-w-0 wrap-anywhere text-foreground underline-offset-3 hover:underline";
 
@@ -164,6 +168,13 @@ export const radioClass =
 
 /** The options of a post or a comment. */
 export const optionsPanelClass = "w-42 rounded-[18px] border border-field bg-inset p-1.5";
+
+/** The unread count on the bell. */
+export const badgeClass =
+  "h-5.5 min-w-5.5 rounded-full border-2 border-edge bg-accent px-1 text-center text-xs leading-4.5 font-bold text-on-accent shadow-[0_0_0_2px_var(--color-inset)]";
+
+/** The notifications under the bell. */
+export const trayClass = "overflow-hidden rounded-3xl border border-field bg-surface";
 
 const option =
   "block min-h-11 w-full cursor-pointer rounded-xl px-3 py-2 text-left text-[15px] font-semibold";
