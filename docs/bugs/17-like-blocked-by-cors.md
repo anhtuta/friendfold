@@ -1,6 +1,6 @@
 # BUG-17: Posts cannot be liked in a browser
 
-**Status:** Open  
+**Status:** Fixed  
 **Severity:** High  
 **Module:** platform  
 **Reproduced:** Yes, on 2026-12-27, in Chrome with the web app and API running locally
@@ -27,5 +27,5 @@ Tests did not find this. The API tests call the endpoint directly, and the web t
 
 ## Acceptance criteria
 
-- [ ] A regression test fails before the fix and passes after it.
-- [ ] Liking a post works in a browser.
+- [x] A regression test fails before the fix and passes after it.
+- [x] Liking a post works in a browser.
