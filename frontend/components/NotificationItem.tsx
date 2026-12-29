@@ -13,16 +13,23 @@ import { PostTime } from "./PostTime";
 
 type NotificationItemProps = {
   notification: Notification;
+  /** "large" is for the page that is only notifications. */
+  size?: "regular" | "large";
   /** It was opened in this tab. It is already being marked as read. */
   onOpened?: () => void;
 };
 
 /** One notification. The whole row is a link to what it is about. */
-export function NotificationItem({ notification, onOpened }: NotificationItemProps) {
+export function NotificationItem({
+  notification,
+  size = "regular",
+  onOpened,
+}: NotificationItemProps) {
   const { open } = useNotifications();
   const { type, actor, readAt, updatedAt } = notification;
   const { who, action } = notificationText(notification);
   const unread = readAt === null;
+  const large = size === "large";
   const iconColor = type === "post_like" ? "bg-like-surface text-like" : "bg-raised text-foreground";
 
   return (
@@ -38,7 +45,7 @@ export function NotificationItem({ notification, onOpened }: NotificationItemPro
           open(notification);
         }
       }}
-      className="flex items-center gap-3.5 rounded-2xl px-3 py-2.5 hover:bg-raised"
+      className={`flex items-center gap-3.5 rounded-2xl px-3 hover:bg-raised ${large ? "py-3.5" : "py-2.5"}`}
     >
       {/* The text names the person, so the picture is not read out. */}
       {actor ? (
@@ -47,7 +54,7 @@ export function NotificationItem({ notification, onOpened }: NotificationItemPro
             userId={actor.id}
             displayName={actor.displayName}
             src={actor.avatarUrl}
-            size="md"
+            size={large ? "row" : "md"}
           />
           <span
             className={`absolute -right-1.75 -bottom-1.5 flex h-5.5 w-5.5 items-center justify-center rounded-full shadow-[0_0_0_2px_var(--color-surface)] ${iconColor}`}
@@ -58,7 +65,7 @@ export function NotificationItem({ notification, onOpened }: NotificationItemPro
       ) : (
         <span
           aria-hidden="true"
-          className={`flex h-12 w-12 flex-none items-center justify-center rounded-full ${iconColor}`}
+          className={`flex flex-none items-center justify-center rounded-full ${large ? "h-14 w-14" : "h-12 w-12"} ${iconColor}`}
         >
           <NotificationIcon type={type} className="h-6 w-6 stroke-[1.75]" />
         </span>
@@ -66,7 +73,7 @@ export function NotificationItem({ notification, onOpened }: NotificationItemPro
       <span className="min-w-0 flex-1">
         {unread ? <span className="sr-only">{unreadPrefix} </span> : null}
         <span
-          className={`block text-[15px] leading-[22px] wrap-anywhere ${
+          className={`block wrap-anywhere ${large ? "text-[17px] leading-6" : "text-[15px] leading-[22px]"} ${
             unread ? "font-semibold text-foreground" : "text-muted"
           }`}
         >

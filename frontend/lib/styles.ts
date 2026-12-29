@@ -38,7 +38,7 @@ export const dangerConfirmButtonClass = `${regular} border-danger bg-danger text
 export const linkClass =
   "font-semibold text-link underline underline-offset-3 hover:text-foreground disabled:opacity-60";
 
-/** A button without a border, such as "Mark all as read". */
+/** A button or link without a border, such as "Mark all as read". */
 export const textButtonClass =
   "min-h-11 cursor-pointer rounded-full px-3 py-2 text-[15px] leading-6 font-semibold whitespace-nowrap text-link hover:text-foreground aria-disabled:cursor-not-allowed aria-disabled:text-subtle";
 

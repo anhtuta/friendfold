@@ -11,6 +11,7 @@ import {
   notificationsRateLimited,
   notificationsSaveError,
   retryLabel,
+  seeAllNotificationsLabel,
   unreadStatus,
 } from "@/lib/copy";
 import { lanAuth, minhAuth, signedOutAuth } from "@/lib/testAuth";
@@ -107,6 +108,7 @@ describe("NotificationBell", () => {
     expect(links.map((link) => link.getAttribute("href"))).toEqual([
       "/friends?tab=incoming",
       "/p/50",
+      "/notifications",
     ]);
     expect(links[0]).toHaveTextContent("Unread. Lan sent you a friend request");
     expect(api.calls.filter((c) => c.startsWith("POST"))).toEqual([]);
@@ -214,6 +216,20 @@ describe("NotificationBell", () => {
     expect(screen.queryByRole("button", { name: markAllReadLabel })).not.toBeInTheDocument();
   });
 
+  it("shows the latest 20, and links to the rest", async () => {
+    const items = Array.from({ length: 21 }, (_, i) =>
+      makeNotification({ id: String(i + 1), readAt: "2026-12-20T00:00:00Z" }),
+    );
+    stubNotificationsApi(items);
+    const { user } = await openTray(0);
+    expect(await screen.findAllByRole("link", { name: /Lan/ })).toHaveLength(20);
+    const all = screen.getByRole("link", { name: seeAllNotificationsLabel });
+    expect(all).toHaveAttribute("href", "/notifications");
+    stopNavigation(all);
+    await user.click(all);
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
+  });
+
   it("does not say so when hidden notifications made the page empty", async () => {
     const api = stubNotificationsApi();
     api.nextCursor = "more";
@@ -278,12 +294,12 @@ describe("NotificationBell", () => {
     await act(() => vi.advanceTimersByTimeAsync(0));
     fireEvent.click(screen.getByRole("button", { name: bellName(1) }));
     await act(() => vi.advanceTimersByTimeAsync(0));
-    expect(screen.getAllByRole("link")).toHaveLength(1);
+    expect(screen.getAllByRole("link", { name: /Lan/ })).toHaveLength(1);
 
     api.items = [like, request];
     api.unread = 2;
     await act(() => vi.advanceTimersByTimeAsync(30_000));
-    expect(screen.getAllByRole("link")).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: /Lan/ })).toHaveLength(2);
   });
 
   it("forgets everything when another person signs in", async () => {
@@ -293,7 +309,7 @@ describe("NotificationBell", () => {
     api.items = [];
     api.unread = 0;
     view.rerender(tree(lanAuth));
-    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Lan/ })).not.toBeInTheDocument();
     expect(await bell(0)).toBeInTheDocument();
   });
 

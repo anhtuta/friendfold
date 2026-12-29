@@ -1,6 +1,6 @@
 # Feature 08: Notifications
 
-**Status:** In progress (phase 6)  
+**Status:** In progress (phase 7)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -223,7 +223,7 @@ Dark theme tokens, text in `frontend/lib/copy.ts`, named exports.
 | `useNotifications` | From `NotificationsProvider`, which wraps the app. The count and list that the bell, tray and page share: stream, fallback polling, marking as read, and refetching when a tab becomes visible |
 
 - **States:** loading, "No notifications yet.", an error with a retry button, and rate limited. The empty text appears only with no items and no `nextCursor`.
-- **Live changes:** an open tray refetches its first page when the count changes. Items are matched by ID, so none is shown twice.
+- **Live changes:** an open tray refetches its first page when the count changes. Items are matched by ID, so none is shown twice. On `/notifications`, older pages stay below the new first page, unless there may be a gap between them. Then the list starts again from the first page.
 - **Marking as read** updates at once and goes back if the request fails. It never delays opening the target.
 - **Header space:** the header is narrow and already has several links, so the bell must also work on a phone-sized screen.
 - **Accessibility:** the bell's name includes the count. The tray closes with Escape and returns focus to the bell. Unread is not shown by color alone. Count changes are announced politely.
@@ -359,7 +359,7 @@ Acceptance:
 
 ### Phase 7 — Notifications page (UI)
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -367,9 +367,9 @@ Work:
 
 Acceptance:
 
-- [ ] Paging shows no duplicates, also when a notification moves to the top in between.
-- [ ] Marking as read on the page and in the tray stay in step.
-- [ ] Screenshots are in the PR, and the design canvas is updated.
+- [x] Paging shows no duplicates, also when a notification moves to the top in between.
+- [x] Marking as read on the page and in the tray stay in step.
+- [x] Screenshots are in the PR, and the design canvas is updated.
 
 ### Phase 8 — Stream (backend)
 
