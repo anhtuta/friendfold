@@ -19,7 +19,8 @@ are committed to the PR branch with Git LFS and referenced by URL.
 
 ## 0. Rules
 
-- Start only what you need, and stop every process you started at the end.
+- Start only what you need, and stop every temporary process you started at the
+  end. The exception is an API you restarted for the owner (see Clean up).
   Never point anything at a production database (AGENTS.md, Local development).
 - Never commit or print cookies, session ids, or cookie jars. Jars and the
   Playwright install live outside the repo (use the session scratchpad).
@@ -122,8 +123,9 @@ the rendering, or ask the user to look.
 
 ## 6. Clean up
 
-Stop any temporary processes you started (by task id), but leave the owner's
-stack running, including an API you restarted. Delete any
+Stop any temporary processes you started (by task id). Leave the owner's stack
+running. If you restarted its API, leave the new one running too and tell the
+owner. Delete any
 `frontend/AGENTS.md` that `next dev` generated if it is untracked and was not
 there before, and leave Compose running unless you started it for this task.
 End your handoff with: screenshots taken, which are mocked, where they are

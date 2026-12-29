@@ -164,7 +164,7 @@ Docker Compose runs Postgres (host **5435**), Redis (host **6377**), Mailpit, an
 
 **Testing a change in the running app.** Use the owner's local stack: web on http://localhost:3010, API on http://localhost:8080.
 
-1. Check both ports first. Start a temporary copy only if the stack is not running, or to take "before" screenshots of the base branch. Stop it when you finish.
+1. Check both ports first. If the stack is not running, start it yourself and stop it when you finish. To take "before" screenshots of the base branch while your change is running, start a temporary copy from a separate git worktree on other ports, and stop it when you finish. Never switch branches in the owner's checkout for this.
 2. The API does not reload when code changes. To test a backend change, stop only the process listening on 8080, run `make api` from the checkout that has your change, leave it running, and tell the owner. Keep its settings, including the database it uses. The web app reloads by itself, so do not restart it.
 3. Log in with the accounts from `make seed`: `user1@example.com` to `user10000@example.com`, password `password123`. They exist only in `friendfold_test`; see [Test data](docs/deployment/deployment-local.md#test-data). If they do not work, the stack is on another database: ask the owner before switching it or running `make seed`, which deletes and rebuilds `friendfold_test`.
 4. Undo test changes where you can, such as removing a like you added.
