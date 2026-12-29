@@ -60,7 +60,7 @@ Requests are **not** sharded copies. They are keyed from both ends with partial 
 ## Consequences
 
 - List-my-friends and `AreFriends` stay single-shard, primary-key or prefix scans after we split by `user_id`.
-- Disk: ~two 24-byte rows per edge (IDs + timestamptz). 100M users × 200 friends × 2 × ~50 B ≈ a few hundred GiB — acceptable for the graph; feed is still the larger problem.
+- Disk: two rows per friendship. Each row is ~50 B in total: 24 B of data (IDs + timestamptz) plus Postgres row overhead. 100M users × 200 friends = 20 billion rows (both directions counted) × ~50 B ≈ 1 TB, or roughly 2–3 TB with the two indexes. Acceptable for the graph once it is sharded by `user_id`; feed is still the larger problem.
 - Accept/unfriend p95 must include two index writes; still inside the 200 ms write budget in [00](../00-project-overview.md).
 - A bug that writes only one direction is a **correctness** defect; tests must assert both rows or neither.
 - Profile, post, and feed modules must not `SELECT` these tables. They call small interfaces (`Blocked`, `AreFriends`) owned by the caller, implemented by `friend`, wired in `cmd/api`.
@@ -70,6 +70,25 @@ Requests are **not** sharded copies. They are keyed from both ends with partial 
 
 - **Single undirected edge.** Half as many rows, but every list and every shard query becomes an `OR` or a second index. Rejected for the 100M-user shard story.
 - **Adjacency in Redis only.** Fast `SISMEMBER`; lossy on Redis flush; sessions already require Redis, but the graph is durable product data. Postgres is source of truth.
-- **Graph database (Neo4j, etc.).** Extra ops and a second consistency story before we have users. Revisit only if friends-of-friends queries become a product requirement (they are out of MVP).
+- **Graph database (Neo4j, etc.).** Rejected, including at 100M users. See [Why not a graph database](#why-not-a-graph-database).
 - **Bidirectional block rows.** Would make “blocked either way” one lookup at the cost of writing two rows and blurring “who took the action.” The block **list** is one-way (only the blocker sees `/settings/blocks`); dual hide is a read-time pair of PK gets.
 - **Block hides only the blocked user’s view (Facebook-like).** Rejected: profile GET already 404s either direction; leaking a public profile to someone you blocked fights the safety goal.
+
+### Why not a graph database
+
+Graph databases are best at deep or variable-length traversals. Our queries are one hop, and Postgres already answers them from an index:
+
+| Query | Hops | In Postgres |
+| --- | --- | --- |
+| List my friends | 1 | Range scan on `friendships_user_created_idx` |
+| Are A and B friends? | 1 | Primary key lookup |
+| Friend IDs for the feed | 1 | Primary key prefix, at most 5 000 rows |
+| Mutual friends (not planned) | 2 | Intersect two lists of at most 5 000 rows |
+
+- **Size does not change this.** 100M users × ~200 friends is about 20 billion rows, already counting both directions. The rows split by `user_id`, and listing one user's friends still reads one shard. A graph database has to be sharded too, and multi-hop queries then cross shards.
+- **We would lose transactions.** Accepting a request writes `friend_requests`, `friendships`, and the outbox event ([ADR 0014](0014-transactional-outbox.md)) in one transaction. Friendships in another database would turn that into a sync problem.
+- **More to operate.** It would be a second primary database to back up, monitor, secure, and scale.
+
+Scale in this order instead: current indexes, then read replicas and the Redis friend SET, then sharding by `user_id`.
+
+**When to revisit:** a feature that needs friends of friends, such as "People you may know". Try precomputing results in a background job first. If Postgres cannot keep up, a graph database may be added as a secondary copy, fed by events and rebuildable. Postgres stays the source of truth.
