@@ -49,3 +49,14 @@ func (c *Client) Cmdable() redis.Cmdable {
 	}
 	return c.inner
 }
+
+// PubSub publishes and subscribes.
+type PubSub interface {
+	redis.Cmdable
+	Subscribe(ctx context.Context, channels ...string) *redis.PubSub
+}
+
+// PubSub returns the underlying Redis client for pub/sub use.
+func (c *Client) PubSub() PubSub {
+	return c.inner
+}

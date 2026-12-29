@@ -267,6 +267,10 @@ func run() int {
 		cfg.MediaPublicBaseURL,
 	).Mount(mux)
 
+	// Tells open streams, on every replica, that notifications changed (ADR 0013).
+	notificationHub := notification.NewHub(rdb.PubSub(), logger)
+	defer notificationHub.Close()
+
 	// Notifications ask the other modules whether an event still holds, and whom
 	// to name, so this module does not SELECT their tables.
 	notifications := notification.NewService(notification.Deps{
@@ -277,6 +281,7 @@ func run() int {
 		Comments: commentStore,
 		People:   postPeople{people: people},
 		IDs:      gen,
+		Hub:      notificationHub,
 		Limiter:  limiter,
 		Logger:   logger,
 	})
@@ -288,6 +293,8 @@ func run() int {
 	events.Start(context.Background())
 
 	srv := newServer(cfg.APIAddr, mux)
+	// Streams never finish by themselves, so a shutdown would wait for them.
+	srv.RegisterOnShutdown(notificationHub.Close)
 
 	// Buffered so ListenAndServe can still send after Shutdown takes the
 	// signal path and run() is already leaving the select.

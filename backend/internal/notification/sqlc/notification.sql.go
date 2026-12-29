@@ -183,13 +183,14 @@ func (q *Queries) MarkRead(ctx context.Context, arg MarkReadParams) (int64, erro
 	return result.RowsAffected(), nil
 }
 
-const removeBetween = `-- name: RemoveBetween :exec
+const removeBetween = `-- name: RemoveBetween :many
 DELETE FROM notifications
 WHERE updated_at <= $1
   AND (
     (recipient_id = $2::bigint AND actor_id = $3::bigint)
     OR (recipient_id = $3::bigint AND actor_id = $2::bigint)
   )
+RETURNING recipient_id
 `
 
 type RemoveBetweenParams struct {
@@ -200,32 +201,80 @@ type RemoveBetweenParams struct {
 
 // What two people have about each other, up to a time. Like notifications name
 // nobody, so they stay.
-func (q *Queries) RemoveBetween(ctx context.Context, arg RemoveBetweenParams) error {
-	_, err := q.db.Exec(ctx, removeBetween, arg.Until, arg.UserA, arg.UserB)
-	return err
+func (q *Queries) RemoveBetween(ctx context.Context, arg RemoveBetweenParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, removeBetween, arg.Until, arg.UserA, arg.UserB)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var recipient_id int64
+		if err := rows.Scan(&recipient_id); err != nil {
+			return nil, err
+		}
+		items = append(items, recipient_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const removeByComment = `-- name: RemoveByComment :exec
+const removeByComment = `-- name: RemoveByComment :many
 DELETE FROM notifications WHERE comment_id = $1
+RETURNING recipient_id
 `
 
-func (q *Queries) RemoveByComment(ctx context.Context, commentID pgtype.Int8) error {
-	_, err := q.db.Exec(ctx, removeByComment, commentID)
-	return err
+func (q *Queries) RemoveByComment(ctx context.Context, commentID pgtype.Int8) ([]int64, error) {
+	rows, err := q.db.Query(ctx, removeByComment, commentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var recipient_id int64
+		if err := rows.Scan(&recipient_id); err != nil {
+			return nil, err
+		}
+		items = append(items, recipient_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const removeByPost = `-- name: RemoveByPost :exec
+const removeByPost = `-- name: RemoveByPost :many
 DELETE FROM notifications WHERE post_id = $1
+RETURNING recipient_id
 `
 
-func (q *Queries) RemoveByPost(ctx context.Context, postID pgtype.Int8) error {
-	_, err := q.db.Exec(ctx, removeByPost, postID)
-	return err
+func (q *Queries) RemoveByPost(ctx context.Context, postID pgtype.Int8) ([]int64, error) {
+	rows, err := q.db.Query(ctx, removeByPost, postID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var recipient_id int64
+		if err := rows.Scan(&recipient_id); err != nil {
+			return nil, err
+		}
+		items = append(items, recipient_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const removeFriendRequest = `-- name: RemoveFriendRequest :exec
+const removeFriendRequest = `-- name: RemoveFriendRequest :many
 DELETE FROM notifications
 WHERE type = 'friend_request' AND recipient_id = $1 AND actor_id = $2
+RETURNING recipient_id
 `
 
 type RemoveFriendRequestParams struct {
@@ -233,14 +282,30 @@ type RemoveFriendRequestParams struct {
 	ActorID     pgtype.Int8
 }
 
-func (q *Queries) RemoveFriendRequest(ctx context.Context, arg RemoveFriendRequestParams) error {
-	_, err := q.db.Exec(ctx, removeFriendRequest, arg.RecipientID, arg.ActorID)
-	return err
+func (q *Queries) RemoveFriendRequest(ctx context.Context, arg RemoveFriendRequestParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, removeFriendRequest, arg.RecipientID, arg.ActorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var recipient_id int64
+		if err := rows.Scan(&recipient_id); err != nil {
+			return nil, err
+		}
+		items = append(items, recipient_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
-const removePostLike = `-- name: RemovePostLike :exec
+const removePostLike = `-- name: RemovePostLike :many
 DELETE FROM notifications
 WHERE type = 'post_like' AND recipient_id = $1 AND post_id = $2
+RETURNING recipient_id
 `
 
 type RemovePostLikeParams struct {
@@ -248,9 +313,24 @@ type RemovePostLikeParams struct {
 	PostID      pgtype.Int8
 }
 
-func (q *Queries) RemovePostLike(ctx context.Context, arg RemovePostLikeParams) error {
-	_, err := q.db.Exec(ctx, removePostLike, arg.RecipientID, arg.PostID)
-	return err
+func (q *Queries) RemovePostLike(ctx context.Context, arg RemovePostLikeParams) ([]int64, error) {
+	rows, err := q.db.Query(ctx, removePostLike, arg.RecipientID, arg.PostID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []int64{}
+	for rows.Next() {
+		var recipient_id int64
+		if err := rows.Scan(&recipient_id); err != nil {
+			return nil, err
+		}
+		items = append(items, recipient_id)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const upsertFriendRequest = `-- name: UpsertFriendRequest :exec

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -59,13 +60,16 @@ type fixture struct {
 	pool             *pgxpool.Pool
 	sess             *session.Store
 	sessions, limits *miniredis.Miniredis
+	pubsub           *miniredis.Miniredis
+	hub              *Hub
+	handler          *Handler
 	h                http.Handler
 }
 
 // newFixture gives minh a request (100) and a like (101), and lan nothing.
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
-	f := &fixture{fakes: &fakes{}, pool: dbtest.New(t), sessions: miniredis.RunT(t), limits: miniredis.RunT(t)}
+	f := &fixture{fakes: &fakes{}, pool: dbtest.New(t), sessions: miniredis.RunT(t), limits: miniredis.RunT(t), pubsub: miniredis.RunT(t)}
 	client := func(mr *miniredis.Miniredis) *redis.Client {
 		c := redis.NewClient(&redis.Options{Addr: mr.Addr(), MaxRetries: -1})
 		t.Cleanup(func() { _ = c.Close() })
@@ -81,9 +85,15 @@ func newFixture(t *testing.T) *fixture {
 			(101, 1, 'post_like', NULL, 10, '2026-12-26 09:00Z', '2026-12-26 09:00Z')`); err != nil {
 		t.Fatal(err)
 	}
-	svc := NewService(Deps{Store: NewStore(f.pool), Friends: f, Likes: f, People: f, Limiter: ratelimit.New(client(f.limits))})
+	f.hub = NewHub(client(f.pubsub), slog.New(slog.DiscardHandler))
+	t.Cleanup(f.hub.Close)
+	svc := NewService(Deps{
+		Store: NewStore(f.pool), Friends: f, Likes: f, People: f, Hub: f.hub,
+		Limiter: ratelimit.New(client(f.limits)), Logger: slog.New(slog.DiscardHandler),
+	})
+	f.handler = NewHandler(svc, f.sess, webOrigin)
 	r := chi.NewRouter()
-	NewHandler(svc, f.sess, webOrigin).Mount(r)
+	f.handler.Mount(r)
 	f.h = r
 	return f
 }
@@ -115,6 +125,7 @@ const (
 	count   = "GET /v1/notifications/unread-count"
 	readOne = "POST /v1/notifications/100/read"
 	readAll = "POST /v1/notifications/read-all"
+	stream  = "GET /v1/notifications/stream"
 )
 
 func TestResponses(t *testing.T) {
@@ -171,7 +182,7 @@ func TestMarkReadKeepsTimes(t *testing.T) {
 
 func TestErrors(t *testing.T) {
 	t.Parallel()
-	all := []string{list, count, readOne, readAll}
+	all := []string{list, count, readOne, readAll, stream}
 	cases := []struct {
 		name   string
 		routes []string
@@ -193,6 +204,8 @@ func TestErrors(t *testing.T) {
 		{"block lookup fails", []string{list}, minh, webOrigin, func(f *fixture) { f.blocksErr = errDown }, 500, "internal_error"},
 		{"people lookup fails", []string{list}, minh, webOrigin, func(f *fixture) { f.peopleErr = errDown }, 500, "internal_error"},
 		{"likers lookup fails", []string{list}, minh, webOrigin, func(f *fixture) { f.likersErr = errDown }, 500, "internal_error"},
+		{"pub/sub is down", []string{stream}, minh, webOrigin, func(f *fixture) { f.pubsub.Close() }, 500, "internal_error"},
+		{"shutting down", []string{stream}, minh, webOrigin, func(f *fixture) { f.hub.Close() }, 500, "internal_error"},
 		{"database fails", all, minh, webOrigin, func(f *fixture) { f.pool.Close() }, 500, "internal_error"},
 	}
 	for _, tc := range cases {
@@ -226,7 +239,7 @@ func TestRateLimits(t *testing.T) {
 	for _, tc := range []struct {
 		routes [2]string
 		limit  int
-	}{{[2]string{list, count}, readLimit}, {[2]string{readOne, readAll}, writeLimit}} {
+	}{{[2]string{list, count}, readLimit}, {[2]string{readOne, readAll}, writeLimit}, {[2]string{stream, stream}, streamLimit}} {
 		for i := range tc.limit {
 			if rec := f.do(tc.routes[i%2], webOrigin, c); rec.Code != http.StatusOK {
 				t.Fatalf("%s, request %d = %d", tc.routes[i%2], i, rec.Code)

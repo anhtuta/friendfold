@@ -21,6 +21,7 @@ const (
 
 	readLimit   = 300
 	writeLimit  = 120
+	streamLimit = 60
 	limitWindow = 15 * time.Minute
 )
 
@@ -185,6 +186,7 @@ func (s *Service) MarkRead(ctx context.Context, userID, id int64) (int, error) {
 	if err := s.store.markRead(ctx, userID, id); err != nil {
 		return 0, err
 	}
+	s.hub.Publish(context.WithoutCancel(ctx), userID)
 	return s.store.unread(ctx, userID)
 }
 
@@ -197,6 +199,7 @@ func (s *Service) MarkAllRead(ctx context.Context, userID int64) (int, error) {
 	if err := s.store.markAllRead(ctx, userID); err != nil {
 		return 0, err
 	}
+	s.hub.Publish(context.WithoutCancel(ctx), userID)
 	return s.store.unread(ctx, userID)
 }
 

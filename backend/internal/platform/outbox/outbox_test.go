@@ -197,6 +197,40 @@ func TestFailedEventsAreRetriedLater(t *testing.T) {
 	}
 }
 
+func TestAfterCommit(t *testing.T) {
+	t.Parallel()
+	pool, w := newDB(t)
+	save(t, pool, w, "a")
+	var calls int
+	fail := true
+	h := func(ctx context.Context, tx pgx.Tx, e Event) error {
+		e.AfterCommit(func() {
+			calls++
+			if _, err := tx.Exec(ctx, "SELECT 1"); !errors.Is(err, pgx.ErrTxClosed) {
+				t.Errorf("called before the transaction ended: %v", err)
+			}
+		})
+		if err := record(ctx, tx, e); err != nil {
+			return err
+		}
+		if fail {
+			return errors.New("failed")
+		}
+		return nil
+	}
+	runDue(t, pool, h)
+	if calls != 0 {
+		t.Errorf("called %d times after a failure", calls)
+	}
+	fail = false
+	exec(t, pool, "UPDATE outbox_events SET next_attempt_at = now()")
+	runDue(t, pool, h)
+	if calls != 1 {
+		t.Errorf("called %d times after a success, want 1", calls)
+	}
+	want(t, pool, "retried", []int64{1}, nil)
+}
+
 func TestRetryDelay(t *testing.T) {
 	t.Parallel()
 	for failures, want := range map[int]time.Duration{
