@@ -20,12 +20,16 @@ import {
   type Notification,
 } from "@/lib/api/client";
 import { unreadStatus } from "@/lib/copy";
+import { followUnreadCount } from "@/lib/followUnreadCount";
 import { appendPage, mergeFirstPage } from "@/lib/notifications";
 
 import { useAuth } from "./AuthProvider";
 
-/** How often a visible tab asks for the unread count. */
-const pollEveryMs = 30_000;
+/**
+ * The shortest time between two reloads of a list on screen. A popular post
+ * would otherwise use up the rate limit.
+ */
+const reloadGapMs = 5_000;
 
 /** The API stops counting here. */
 const maxUnread = 100;
@@ -75,6 +79,8 @@ function noWrites() {
     pending: 0,
     /** Called once no write is pending. */
     waiting: [] as (() => void)[],
+    /** The last count the stream sent while a write was pending. */
+    heard: null as number | null,
   };
 }
 
@@ -117,6 +123,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   // A read that overlaps a write may or may not include it, so it is not used.
   const writes = useRef(noWrites());
   const list = useRef({ watchers: 0, loading: false, stale: false });
+  // Numbers each count, in the order polls start and the stream sends. `shown` is
+  // the newest one used, so a poll that is answered late does not replace it.
+  const counts = useRef({ last: 0, shown: 0 });
 
   const update = useCallback((change: (prev: State) => State) => {
     latest.current = change(latest.current);
@@ -214,9 +223,18 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     }
   }, [refreshAuth, update]);
 
+  /** Loads a list that is on screen again if it may have changed. */
+  const reloadList = useCallback(() => {
+    // A list that failed to load has its own retry button.
+    if (list.current.stale && list.current.watchers > 0 && latest.current.cursor !== undefined) {
+      void loadList();
+    }
+  }, [loadList]);
+
   const loadCount = useCallback(async () => {
     const mine = session.current;
     const { started } = writes.current;
+    const number = ++counts.current.last;
     let count: number;
     try {
       count = await fetchUnreadCount();
@@ -229,49 +247,68 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     if (
       session.current !== mine ||
       writes.current.started !== started ||
-      writes.current.pending > 0
+      writes.current.pending > 0 ||
+      number < counts.current.shown
     ) {
       return;
     }
+    counts.current.shown = number;
     if (count !== latest.current.unreadCount) {
       list.current.stale = true;
     }
     update((prev) => withCount(prev, count));
-    // A list that failed to load has its own retry button.
-    if (
-      list.current.stale &&
-      list.current.watchers > 0 &&
-      latest.current.cursor !== undefined
-    ) {
-      void loadList();
-    }
-  }, [loadList, refreshAuth, update]);
+    reloadList();
+  }, [refreshAuth, reloadList, update]);
 
   useEffect(() => {
     if (userId === null) {
       return;
     }
-    let timer: ReturnType<typeof setInterval> | undefined;
+    let stopFollowing: (() => void) | undefined;
+    let reloadTimer: ReturnType<typeof setTimeout> | undefined;
+    function reloadSoon() {
+      if (reloadTimer !== undefined) {
+        return; // It reloads when the time is up.
+      }
+      reloadList();
+      reloadTimer = setTimeout(() => {
+        reloadTimer = undefined;
+        if (list.current.stale && list.current.watchers > 0) {
+          reloadSoon();
+        }
+      }, reloadGapMs);
+    }
+    function onCount(count: number) {
+      counts.current.shown = ++counts.current.last;
+      // Something can change without changing the count, such as another like.
+      list.current.stale = true;
+      if (writes.current.pending > 0) {
+        writes.current.heard = count;
+        return;
+      }
+      update((prev) => withCount(prev, count));
+      reloadSoon();
+    }
+    // Only a tab on screen holds a stream: browsers allow few connections.
     function onVisibilityChange() {
-      clearInterval(timer);
+      stopFollowing?.();
+      stopFollowing = undefined;
       if (document.visibilityState === "visible") {
-        void loadCount();
-        timer = setInterval(() => {
-          void loadCount();
-        }, pollEveryMs);
+        stopFollowing = followUnreadCount({ poll: () => void loadCount(), onCount });
       }
     }
     onVisibilityChange();
     document.addEventListener("visibilitychange", onVisibilityChange);
     return () => {
-      clearInterval(timer);
+      stopFollowing?.();
+      clearTimeout(reloadTimer);
       document.removeEventListener("visibilitychange", onVisibilityChange);
       session.current = {};
       latest.current = initialState;
       writes.current = noWrites();
       list.current = { watchers: list.current.watchers, loading: false, stale: false };
     };
-  }, [userId, loadCount]);
+  }, [userId, loadCount, reloadList, update]);
 
   /** Runs a write. `undo` puts back what the caller changed before it. */
   const write = useCallback(
@@ -302,11 +339,16 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         const known = count;
         update((prev) => withCount(prev, known));
       }
+      const { heard } = mineWrites;
+      mineWrites.heard = null;
+      if (heard !== null && heard !== count) {
+        void loadCount(); // Either one can be the newer.
+      }
       if (list.current.stale && list.current.watchers > 0) {
         void loadList();
       }
     },
-    [loadList, refreshAuth, update],
+    [loadCount, loadList, refreshAuth, update],
   );
 
   const open = useCallback(

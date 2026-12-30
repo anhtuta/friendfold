@@ -75,3 +75,45 @@ export function setTabVisible(visible: boolean) {
   });
   document.dispatchEvent(new Event("visibilitychange"));
 }
+
+/** Stands in for the browser's EventSource, which jsdom does not have. */
+export class FakeEventSource extends EventTarget {
+  /** Every stream that was opened, oldest first. */
+  static all: FakeEventSource[] = [];
+
+  /** Replaces EventSource until the test's globals are restored. */
+  static install() {
+    FakeEventSource.all = [];
+    vi.stubGlobal("EventSource", FakeEventSource);
+  }
+
+  static get open() {
+    return FakeEventSource.all.filter((s) => !s.closed);
+  }
+
+  closed = false;
+
+  constructor(
+    readonly url: string,
+    readonly init?: EventSourceInit,
+  ) {
+    super();
+    FakeEventSource.all.push(this);
+  }
+
+  close() {
+    this.closed = true;
+  }
+
+  send(data: string) {
+    this.dispatchEvent(new MessageEvent("unread", { data }));
+  }
+
+  sendCount(unreadCount: number) {
+    this.send(JSON.stringify({ unreadCount }));
+  }
+
+  fail() {
+    this.dispatchEvent(new Event("error"));
+  }
+}

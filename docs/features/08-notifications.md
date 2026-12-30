@@ -1,6 +1,6 @@
 # Feature 08: Notifications
 
-**Status:** In progress (phase 8)  
+**Status:** Done  
 **Owner:** —  
 **Plan version:** 2
 
@@ -207,7 +207,7 @@ Reasons and alternatives are in [ADR 0013](../decisions/0013-realtime-sse-redis-
 - **Sessions:** the session is checked every 60 seconds, without extending it. After a logout or password change the stream closes within a minute. Until then it can reveal only a count.
 - **Shutdown:** open streams close as soon as shutdown starts, so they do not use up the 10 seconds given to other requests.
 - **Missed messages:** Redis pub/sub does not store messages. Each connection starts with the current count, so nothing stays wrong after a reconnect.
-- **Fallback:** if the stream fails, the browser asks for the count every 30 seconds and retries the stream with increasing delays.
+- **Fallback:** if the stream fails, the browser asks for the count every 30 seconds and retries the stream with increasing delays, from about a second up to a minute.
 - **Tabs:** only a visible tab holds a stream (Q10). Each tab has its own `EventSource`. It closes when the Page Visibility API reports the tab as hidden, and opens again when it is visible. There is no shared worker and no messaging between tabs.
 
 ## Frontend pages / components
@@ -223,7 +223,7 @@ Dark theme tokens, text in `frontend/lib/copy.ts`, named exports.
 | `useNotifications` | From `NotificationsProvider`, which wraps the app. The count and list that the bell, tray and page share: stream, fallback polling, marking as read, and refetching when a tab becomes visible |
 
 - **States:** loading, "No notifications yet.", an error with a retry button, and rate limited. The empty text appears only with no items and no `nextCursor`.
-- **Live changes:** an open tray refetches its first page when the count changes. Items are matched by ID, so none is shown twice. On `/notifications`, older pages stay below the new first page, unless there may be a gap between them. Then the list starts again from the first page.
+- **Live changes:** an open tray refetches its first page after every change, at most once every 5 seconds so that a popular post does not use up the rate limit. Items are matched by ID, so none is shown twice. On `/notifications`, older pages stay below the new first page, unless there may be a gap between them. Then the list starts again from the first page.
 - **Marking as read** updates at once and goes back if the request fails. It never delays opening the target.
 - **Header space:** the header is narrow and already has several links, so the bell must also work on a phone-sized screen.
 - **Accessibility:** the bell's name includes the count. The tray closes with Escape and returns focus to the bell. Unread is not shown by color alone. Count changes are announced politely.
@@ -389,7 +389,7 @@ Acceptance:
 
 ### Phase 9 — Live updates (UI)
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -397,10 +397,10 @@ Work:
 
 Acceptance:
 
-- [ ] With two users in two visible windows, a like by one updates the other's badge within 2 seconds.
-- [ ] A hidden tab holds no stream, and is up to date as soon as it is shown again.
-- [ ] When the stream fails, polling takes over, and stops when the stream is back.
-- [ ] Logging out closes the stream.
+- [x] With two users in two visible windows, a like by one updates the other's badge within 2 seconds.
+- [x] A hidden tab holds no stream, and is up to date as soon as it is shown again.
+- [x] When the stream fails, polling takes over, and stops when the stream is back.
+- [x] Logging out closes the stream.
 
 ## Testing plan
 
