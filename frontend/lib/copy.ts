@@ -446,3 +446,59 @@ export function commentLengthLabel(length: number, max: number): string {
 export function commentLinkName(count: number): string {
   return `${commentSubmitLabel}, ${count === 1 ? "1 comment" : `${count} comments`}`;
 }
+
+export const notificationsHeading = "Notifications";
+
+export const markAllReadLabel = "Mark all as read";
+
+export const notificationsEmpty = "No notifications yet.";
+
+export const notificationsLoadError = "Could not load notifications.";
+
+export const notificationsRateLimited =
+  "You have checked your notifications a lot. Try again in a few minutes.";
+
+export const notificationsSaveError = "We could not save that. Try again.";
+
+/** Said before an unread notification, for screen readers. */
+export const unreadPrefix = "Unread.";
+
+/** The API stops counting at 100, so 100 means "100 or more". */
+export function unreadBadge(count: number): string {
+  return count > 99 ? "99+" : String(count);
+}
+
+/** The bell's name for screen readers. */
+export function bellName(count: number): string {
+  return count === 0
+    ? notificationsHeading
+    : `${notificationsHeading}, ${unreadBadge(count)} unread`;
+}
+
+/** Announced to screen readers when the count changes. */
+export function unreadStatus(count: number): string {
+  if (count === 0) {
+    return "No unread notifications";
+  }
+  return count === 1 ? "1 unread notification" : `${unreadBadge(count)} unread notifications`;
+}
+
+export const friendRequestAction = "sent you a friend request";
+
+export const friendAcceptAction = "accepted your friend request";
+
+export const postCommentAction = "commented on your post";
+
+export const commentReplyAction = "replied to your comment";
+
+export const postLikeAction = "liked your post";
+
+/** After the name of one person who liked a post, when `others` more did too. */
+export function postLikeWithOthersAction(others: number): string {
+  return `and ${others === 1 ? "1 other" : `${others} others`} ${postLikeAction}`;
+}
+
+/** Who liked a post, when none of them can be named. */
+export function unnamedPeople(count: number): string {
+  return count === 1 ? "Someone" : `${count} people`;
+}

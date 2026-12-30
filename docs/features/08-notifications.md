@@ -1,6 +1,6 @@
 # Feature 08: Notifications
 
-**Status:** In progress (phase 5)  
+**Status:** In progress (phase 6)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -65,7 +65,7 @@ People find out when someone sends them a friend request, accepts theirs, likes 
 | `post_comment` | `{name} commented on your post` | `/p/{postId}` |
 | `comment_reply` | `{name} replied to your comment` | `/p/{postId}` |
 
-`/friends` has tabs today, but they have no URL. Phase 6 adds the `tab` parameter.
+`/friends` shows the tab in `?tab=`: `incoming` or `outgoing`. Without it, it shows Friends.
 
 ## Data model
 
@@ -220,7 +220,7 @@ Dark theme tokens, text in `frontend/lib/copy.ts`, named exports.
 | `NotificationTray` | The latest 20, "Mark all as read", and a link to `/notifications` |
 | `NotificationItem` | Avatar, text, time and unread style. Opens the target and marks it as read |
 | `/notifications` | The full list with "Load more". Signed-out visitors go to log in |
-| `useNotifications` | The shared count: stream, fallback polling, and refetching when a tab becomes visible |
+| `useNotifications` | From `NotificationsProvider`, which wraps the app. The count and list that the bell, tray and page share: stream, fallback polling, marking as read, and refetching when a tab becomes visible |
 
 - **States:** loading, "No notifications yet.", an error with a retry button, and rate limited. The empty text appears only with no items and no `nextCursor`.
 - **Live changes:** an open tray refetches its first page when the count changes. Items are matched by ID, so none is shown twice.
@@ -341,7 +341,7 @@ Acceptance:
 
 ### Phase 6 — Bell and tray (UI)
 
-**Status:** Not started  
+**Status:** Done  
 
 Starts after phases 1 to 4 of the [redesign](13-redesign-and-themes.md), which build the header it goes in. The bell, tray and notifications page are drawn on the design canvas and approved by the owner first.
 
@@ -351,11 +351,11 @@ Work:
 
 Acceptance:
 
-- [ ] Every type shows the right text and opens the right page.
-- [ ] Opening one, and "Mark all as read", update the badge at once. A failure puts it back.
-- [ ] Signed-out visitors, and users without a username, see no bell.
-- [ ] Loading, empty, error and "99+" states work, also by keyboard and on a phone-sized screen.
-- [ ] Before and after screenshots are in the PR, and the design canvas is updated.
+- [x] Every type shows the right text and opens the right page.
+- [x] Opening one, and "Mark all as read", update the badge at once. A failure puts it back.
+- [x] Signed-out visitors, and users without a username, see no bell.
+- [x] Loading, empty, error and "99+" states work, also by keyboard and on a phone-sized screen.
+- [x] Before and after screenshots are in the PR, and the design canvas is updated.
 
 ### Phase 7 — Notifications page (UI)
 

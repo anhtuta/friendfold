@@ -1,10 +1,11 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   accountMenuLabel,
   authLoadingLabel,
+  bellName,
   changePasswordLink,
   friendsNavLabel,
   headerNotConnected,
@@ -19,8 +20,10 @@ import {
   signUpLabel,
 } from "@/lib/copy";
 import { minhAuth, signedOutAuth } from "@/lib/testAuth";
+import { stubNotificationsApi } from "@/lib/testNotifications";
 
 import { AuthContext, type AuthState } from "./AuthProvider";
+import { NotificationsProvider } from "./NotificationsProvider";
 import { SiteHeader } from "./SiteHeader";
 
 const nav = vi.hoisted(() => ({ pathname: "/" }));
@@ -30,7 +33,9 @@ vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
 function renderHeader(state: AuthState) {
   return render(
     <AuthContext.Provider value={state}>
-      <SiteHeader />
+      <NotificationsProvider>
+        <SiteHeader />
+      </NotificationsProvider>
     </AuthContext.Provider>,
   );
 }
@@ -45,6 +50,11 @@ async function openMenu() {
 
 beforeEach(() => {
   nav.pathname = "/";
+  stubNotificationsApi();
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });
 
 describe("SiteHeader", () => {
@@ -108,6 +118,23 @@ describe("SiteHeader", () => {
     expect(screen.getByText(/Minh/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: signOutLabel }));
     expect(logout).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Notification bell", () => {
+  it("is only for people with a username", async () => {
+    const { unmount } = renderHeader(minhAuth);
+    expect(await screen.findByRole("button", { name: bellName(0) })).toBeInTheDocument();
+    unmount();
+
+    renderHeader(signedOutAuth);
+    expect(screen.queryByRole("button", { name: bellName(0) })).not.toBeInTheDocument();
+  });
+
+  it("is not there without a username", () => {
+    const profile = minhAuth.profile && { ...minhAuth.profile, username: null };
+    renderHeader({ ...minhAuth, profile });
+    expect(screen.queryByRole("button", { name: bellName(0) })).not.toBeInTheDocument();
   });
 });
 

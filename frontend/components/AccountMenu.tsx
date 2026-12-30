@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId } from "react";
 
 import type { User } from "@/lib/api/client";
 import {
@@ -12,6 +12,7 @@ import {
   signOutLabel,
 } from "@/lib/copy";
 import { menuItemClass, menuPanelClass } from "@/lib/styles";
+import { useDropdown } from "@/lib/useDropdown";
 
 import { Avatar } from "./Avatar";
 
@@ -29,47 +30,10 @@ type AccountMenuProps = {
  */
 export function AccountMenu({ user, avatarUrl, signingOut, onSignOut }: AccountMenuProps) {
   const id = useId();
-  const [open, setOpen] = useState(false);
-  const root = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!open) {
-      return;
-    }
-    function onPointerDown(e: PointerEvent) {
-      if (e.target instanceof Node && !root.current?.contains(e.target)) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener("pointerdown", onPointerDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-    };
-  }, [open]);
-
-  function closeAndRefocus() {
-    setOpen(false);
-    toggle.current?.focus();
-  }
+  const { open, setOpen, root, toggle, closeAndRefocus, onKeyDown, onBlur } = useDropdown();
 
   return (
-    <div
-      ref={root}
-      className="relative"
-      onKeyDown={(e) => {
-        if (e.key === "Escape" && open) {
-          e.stopPropagation();
-          closeAndRefocus();
-        }
-      }}
-      onBlur={(e) => {
-        // Tab has moved past the menu. Safari has no relatedTarget for a click.
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) {
-          setOpen(false);
-        }
-      }}
-    >
+    <div ref={root} className="relative" onKeyDown={onKeyDown} onBlur={onBlur}>
       <button
         ref={toggle}
         type="button"

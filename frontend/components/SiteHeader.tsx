@@ -26,6 +26,7 @@ import { AccountMenu } from "./AccountMenu";
 import { useAuth } from "./AuthProvider";
 import { Logo } from "./Logo";
 import { MainNav } from "./MainNav";
+import { NotificationBell } from "./NotificationBell";
 import { RetryButton } from "./RetryButton";
 
 export function SiteHeader() {
@@ -51,7 +52,7 @@ export function SiteHeader() {
   return (
     <header className="relative z-10 border-b border-border bg-inset">
       <div
-        className={`${pageWidthClass} flex min-h-19 flex-wrap items-center justify-between gap-2 py-3`}
+        className={`${pageWidthClass} relative flex min-h-19 flex-wrap items-center justify-between gap-2 py-3`}
       >
         <Link
           href="/"
@@ -95,12 +96,15 @@ export function SiteHeader() {
         ) : (
           <>
             <MainNav username={profile?.username ?? null} />
-            <AccountMenu
-              user={user}
-              avatarUrl={profile?.avatarUrl ?? null}
-              signingOut={signingOut}
-              onSignOut={onSignOut}
-            />
+            <div className="flex items-center gap-1 md:gap-3">
+              {profile?.username ? <NotificationBell /> : null}
+              <AccountMenu
+                user={user}
+                avatarUrl={profile?.avatarUrl ?? null}
+                signingOut={signingOut}
+                onSignOut={onSignOut}
+              />
+            </div>
           </>
         )}
       </div>

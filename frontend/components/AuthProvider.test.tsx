@@ -23,6 +23,7 @@ import {
 
 import { AuthProvider, useAuth } from "./AuthProvider";
 import { BlocksPage } from "./BlocksPage";
+import { NotificationsProvider } from "./NotificationsProvider";
 import { SettingsProfileForm } from "./SettingsProfileForm";
 import { SiteHeader } from "./SiteHeader";
 
@@ -50,6 +51,7 @@ beforeEach(() => {
     "/v1/auth/me": { status: 200, body: user },
     "/v1/me/profile": { status: 200, body: profile },
     "/v1/auth/logout": { status: 204 },
+    "/v1/notifications/unread-count": { status: 200, body: { unreadCount: 0 } },
     "/v1/blocks": { status: 200, body: { items: [], nextCursor: null } },
   };
   vi.stubGlobal("fetch", async (input: string) => {
@@ -80,9 +82,11 @@ function RefreshButton() {
 function renderApp(page: React.ReactNode = <BlocksPage />) {
   render(
     <AuthProvider>
-      <SiteHeader />
-      <RefreshButton />
-      {page}
+      <NotificationsProvider>
+        <SiteHeader />
+        <RefreshButton />
+        {page}
+      </NotificationsProvider>
     </AuthProvider>,
   );
 }

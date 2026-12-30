@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Be_Vietnam_Pro, Bricolage_Grotesque } from "next/font/google";
 
 import { AuthProvider } from "@/components/AuthProvider";
+import { NotificationsProvider } from "@/components/NotificationsProvider";
 import { SiteHeader } from "@/components/SiteHeader";
 import { ThemeSync } from "@/components/ThemeSync";
 import { UnverifiedEmailBanner } from "@/components/UnverifiedEmailBanner";
@@ -46,11 +47,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="flex min-h-screen flex-col bg-background font-sans text-foreground antialiased">
         <ThemeSync />
         <AuthProvider>
-          <UsernameGate>
-            <SiteHeader />
-            <UnverifiedEmailBanner />
-            {children}
-          </UsernameGate>
+          <NotificationsProvider>
+            <UsernameGate>
+              <SiteHeader />
+              <UnverifiedEmailBanner />
+              {children}
+            </UsernameGate>
+          </NotificationsProvider>
         </AuthProvider>
       </body>
     </html>
