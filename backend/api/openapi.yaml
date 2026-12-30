@@ -2033,6 +2033,48 @@ paths:
           $ref: "#/components/responses/OriginMismatch"
         "429":
           $ref: "#/components/responses/RateLimited"
+  /v1/notifications/stream:
+    get:
+      operationId: streamNotifications
+      tags:
+        - notification
+      summary: Live unread count
+      description: |
+        A server-sent events stream that stays open. It sends an `unread` event
+        with the unread count on connecting, and again after every change to
+        the caller's notifications, including marking them as read. It carries
+        no names or text: get those from `GET /v1/notifications`. Changes that
+        follow each other quickly can share one event.
+
+        A comment line every 15 seconds keeps the connection open. The stream
+        closes when the session ends, within a minute, and when the server
+        shuts down. Clients then connect again, and use
+        `GET /v1/notifications/unread-count` meanwhile.
+
+        Rate limited per user: 60 new streams per 15 minutes.
+      security:
+        - cookieAuth: []
+      responses:
+        "200":
+          description: |
+            The stream. The data of each `unread` event is an `UnreadCount`.
+          headers:
+            X-Request-Id:
+              $ref: "#/components/headers/RequestId"
+          content:
+            text/event-stream:
+              schema:
+                type: string
+              examples:
+                unread:
+                  value: |+
+                    event: unread
+                    data: {"unreadCount":3}
+
+        "401":
+          $ref: "#/components/responses/Unauthenticated"
+        "429":
+          $ref: "#/components/responses/RateLimited"
   /v1/post-media:
     post:
       operationId: uploadPostMedia

@@ -26,6 +26,15 @@ type Event struct {
 	Attempts int
 	// CreatedAt is when the change happened, by the database's clock.
 	CreatedAt time.Time
+
+	afterCommit *[]func()
+}
+
+// AfterCommit makes the Worker call f once the event's transaction is saved. It
+// is for telling others about the change: f is skipped if the attempt fails, and
+// lost if the API stops first.
+func (e Event) AfterCommit(f func()) {
+	*e.afterCommit = append(*e.afterCommit, f)
 }
 
 type idGen interface {

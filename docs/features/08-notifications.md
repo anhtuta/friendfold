@@ -1,6 +1,6 @@
 # Feature 08: Notifications
 
-**Status:** In progress (phase 7)  
+**Status:** In progress (phase 8)  
 **Owner:** —  
 **Plan version:** 2
 
@@ -157,7 +157,7 @@ All need a signed-in user, who can only reach their own notifications. The spec 
 
 Hidden notifications are left out after a page is read. A page can be short or empty while `nextCursor` is set, so clients rely on `nextCursor`.
 
-**Stream:** sends `event: unread` with `{ "unreadCount": 3 }` on connecting and after every change, including marking as read in another tab.
+**Stream:** sends `event: unread` with `{ "unreadCount": 3 }` on connecting and after every change, including marking as read in another tab. Changes within half a second of the last event share one event.
 
 | Status | Code | When |
 | --- | --- | --- |
@@ -201,7 +201,7 @@ Modules only write events and never call `notification`, so there is no circular
 
 Reasons and alternatives are in [ADR 0013](../decisions/0013-realtime-sse-redis-pubsub.md).
 
-- **Across replicas:** once a change to notifications is saved, it is published to Redis, and every API replica with a stream for that user passes it on. Each replica uses one Redis subscription connection, not one per user.
+- **Across replicas:** once a change to notifications is saved, it is published to Redis, and every API replica with a stream for that user passes it on. Each replica uses one Redis subscription connection, not one per user. If publishing fails, it is only logged: the change itself is already saved.
 - **Timeouts:** the server ends every response after 60 seconds (`WriteTimeout` in `backend/cmd/api/server.go`). The stream replaces the read and write deadlines on its own connection with `http.ResponseController`, so other requests keep the limit. Each write gets a short deadline, so a stuck client is dropped.
 - **Heartbeat:** a comment line every 15 seconds keeps proxies from closing the connection.
 - **Sessions:** the session is checked every 60 seconds, without extending it. After a logout or password change the stream closes within a minute. Until then it can reveal only a count.
@@ -373,7 +373,7 @@ Acceptance:
 
 ### Phase 8 — Stream (backend)
 
-**Status:** Not started  
+**Status:** Done  
 
 Work:
 
@@ -381,11 +381,11 @@ Work:
 
 Acceptance:
 
-- [ ] Without a session it is a 401.
-- [ ] A change handled by one API instance reaches a stream on another.
-- [ ] A stream stays open for more than 60 seconds, with heartbeats.
-- [ ] It closes within a minute of a logout or password change, and at once on shutdown.
-- [ ] If Redis pub/sub fails, likes, comments and requests still work.
+- [x] Without a session it is a 401.
+- [x] A change handled by one API instance reaches a stream on another.
+- [x] A stream stays open for more than 60 seconds, with heartbeats.
+- [x] It closes within a minute of a logout or password change, and at once on shutdown.
+- [x] If Redis pub/sub fails, likes, comments and requests still work.
 
 ### Phase 9 — Live updates (UI)
 

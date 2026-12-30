@@ -49,7 +49,11 @@ type feedFixture struct {
 	sess    *session.Store
 	ids     testIDs
 	notify  *notification.Service
-	h       http.Handler
+	// notifyDeps makes more instances of notify.
+	notifyDeps notification.Deps
+	redis      *miniredis.Miniredis
+	other      http.Handler // every route except notifications
+	h          http.Handler
 }
 
 // testIDs counts up from 1001.
@@ -61,11 +65,12 @@ func newFeedFixture(t *testing.T) *feedFixture {
 	t.Helper()
 	pool := dbtest.New(t)
 	db := &countingDB{DBTX: pool}
-	rdb := redis.NewClient(&redis.Options{Addr: miniredis.RunT(t).Addr()})
+	mr := miniredis.RunT(t)
+	rdb := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = rdb.Close() })
 	people := friendPeople{profiles: profile.NewStore(db), users: auth.NewStore(db)}
 	txDB := countingTxDB{countingDB: db, TxDB: pool}
-	f := &feedFixture{pool: pool, db: db, sess: session.NewStore(rdb)}
+	f := &feedFixture{pool: pool, db: db, sess: session.NewStore(rdb), redis: mr}
 	events := outbox.NewWriter(&f.ids)
 	f.friends = friend.NewStore(txDB, events)
 	f.posts = post.NewStore(txDB, events)
@@ -74,19 +79,29 @@ func newFeedFixture(t *testing.T) *feedFixture {
 	likes := reaction.NewStore(txDB, events)
 	comments := comment.NewStore(txDB, events)
 	f.post.WithLikes(likes).WithComments(comments)
-	f.notify = notification.NewService(notification.Deps{
+	f.notifyDeps = notification.Deps{
 		Store: notification.NewStore(db), Posts: f.post, Friends: f.friend, Likes: likes, Comments: comments,
 		People: postPeople{people: people}, IDs: &f.ids,
-	})
+	}
+	f.notify = notification.NewService(f.notifyDeps)
 	r := chi.NewRouter()
-	notification.NewHandler(f.notify, f.sess, testOrigin).Mount(r)
 	friend.NewHandler(f.friend, f.sess, testOrigin).Mount(r)
 	post.NewHandler(f.post, f.sess, testOrigin).Mount(r)
 	reaction.NewHandler(reaction.NewService(likes, f.post, postPeople{people: people}, nil, nil), f.sess, testOrigin).Mount(r)
 	comment.NewHandler(comment.NewService(comments, f.post, f.friend, postPeople{people: people}, &f.ids, nil, nil), f.sess, testOrigin).Mount(r)
 	feed.NewHandler(feed.NewService(f.friend, f.post, nil, nil), f.sess, "http://media.test").Mount(r)
-	f.h = r
+	f.other = r
+	f.useNotify(f.notify)
 	return f
+}
+
+// useNotify makes the API and the worker use svc for notifications.
+func (f *feedFixture) useNotify(svc *notification.Service) {
+	f.notify = svc
+	r := chi.NewRouter()
+	notification.NewHandler(svc, f.sess, testOrigin).Mount(r)
+	r.Mount("/", f.other)
+	f.h = r
 }
 
 func (f *feedFixture) user(t *testing.T, id int64) {

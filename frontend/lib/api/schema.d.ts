@@ -1080,6 +1080,37 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/notifications/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Live unread count
+         * @description A server-sent events stream that stays open. It sends an `unread` event
+         *     with the unread count on connecting, and again after every change to
+         *     the caller's notifications, including marking them as read. It carries
+         *     no names or text: get those from `GET /v1/notifications`. Changes that
+         *     follow each other quickly can share one event.
+         *
+         *     A comment line every 15 seconds keeps the connection open. The stream
+         *     closes when the session ends, within a minute, and when the server
+         *     shuts down. Clients then connect again, and use
+         *     `GET /v1/notifications/unread-count` meanwhile.
+         *
+         *     Rate limited per user: 60 new streams per 15 minutes.
+         */
+        get: operations["streamNotifications"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/post-media": {
         parameters: {
             query?: never;
@@ -3270,6 +3301,29 @@ export interface operations {
             200: components["responses"]["UnreadCount"];
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["OriginMismatch"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    streamNotifications: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The stream. The data of each `unread` event is an `UnreadCount`. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["RequestId"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
             429: components["responses"]["RateLimited"];
         };
     };

@@ -47,43 +47,46 @@ func insert(ctx context.Context, db sqlc.DBTX, r row) error {
 	return nil
 }
 
-func removeRequest(ctx context.Context, db sqlc.DBTX, recipientID, senderID int64) error {
+// The remove functions return whose notifications they removed. Someone can be
+// in the list more than once.
+
+func removeRequest(ctx context.Context, db sqlc.DBTX, recipientID, senderID int64) ([]int64, error) {
 	return removed(sqlc.New(db).RemoveFriendRequest(ctx, sqlc.RemoveFriendRequestParams{
 		RecipientID: recipientID, ActorID: pgID(senderID),
 	}))
 }
 
-func removeLike(ctx context.Context, db sqlc.DBTX, recipientID, postID int64) error {
+func removeLike(ctx context.Context, db sqlc.DBTX, recipientID, postID int64) ([]int64, error) {
 	return removed(sqlc.New(db).RemovePostLike(ctx, sqlc.RemovePostLikeParams{
 		RecipientID: recipientID, PostID: pgID(postID),
 	}))
 }
 
-func removeByPost(ctx context.Context, db sqlc.DBTX, postID int64) error {
+func removeByPost(ctx context.Context, db sqlc.DBTX, postID int64) ([]int64, error) {
 	return removed(sqlc.New(db).RemoveByPost(ctx, pgID(postID)))
 }
 
-func removeByComment(ctx context.Context, db sqlc.DBTX, commentID int64) error {
+func removeByComment(ctx context.Context, db sqlc.DBTX, commentID int64) ([]int64, error) {
 	return removed(sqlc.New(db).RemoveByComment(ctx, pgID(commentID)))
 }
 
 // removeBetween removes everything two people have about each other.
-func removeBetween(ctx context.Context, db sqlc.DBTX, a, b int64) error {
+func removeBetween(ctx context.Context, db sqlc.DBTX, a, b int64) ([]int64, error) {
 	return removed(sqlc.New(db).RemoveBetween(ctx, sqlc.RemoveBetweenParams{
 		UserA: a, UserB: b, Until: pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true},
 	}))
 }
 
 // removeBetweenUntil is removeBetween, but keeps activity after until.
-func removeBetweenUntil(ctx context.Context, db sqlc.DBTX, a, b int64, until time.Time) error {
+func removeBetweenUntil(ctx context.Context, db sqlc.DBTX, a, b int64, until time.Time) ([]int64, error) {
 	return removed(sqlc.New(db).RemoveBetween(ctx, sqlc.RemoveBetweenParams{UserA: a, UserB: b, Until: pgTime(until)}))
 }
 
-func removed(err error) error {
+func removed(recipients []int64, err error) ([]int64, error) {
 	if err != nil {
-		return fmt.Errorf("remove notifications: %w", err)
+		return nil, fmt.Errorf("remove notifications: %w", err)
 	}
-	return nil
+	return recipients, nil
 }
 
 // Store reads notifications and marks them as read.

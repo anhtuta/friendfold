@@ -18,11 +18,16 @@ type Handler struct {
 	svc       *Service
 	sessions  *session.Store
 	webOrigin string
+
+	heartbeatEvery, sessionCheckEvery time.Duration
 }
 
 // NewHandler returns a notification HTTP handler.
 func NewHandler(svc *Service, sessions *session.Store, webOrigin string) *Handler {
-	return &Handler{svc: svc, sessions: sessions, webOrigin: webOrigin}
+	return &Handler{
+		svc: svc, sessions: sessions, webOrigin: webOrigin,
+		heartbeatEvery: heartbeatEvery, sessionCheckEvery: sessionCheckEvery,
+	}
 }
 
 // Mount registers the notification routes on r.
@@ -30,6 +35,7 @@ func (h *Handler) Mount(r chi.Router) {
 	r = r.With(httpx.RequireOrigin(h.webOrigin), httpx.RequireSession(h.sessions))
 	r.Get("/v1/notifications", h.list)
 	r.Get("/v1/notifications/unread-count", h.unreadCount)
+	r.Get("/v1/notifications/stream", h.stream)
 	r.Post("/v1/notifications/{id}/read", h.markRead)
 	r.Post("/v1/notifications/read-all", h.markAllRead)
 }

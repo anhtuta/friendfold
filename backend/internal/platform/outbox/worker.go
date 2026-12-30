@@ -155,8 +155,10 @@ func (w *Worker) next(ctx context.Context) (bool, error) {
 	if err != nil {
 		return false, fmt.Errorf("outbox next event: %w", err)
 	}
+	var afterCommit []func()
 	err = w.handle(attemptCtx, tx, Event{
 		ID: row.ID, Type: row.Type, Payload: row.Payload, Attempts: int(row.Attempts), CreatedAt: row.CreatedAt.Time.UTC(),
+		afterCommit: &afterCommit,
 	})
 	if err == nil {
 		err = q.DeleteEvent(attemptCtx, row.ID)
@@ -165,6 +167,9 @@ func (w *Worker) next(ctx context.Context) (bool, error) {
 		err = tx.Commit(attemptCtx)
 	}
 	if err == nil {
+		for _, f := range afterCommit {
+			f()
+		}
 		return true, nil
 	}
 	if ctx.Err() != nil { // aborted by a shutdown; not the event's fault

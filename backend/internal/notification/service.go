@@ -77,7 +77,8 @@ type limiter interface {
 	Allow(ctx context.Context, key string, limit int, window time.Duration) (ratelimit.Result, error)
 }
 
-// Deps is what a Service needs. Limiter and Logger may be nil.
+// Deps is what a Service needs. Hub, Limiter and Logger may be nil. Without a
+// Hub there are no live updates.
 type Deps struct {
 	Store    *Store
 	Posts    Posts
@@ -86,6 +87,7 @@ type Deps struct {
 	Comments Comments
 	People   People
 	IDs      idGen
+	Hub      *Hub
 	Limiter  limiter
 	Logger   *slog.Logger
 }
@@ -100,6 +102,7 @@ type Service struct {
 	comments Comments
 	people   People
 	ids      idGen
+	hub      *Hub
 	limiter  limiter
 	logger   *slog.Logger
 }
@@ -111,7 +114,7 @@ func NewService(d Deps) *Service {
 	}
 	return &Service{
 		store: d.Store, posts: d.Posts, friends: d.Friends, likes: d.Likes, comments: d.Comments,
-		people: d.People, ids: d.IDs, limiter: d.Limiter, logger: d.Logger,
+		people: d.People, ids: d.IDs, hub: d.Hub, limiter: d.Limiter, logger: d.Logger,
 	}
 }
 
@@ -123,65 +126,72 @@ func NewService(d Deps) *Service {
 // which is handled next.
 func (s *Service) Handlers() map[string]outbox.Handler {
 	return map[string]outbox.Handler{
-		friend.EventRequestSent:     on(s.requestSent),
-		friend.EventRequestAccepted: on(s.requestAccepted),
-		friend.EventRequestClosed:   on(s.requestClosed),
-		friend.EventBlocked:         on(s.userBlocked),
-		reaction.EventPostLiked:     on(s.postLiked),
-		reaction.EventPostUnliked:   on(s.postUnliked),
-		comment.EventCreated:        on(s.commentCreated),
-		comment.EventDeleted:        on(s.commentDeleted),
-		post.EventDeleted:           on(s.postDeleted),
+		friend.EventRequestSent:     on(s, s.requestSent),
+		friend.EventRequestAccepted: on(s, s.requestAccepted),
+		friend.EventRequestClosed:   on(s, s.requestClosed),
+		friend.EventBlocked:         on(s, s.userBlocked),
+		reaction.EventPostLiked:     on(s, s.postLiked),
+		reaction.EventPostUnliked:   on(s, s.postUnliked),
+		comment.EventCreated:        on(s, s.commentCreated),
+		comment.EventDeleted:        on(s, s.commentDeleted),
+		post.EventDeleted:           on(s, s.postDeleted),
 	}
 }
 
-// on decodes an event's payload for h, along with the time of the change.
-func on[T any](h func(ctx context.Context, tx pgx.Tx, payload T, at time.Time) error) outbox.Handler {
+// on decodes an event's payload for h, along with the time of the change. h
+// returns whose notifications it changed, and their streams hear about it once
+// the change is saved.
+func on[T any](s *Service, h func(ctx context.Context, tx pgx.Tx, payload T, at time.Time) ([]int64, error)) outbox.Handler {
 	return func(ctx context.Context, tx pgx.Tx, e outbox.Event) error {
 		var payload T
 		if err := json.Unmarshal(e.Payload, &payload); err != nil {
 			return fmt.Errorf("notification decode %s: %w", e.Type, err)
 		}
-		return h(ctx, tx, payload, e.CreatedAt)
+		changed, err := h(ctx, tx, payload, e.CreatedAt)
+		if err != nil {
+			return err
+		}
+		e.AfterCommit(func() { s.hub.Publish(context.WithoutCancel(ctx), changed...) })
+		return nil
 	}
 }
 
-func (s *Service) requestSent(ctx context.Context, tx pgx.Tx, r friend.RequestEvent, at time.Time) error {
+func (s *Service) requestSent(ctx context.Context, tx pgx.Tx, r friend.RequestEvent, at time.Time) ([]int64, error) {
 	pending, err := s.friends.PendingRequest(ctx, r.FromUserID, r.ToUserID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// Answered since. A newer request has its own event.
 	if pending != r.RequestID {
-		return nil
+		return nil, nil
 	}
 	return s.addUnlessBlocked(ctx, tx, row{
 		recipientID: r.ToUserID, kind: TypeFriendRequest, actorID: r.FromUserID, at: at,
 	})
 }
 
-func (s *Service) requestAccepted(ctx context.Context, tx pgx.Tx, r friend.RequestEvent, at time.Time) error {
+func (s *Service) requestAccepted(ctx context.Context, tx pgx.Tx, r friend.RequestEvent, at time.Time) ([]int64, error) {
 	return s.addUnlessBlocked(ctx, tx, row{
 		recipientID: r.FromUserID, kind: TypeFriendAccept, actorID: r.ToUserID, at: at,
 	})
 }
 
-func (s *Service) requestClosed(ctx context.Context, tx pgx.Tx, r friend.RequestEvent, _ time.Time) error {
+func (s *Service) requestClosed(ctx context.Context, tx pgx.Tx, r friend.RequestEvent, _ time.Time) ([]int64, error) {
 	pending, err := s.friends.PendingRequest(ctx, r.FromUserID, r.ToUserID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	// They asked again since, so the notification is about the new request.
 	if pending != 0 {
-		return nil
+		return nil, nil
 	}
 	return removeRequest(ctx, tx, r.ToUserID, r.FromUserID)
 }
 
-func (s *Service) userBlocked(ctx context.Context, tx pgx.Tx, b friend.BlockEvent, at time.Time) error {
+func (s *Service) userBlocked(ctx context.Context, tx pgx.Tx, b friend.BlockEvent, at time.Time) ([]int64, error) {
 	blocked, err := s.blocked(ctx, b.BlockerID, b.BlockedID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if blocked {
 		return removeBetween(ctx, tx, b.BlockerID, b.BlockedID)
@@ -191,57 +201,58 @@ func (s *Service) userBlocked(ctx context.Context, tx pgx.Tx, b friend.BlockEven
 	return removeBetweenUntil(ctx, tx, b.BlockerID, b.BlockedID, at)
 }
 
-func (s *Service) postLiked(ctx context.Context, tx pgx.Tx, l reaction.Like, at time.Time) error {
+func (s *Service) postLiked(ctx context.Context, tx pgx.Tx, l reaction.Like, at time.Time) ([]int64, error) {
 	if l.UserID == l.PostAuthorID {
-		return nil
+		return nil, nil
 	}
 	liked, err := s.likes.Liked(ctx, l.UserID, l.PostID)
 	if err != nil || !liked {
-		return err
+		return nil, err
 	}
 	blocked, err := s.blocked(ctx, l.PostAuthorID, l.UserID)
 	if err != nil || blocked {
-		return err
+		return nil, err
 	}
 	visible, err := s.canSee(ctx, l.PostAuthorID, l.PostID)
 	if err != nil || !visible {
-		return err
+		return nil, err
 	}
 	// The row covers every like on the post, so it names nobody.
 	return s.add(ctx, tx, row{recipientID: l.PostAuthorID, kind: TypePostLike, postID: l.PostID, at: at})
 }
 
-func (s *Service) postUnliked(ctx context.Context, tx pgx.Tx, l reaction.Like, _ time.Time) error {
+func (s *Service) postUnliked(ctx context.Context, tx pgx.Tx, l reaction.Like, _ time.Time) ([]int64, error) {
 	// A like saved just after this check has its own event, which adds the
 	// notification again.
 	liked, err := s.likes.LikedByOthers(ctx, l.PostID, l.PostAuthorID)
 	if err != nil || liked {
-		return err
+		return nil, err
 	}
 	return removeLike(ctx, tx, l.PostAuthorID, l.PostID)
 }
 
 // commentDeleted needs no check: a deleted comment never comes back.
-func (s *Service) commentDeleted(ctx context.Context, tx pgx.Tx, c comment.Deleted, _ time.Time) error {
+func (s *Service) commentDeleted(ctx context.Context, tx pgx.Tx, c comment.Deleted, _ time.Time) ([]int64, error) {
 	return removeByComment(ctx, tx, c.CommentID)
 }
 
 // postDeleted needs no check: a deleted post never comes back.
-func (s *Service) postDeleted(ctx context.Context, tx pgx.Tx, p post.Deleted, _ time.Time) error {
+func (s *Service) postDeleted(ctx context.Context, tx pgx.Tx, p post.Deleted, _ time.Time) ([]int64, error) {
 	return removeByPost(ctx, tx, p.PostID)
 }
 
-func (s *Service) commentCreated(ctx context.Context, tx pgx.Tx, c comment.Created, at time.Time) error {
+func (s *Service) commentCreated(ctx context.Context, tx pgx.Tx, c comment.Created, at time.Time) ([]int64, error) {
 	live, err := s.comments.IsLive(ctx, c.CommentID)
 	if err != nil || !live {
-		return err
+		return nil, err
 	}
 	// A comment by someone in a block with the post's author is hidden from
 	// everyone.
 	blocked, err := s.blocked(ctx, c.PostAuthorID, c.AuthorID)
 	if err != nil || blocked {
-		return err
+		return nil, err
 	}
+	var changed []int64
 	recipients := map[int64]string{c.PostAuthorID: TypePostComment}
 	if c.ParentAuthorID != 0 {
 		// Replaces the entry above when the post's author wrote the parent: one
@@ -252,35 +263,40 @@ func (s *Service) commentCreated(ctx context.Context, tx pgx.Tx, c comment.Creat
 	for recipientID, kind := range recipients {
 		visible, err := s.canSee(ctx, recipientID, c.PostID)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		if !visible {
 			continue
 		}
-		if err := s.addUnlessBlocked(ctx, tx, row{
+		added, err := s.addUnlessBlocked(ctx, tx, row{
 			recipientID: recipientID, kind: kind, actorID: c.AuthorID, postID: c.PostID, commentID: c.CommentID, at: at,
-		}); err != nil {
-			return err
+		})
+		if err != nil {
+			return nil, err
 		}
+		changed = append(changed, added...)
 	}
-	return nil
+	return changed, nil
 }
 
-func (s *Service) addUnlessBlocked(ctx context.Context, tx pgx.Tx, r row) error {
+func (s *Service) addUnlessBlocked(ctx context.Context, tx pgx.Tx, r row) ([]int64, error) {
 	blocked, err := s.blocked(ctx, r.recipientID, r.actorID)
 	if err != nil || blocked {
-		return err
+		return nil, err
 	}
 	return s.add(ctx, tx, r)
 }
 
-func (s *Service) add(ctx context.Context, tx pgx.Tx, r row) error {
+func (s *Service) add(ctx context.Context, tx pgx.Tx, r row) ([]int64, error) {
 	id, err := s.ids.Next(ctx)
 	if err != nil {
-		return fmt.Errorf("notification id: %w", err)
+		return nil, fmt.Errorf("notification id: %w", err)
 	}
 	r.id = id
-	return insert(ctx, tx, r)
+	if err := insert(ctx, tx, r); err != nil {
+		return nil, err
+	}
+	return []int64{r.recipientID}, nil
 }
 
 // blocked reports a block between two people, in either direction.
