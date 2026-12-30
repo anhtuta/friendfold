@@ -123,8 +123,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   // A read that overlaps a write may or may not include it, so it is not used.
   const writes = useRef(noWrites());
   const list = useRef({ watchers: 0, loading: false, stale: false });
-  // How many counts the stream sent. A poll that started earlier is older.
-  const streamed = useRef(0);
+  // Numbers each count, in the order polls start and the stream sends. `shown` is
+  // the newest one used, so a poll that is answered late does not replace it.
+  const counts = useRef({ last: 0, shown: 0 });
 
   const update = useCallback((change: (prev: State) => State) => {
     latest.current = change(latest.current);
@@ -233,7 +234,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const loadCount = useCallback(async () => {
     const mine = session.current;
     const { started } = writes.current;
-    const { current: heard } = streamed;
+    const number = ++counts.current.last;
     let count: number;
     try {
       count = await fetchUnreadCount();
@@ -247,10 +248,11 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       session.current !== mine ||
       writes.current.started !== started ||
       writes.current.pending > 0 ||
-      streamed.current !== heard
+      number < counts.current.shown
     ) {
       return;
     }
+    counts.current.shown = number;
     if (count !== latest.current.unreadCount) {
       list.current.stale = true;
     }
@@ -277,7 +279,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       }, reloadGapMs);
     }
     function onCount(count: number) {
-      streamed.current++;
+      counts.current.shown = ++counts.current.last;
       // Something can change without changing the count, such as another like.
       list.current.stale = true;
       if (writes.current.pending > 0) {

@@ -222,6 +222,37 @@ describe("live notifications", () => {
     expect(bell(2)).toBeInTheDocument();
   });
 
+  it("ignores a poll that is answered after a newer one, but not if the newer one failed", async () => {
+    const { api } = await start();
+    const answers: ((response: Response) => void)[] = [];
+    api.count = () =>
+      new Promise((resolve) => {
+        answers.push(resolve);
+      });
+    async function showAgain() {
+      act(() => {
+        setTabVisible(false);
+        setTabVisible(true);
+      });
+      await pass(0);
+    }
+    async function answer(poll: number, response: Response) {
+      answers[poll]?.(response);
+      await pass(0);
+    }
+    await showAgain();
+    await showAgain();
+    await answer(1, jsonResponse({ unreadCount: 4 }));
+    await answer(0, jsonResponse({ unreadCount: 2 }));
+    expect(bell(4)).toBeInTheDocument();
+
+    await showAgain();
+    await showAgain();
+    await answer(3, serverError());
+    await answer(2, jsonResponse({ unreadCount: 5 }));
+    expect(bell(5)).toBeInTheDocument();
+  });
+
   it("loads an open tray again, even if the count is the same", async () => {
     const { api } = await start([like]);
     await send(1);
