@@ -31,8 +31,9 @@ export function stubNotificationsApi(items: Notification[] = []) {
     items,
     nextCursor: null as string | null,
     unread: items.filter((n) => n.readAt === null).length,
-    list: (): Reply =>
-      jsonResponse({ items: api.items, nextCursor: api.nextCursor }),
+    list: (): Reply => jsonResponse({ items: api.items, nextCursor: api.nextCursor }),
+    /** The page after `nextCursor`. */
+    more: (): Reply => jsonResponse({ items: [], nextCursor: null }),
     count: (): Reply => jsonResponse({ unreadCount: api.unread }),
     read: (): Reply => jsonResponse({ unreadCount: api.unread - 1 }),
     readAll: (): Reply => jsonResponse({ unreadCount: 0 }),
@@ -45,7 +46,7 @@ export function stubNotificationsApi(items: Notification[] = []) {
       const url = new URL(String(input));
       api.calls.push(`${init?.method ?? "GET"} ${url.pathname}${url.search}`);
       if (url.pathname === "/v1/notifications") {
-        return api.list();
+        return url.searchParams.has("cursor") ? api.more() : api.list();
       }
       if (url.pathname === "/v1/notifications/unread-count") {
         return api.count();

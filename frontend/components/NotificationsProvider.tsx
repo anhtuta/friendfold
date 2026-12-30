@@ -20,6 +20,7 @@ import {
   type Notification,
 } from "@/lib/api/client";
 import { unreadStatus } from "@/lib/copy";
+import { appendPage, mergeFirstPage } from "@/lib/notifications";
 
 import { useAuth } from "./AuthProvider";
 
@@ -39,6 +40,8 @@ type State = {
   cursor: string | null | undefined;
   /** Only about a list that is not loaded yet. "retrying" is after an error. */
   status: "idle" | "loading" | "retrying" | "error" | "rateLimited";
+  /** About loading the next page. "retrying" is after an error. */
+  moreStatus: "idle" | "loading" | "retrying" | "error" | "rateLimited";
   /** The last "Mark all as read" failed. */
   saveFailed: boolean;
   /** How many notifications were opened. Pages use it to reload what they show. */
@@ -49,6 +52,7 @@ type NotificationsValue = State & {
   /** Loads the list and keeps it up to date until the returned function is called. */
   watchList: () => () => void;
   retry: () => void;
+  loadMore: () => Promise<void>;
   /** Call when a notification is opened. Marks it as read. */
   open: (notification: Notification) => void;
   markAllRead: () => void;
@@ -60,9 +64,19 @@ const initialState: State = {
   items: [],
   cursor: undefined,
   status: "idle",
+  moreStatus: "idle",
   saveFailed: false,
   openedCount: 0,
 };
+
+function noWrites() {
+  return {
+    started: 0,
+    pending: 0,
+    /** Called once no write is pending. */
+    waiting: [] as (() => void)[],
+  };
+}
 
 const NotificationsContext = createContext<NotificationsValue | null>(null);
 
@@ -101,7 +115,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   // A new object for each user, so answers meant for the previous one are dropped.
   const session = useRef({});
   // A read that overlaps a write may or may not include it, so it is not used.
-  const writes = useRef({ started: 0, pending: 0 });
+  const writes = useRef(noWrites());
   const list = useRef({ watchers: 0, loading: false, stale: false });
 
   const update = useCallback((change: (prev: State) => State) => {
@@ -134,8 +148,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         }
         update((prev) => ({
           ...prev,
-          items: page.items,
-          cursor: page.nextCursor,
+          ...mergeFirstPage(prev, page),
           status: "idle",
         }));
         // While a write is pending, finishing it loads the list again.
@@ -157,6 +170,46 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     } finally {
       if (session.current === mine) {
         list.current.loading = false;
+      }
+    }
+  }, [refreshAuth, update]);
+
+  const loadMore = useCallback(async () => {
+    const { cursor, moreStatus } = latest.current;
+    if (!cursor || moreStatus === "loading" || moreStatus === "retrying") {
+      return;
+    }
+    const mine = session.current;
+    update((prev) => ({ ...prev, moreStatus: moreStatus === "idle" ? "loading" : "retrying" }));
+    try {
+      for (;;) {
+        const { started } = writes.current;
+        const page = await fetchNotifications(cursor);
+        if (session.current !== mine) {
+          return;
+        }
+        if (writes.current.pending > 0) {
+          await new Promise<void>((resolve) => writes.current.waiting.push(resolve));
+        }
+        if (writes.current.started !== started) {
+          continue;
+        }
+        update((prev) => ({
+          ...prev,
+          // A newer first page may have replaced the list meanwhile.
+          ...(prev.cursor === cursor ? appendPage(prev.items, page) : {}),
+          moreStatus: "idle",
+        }));
+        return;
+      }
+    } catch (err) {
+      if (session.current !== mine) {
+        return;
+      }
+      const limited = err instanceof ApiError && err.code === "rate_limited";
+      update((prev) => ({ ...prev, moreStatus: limited ? "rateLimited" : "error" }));
+      if (err instanceof ApiError && err.status === 401) {
+        void refreshAuth();
       }
     }
   }, [refreshAuth, update]);
@@ -215,7 +268,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisibilityChange);
       session.current = {};
       latest.current = initialState;
-      writes.current = { started: 0, pending: 0 };
+      writes.current = noWrites();
       list.current = { watchers: list.current.watchers, loading: false, stale: false };
     };
   }, [userId, loadCount]);
@@ -241,6 +294,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       mineWrites.pending--;
       if (session.current !== mine || mineWrites.pending > 0) {
         return;
+      }
+      for (const go of mineWrites.waiting.splice(0)) {
+        go();
       }
       if (count !== null) {
         const known = count;
@@ -319,8 +375,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   }, [loadList]);
 
   const value = useMemo(
-    () => ({ ...state, watchList, retry, open, markAllRead }),
-    [state, watchList, retry, open, markAllRead],
+    () => ({ ...state, watchList, retry, loadMore, open, markAllRead }),
+    [state, watchList, retry, loadMore, open, markAllRead],
   );
 
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>;

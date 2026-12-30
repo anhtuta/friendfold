@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 
 import {
@@ -10,17 +11,21 @@ import {
   notificationsRateLimited,
   notificationsSaveError,
   retryLabel,
+  seeAllNotificationsLabel,
 } from "@/lib/copy";
-import { cardHeadingClass, primaryButtonClass, trayClass } from "@/lib/styles";
+import { cardHeadingClass, primaryButtonClass, textButtonClass, trayClass } from "@/lib/styles";
 
 import { ErrorLine } from "./ErrorLine";
 import { MarkAllReadButton } from "./MarkAllReadButton";
 import { NotificationItem } from "./NotificationItem";
 import { useNotifications } from "./NotificationsProvider";
 
+/** The rest is on the page. */
+const trayItems = 20;
+
 type NotificationTrayProps = {
   id: string;
-  /** Closes the tray, after a notification in it was opened. */
+  /** Closes the tray, after a link in it was opened. */
   onClose: () => void;
 };
 
@@ -30,6 +35,7 @@ export function NotificationTray({ id, onClose }: NotificationTrayProps) {
 
   useEffect(() => watchList(), [watchList]);
 
+  const none = cursor === null && items.length === 0;
   const failed = status === "error" || status === "retrying";
 
   return (
@@ -50,7 +56,7 @@ export function NotificationTray({ id, onClose }: NotificationTrayProps) {
         ) : null}
         {items.length > 0 ? (
           <ul>
-            {items.map((n) => (
+            {items.slice(0, trayItems).map((n) => (
               <li key={n.id}>
                 <NotificationItem notification={n} onOpened={onClose} />
               </li>
@@ -63,9 +69,7 @@ export function NotificationTray({ id, onClose }: NotificationTrayProps) {
           {status === "rateLimited" ? (
             <p className="px-3 pt-1 pb-3">{notificationsRateLimited}</p>
           ) : null}
-          {cursor === null && items.length === 0 ? (
-            <p className="px-3 pt-1 pb-3">{notificationsEmpty}</p>
-          ) : null}
+          {none ? <p className="px-3 pt-1 pb-3">{notificationsEmpty}</p> : null}
         </div>
         {failed ? (
           <div className="flex flex-col items-start gap-3 px-3 pt-1 pb-3">
@@ -82,6 +86,17 @@ export function NotificationTray({ id, onClose }: NotificationTrayProps) {
           </div>
         ) : null}
       </div>
+      {none ? null : (
+        <div className="border-t border-border p-2">
+          <Link
+            href="/notifications"
+            onClick={onClose}
+            className={`${textButtonClass} flex items-center justify-center`}
+          >
+            {seeAllNotificationsLabel}
+          </Link>
+        </div>
+      )}
     </section>
   );
 }

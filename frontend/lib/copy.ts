@@ -455,6 +455,10 @@ export const notificationsEmpty = "No notifications yet.";
 
 export const notificationsLoadError = "Could not load notifications.";
 
+export const notificationsMoreError = "Could not load more notifications.";
+
+export const seeAllNotificationsLabel = "See all notifications";
+
 export const notificationsRateLimited =
   "You have checked your notifications a lot. Try again in a few minutes.";
 
